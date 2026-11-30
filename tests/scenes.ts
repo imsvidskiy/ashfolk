@@ -85,6 +85,10 @@ export const SCENES: readonly Scene[] = [
     query: "seed=7&shape=round&quality=high&paused=1&hours=11&camera=-2308.7,-135,180,0.7,2.84",
   },
   {
+    name: "narrow-river-footbridge",
+    query: "seed=7&shape=round&quality=high&paused=1&hours=11&camera=-482.6,1885.6,38,0.58,-0.3",
+  },
+  {
     name: "timber-footbridge",
     query: "seed=7&shape=round&quality=high&paused=1&hours=11&camera=224.9,1817.7,50,0.58,-0.3",
   },

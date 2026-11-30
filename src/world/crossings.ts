@@ -3,16 +3,7 @@ import type { WorldGrid } from "./world-grid.ts";
 
 export const FOOTBRIDGE_HALF_WIDTH = 0.85;
 const FOOTBRIDGE_RAMP_LENGTH = 3;
-export const LOG_ROOT_BEHIND = 1.5;
-export const LOG_TIP_BEYOND = 0.9;
-export const LOG_TAPER = 0.72;
-
-const CROSSING_HALF_WIDTH: Readonly<Record<CrossingKind, number>> = { footbridge: FOOTBRIDGE_HALF_WIDTH, log: 0.55 };
 const STEP_OFF = 0.6;
-const LOG_THINNEST = 0.3;
-const LOG_THICKEST = 0.46;
-const LOG_THICKNESS_PER_METER = 0.012;
-const LOG_SHORTEST = 9;
 const CELL_SAMPLE_SPACING = 0.5;
 const CELL_SAMPLES_ACROSS = 5;
 const SHORTEST_SPAN = 1e-6;
@@ -26,25 +17,14 @@ export interface CrossingSpan {
   readonly startZ: number;
 }
 
-interface BridgeDeck extends CrossingSpan {
+export interface Crossing extends CrossingSpan {
   readonly endDeck: number;
-  readonly startDeck: number;
-}
-
-export interface Footbridge extends BridgeDeck {
   readonly endExtension: number;
   readonly kind: "footbridge";
   readonly spanDeck: number;
+  readonly startDeck: number;
   readonly startExtension: number;
 }
-
-export interface LogBridge extends BridgeDeck {
-  readonly kind: "log";
-}
-
-export type Crossing = Footbridge | LogBridge;
-
-export type CrossingKind = Crossing["kind"];
 
 interface CrossingPoint {
   readonly across: number;
@@ -54,16 +34,6 @@ interface CrossingPoint {
 export interface Point {
   readonly x: number;
   readonly z: number;
-}
-
-interface FallenLog {
-  readonly rootBottom: number;
-  readonly rootRadius: number;
-  readonly rootX: number;
-  readonly rootZ: number;
-  readonly tipBottom: number;
-  readonly tipX: number;
-  readonly tipZ: number;
 }
 
 export function crossingLength(crossing: CrossingSpan): number {
@@ -106,25 +76,15 @@ export function pointOnCrossing(crossing: CrossingSpan, along: number, across: n
 }
 
 function deckStart(crossing: Crossing): number {
-  return crossing.kind === "footbridge" ? -crossing.startExtension : 0;
+  return -crossing.startExtension;
 }
 
 function deckEnd(crossing: Crossing): number {
-  return crossingLength(crossing) + (crossing.kind === "footbridge" ? crossing.endExtension : 0);
+  return crossingLength(crossing) + crossing.endExtension;
 }
 
 export function crossingBanks(crossing: Crossing): readonly [Point, Point] {
-  if (crossing.kind === "log") {
-    return [
-      { x: crossing.startX, z: crossing.startZ },
-      { x: crossing.endX, z: crossing.endZ },
-    ];
-  }
-
-  return [
-    pointOnCrossing(crossing, -crossing.startExtension, 0),
-    pointOnCrossing(crossing, crossingLength(crossing) + crossing.endExtension, 0),
-  ];
+  return [pointOnCrossing(crossing, deckStart(crossing), 0), pointOnCrossing(crossing, deckEnd(crossing), 0)];
 }
 
 export function footbridgeRampLength(length: number): number {
@@ -138,17 +98,11 @@ export function isOnCrossing(crossing: Crossing, x: number, z: number, margin = 
     return false;
   }
 
-  return Math.abs(across) <= CROSSING_HALF_WIDTH[crossing.kind] + margin;
+  return Math.abs(across) <= FOOTBRIDGE_HALF_WIDTH + margin;
 }
 
 export function deckHeightAt(crossing: Crossing, along: number): number {
   const length = spanLength(crossing);
-  const amount = clamp(along / length, 0, 1);
-
-  if (crossing.kind === "log") {
-    return lerp(crossing.startDeck, crossing.endDeck, amount);
-  }
-
   const fromStart = along + crossing.startExtension;
   const toEnd = length + crossing.endExtension - along;
   const ramp = footbridgeRampLength(length + crossing.startExtension + crossing.endExtension);
@@ -164,72 +118,14 @@ export function footingOn(crossing: Crossing, x: number, z: number, ground: numb
   const { across, along } = crossingPointOf(crossing, x, z);
 
   const deck = Math.max(ground, deckHeightAt(crossing, along));
-  const beside = Math.abs(across) - CROSSING_HALF_WIDTH[crossing.kind];
+  const beside = Math.abs(across) - FOOTBRIDGE_HALF_WIDTH;
   const beyond = Math.max(deckStart(crossing) - along, along - deckEnd(crossing));
 
   return lerp(deck, ground, smoothstep(0, STEP_OFF, Math.max(beside, beyond)));
 }
 
-function logRootRadius(length: number, seed: number): number {
-  const radius = clamp(LOG_THINNEST + (length - LOG_SHORTEST) * LOG_THICKNESS_PER_METER, LOG_THINNEST, LOG_THICKEST);
-
-  return radius * (0.94 + 0.12 * seed);
-}
-
-function isRootAtStart(crossing: CrossingSpan): boolean {
-  return crossing.seed < 0.5;
-}
-
-export function logRadiusAt(crossing: CrossingSpan, along: number): number {
-  const length = crossingLength(crossing);
-  const rootRadius = logRootRadius(length, crossing.seed);
-  const trunkLength = length + LOG_ROOT_BEHIND + LOG_TIP_BEYOND;
-
-  const fromRoot = isRootAtStart(crossing) ? along + LOG_ROOT_BEHIND : length - along + LOG_ROOT_BEHIND;
-
-  return lerp(rootRadius, rootRadius * LOG_TAPER, clamp(fromRoot / trunkLength, 0, 1));
-}
-
-export function fallenLog(log: LogBridge): FallenLog {
-  const length = spanLength(log);
-  const hasRootAtStart = isRootAtStart(log);
-  const direction = crossingDirection(log);
-
-  const startBottom = log.startDeck - 2 * logRadiusAt(log, 0);
-  const endBottom = log.endDeck - 2 * logRadiusAt(log, length);
-  const startReach = hasRootAtStart ? LOG_ROOT_BEHIND : LOG_TIP_BEYOND;
-  const endReach = hasRootAtStart ? LOG_TIP_BEYOND : LOG_ROOT_BEHIND;
-
-  const rise = (endBottom - startBottom) / length;
-  const rootRadius = logRootRadius(length, log.seed);
-
-  const startEnd = {
-    bottom: startBottom - rise * startReach,
-    x: log.startX - direction.x * startReach,
-    z: log.startZ - direction.z * startReach,
-  };
-  const endEnd = {
-    bottom: endBottom + rise * endReach,
-    x: log.endX + direction.x * endReach,
-    z: log.endZ + direction.z * endReach,
-  };
-
-  const root = hasRootAtStart ? startEnd : endEnd;
-  const tip = hasRootAtStart ? endEnd : startEnd;
-
-  return {
-    rootBottom: root.bottom,
-    rootRadius,
-    rootX: root.x,
-    rootZ: root.z,
-    tipBottom: tip.bottom,
-    tipX: tip.x,
-    tipZ: tip.z,
-  };
-}
-
 export function crossingCells(grid: WorldGrid, crossing: Crossing, margin = 0): number[] {
-  const reach = CROSSING_HALF_WIDTH[crossing.kind] + margin;
+  const reach = FOOTBRIDGE_HALF_WIDTH + margin;
   const cells = new Set<number>();
 
   const start = deckStart(crossing);

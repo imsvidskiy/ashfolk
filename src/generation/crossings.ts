@@ -1,19 +1,14 @@
 import { Biome } from "../content/biomes.ts";
 import { Ground } from "../content/grounds.ts";
-import { hashToUnit, lerp } from "../shared/math.ts";
+import { hashToUnit } from "../shared/math.ts";
 import { isBrookCell, Passage } from "../world/brooks.ts";
 import { isOnIsland } from "../world/coast.ts";
 import {
   type Crossing,
-  type CrossingKind,
   type CrossingSpan,
   crossingDirection,
   crossingLength,
   crossingMiddle,
-  deckHeightAt,
-  LOG_ROOT_BEHIND,
-  type LogBridge,
-  logRadiusAt,
   type Point,
   pointOnCrossing,
 } from "../world/crossings.ts";
@@ -49,17 +44,17 @@ const MARCH_STEP = 0.5;
 const WIDEST_HALF_SPAN = 30;
 const LANDING_LENGTH = 3;
 const APPROACH_LENGTH = 7;
+const BANK_SUPPORT_REACH = 4.5;
 
 const WATERFALL_CLEARANCE = 120;
 const LAKE_CLEARANCE = 30;
 const COAST_CLEARANCE = 45;
 
-const LOG_LONGEST_WATER = 22;
-const LOG_PREFERRED_WATER = 16;
-const LOG_STEEPEST_PITCH = 0.25;
-const LOG_SINK = 0.25;
-const LOG_CLEARANCE = -0.45;
-const LOG_PREFERRED_DEPTH = 2.6;
+const SHORT_SPAN_LIMIT = 22;
+const PREFERRED_SHORT_SPAN = 16;
+const MAX_BANK_PITCH = 0.25;
+const BANK_LEVEL_TOLERANCE = 0.2;
+const DEEP_CHANNEL = 2.6;
 
 const FOOTBRIDGE_DEEPEST = 4;
 const FOOTBRIDGE_LONGEST_WATER = 42;
@@ -138,9 +133,7 @@ interface Site {
 
 interface Candidate {
   readonly along: number;
-  readonly kind: CrossingKind;
   readonly score: number;
-  readonly site: Site;
   readonly span: CrossingSpan;
 }
 
@@ -159,7 +152,7 @@ interface Axis {
   readonly limits: BankLimits;
 }
 
-interface Wading {
+interface ChannelSection {
   readonly deepest: number;
   readonly highest: number;
   readonly lowest: number;
@@ -295,7 +288,7 @@ function surveyBank(survey: CrossingSurvey, axis: Axis, side: number, edge: numb
 
     const slope = slopeAt(terrain.height, grid, cell);
 
-    if (distance <= edge + LANDING_LENGTH + LOG_ROOT_BEHIND) {
+    if (distance <= edge + BANK_SUPPORT_REACH) {
       landingSlope = Math.max(landingSlope, slope);
       support = Math.max(support, sampleHeight(terrain.height, grid, x, z));
     }
@@ -353,56 +346,34 @@ function measureSite(survey: CrossingSurvey, axis: Axis): Site | null {
   };
 }
 
-function waterSpanOf(site: Site): number {
-  return site.start.edge + site.end.edge;
-}
+function canSpanFromBanks(width: number, start: number, end: number, waterLevel: number): boolean {
+  const length = width + 2 * LANDING_LENGTH;
+  const rise = Math.abs(end - start);
+  const lowerBank = Math.min(start, end);
+  const waterEdge = lowerBank + (rise * LANDING_LENGTH) / length;
 
-function walkwayLength(site: Site): number {
-  return waterSpanOf(site) + 2 * LANDING_LENGTH;
-}
-
-function logPitch(site: Site): number {
-  return (site.end.support - site.start.support) / walkwayLength(site);
-}
-
-function lowestLogBottomOverWater(site: Site): number {
-  const startBottom = site.start.support - LOG_SINK;
-  const endBottom = site.end.support - LOG_SINK;
-
-  const share = LANDING_LENGTH / walkwayLength(site);
-
-  return Math.min(lerp(startBottom, endBottom, share), lerp(endBottom, startBottom, share));
-}
-
-function fitsLog(site: Site): boolean {
-  const isShort = waterSpanOf(site) <= LOG_LONGEST_WATER && Math.abs(logPitch(site)) <= LOG_STEEPEST_PITCH;
-
-  return isShort && lowestLogBottomOverWater(site) >= site.highest + LOG_CLEARANCE;
+  return width <= SHORT_SPAN_LIMIT && rise <= MAX_BANK_PITCH * length && waterEdge >= waterLevel - BANK_LEVEL_TOLERANCE;
 }
 
 function canSupportPiles(deepest: number, spread: number, span: number): boolean {
   return deepest <= FOOTBRIDGE_DEEPEST && span <= FOOTBRIDGE_LONGEST_WATER && spread <= FOOTBRIDGE_LEVEL_SPREAD;
 }
 
-function fitsFootbridge(site: Site): boolean {
-  const canBridge = canSupportPiles(site.deepest, site.highest - site.lowest, waterSpanOf(site));
+function spanCost(site: Site): number | null {
+  const width = site.start.edge + site.end.edge;
+  const canUsePiles =
+    canSupportPiles(site.deepest, site.highest - site.lowest, width) &&
+    Math.max(site.start.rise, site.end.rise) <= FOOTBRIDGE_HIGHEST_BANK;
+  const isShortSpanPreferred = width <= PREFERRED_SHORT_SPAN || site.deepest > DEEP_CHANNEL;
 
-  return canBridge && Math.max(site.start.rise, site.end.rise) <= FOOTBRIDGE_HIGHEST_BANK;
-}
-
-function chooseKind(site: Site): CrossingKind | null {
-  const isNarrow = waterSpanOf(site) <= LOG_PREFERRED_WATER || site.deepest > LOG_PREFERRED_DEPTH;
-  const canBridge = fitsFootbridge(site);
-
-  if (fitsLog(site) && (isNarrow || !canBridge)) {
-    return "log";
+  if (
+    (isShortSpanPreferred || !canUsePiles) &&
+    canSpanFromBanks(width, site.start.support, site.end.support, site.highest)
+  ) {
+    return width * 0.04;
   }
 
-  return canBridge ? "footbridge" : null;
-}
-
-function fitsKind(site: Site, kind: CrossingKind): boolean {
-  return kind === "log" ? fitsLog(site) : fitsFootbridge(site);
+  return canUsePiles ? site.deepest * 0.35 : null;
 }
 
 function siteSeed(grid: WorldGrid, center: Point): number {
@@ -431,20 +402,6 @@ function fitFootbridgeAt(survey: CrossingSurvey, span: CrossingSpan): Crossing {
   });
 }
 
-function buildCrossing(survey: CrossingSurvey, site: Site, kind: CrossingKind, span: CrossingSpan): Crossing {
-  if (kind === "footbridge") {
-    return fitFootbridgeAt(survey, span);
-  }
-
-  const draft: LogBridge = { ...span, endDeck: 0, kind, startDeck: 0 };
-
-  return {
-    ...draft,
-    endDeck: site.end.support - LOG_SINK + 2 * logRadiusAt(draft, crossingLength(draft)),
-    startDeck: site.start.support - LOG_SINK + 2 * logRadiusAt(draft, 0),
-  };
-}
-
 function bankTerrainScore(survey: CrossingSurvey, cell: number): number {
   const { terrain } = survey;
 
@@ -453,19 +410,18 @@ function bankTerrainScore(survey: CrossingSurvey, cell: number): number {
   return CROSSING_BIOME_SCORES[terrain.biome[cell]] + swampPenalty;
 }
 
-function siteScore(survey: CrossingSurvey, site: Site, kind: CrossingKind): number {
+function siteScore(survey: CrossingSurvey, site: Site, cost: number): number {
   const { grid } = survey;
   const { center } = site;
 
   const flatness = -(site.start.slope + site.end.slope) * 3;
   const bankScore = bankTerrainScore(survey, site.start.cell) + bankTerrainScore(survey, site.end.cell);
-  const fit = kind === "footbridge" ? -site.deepest * 0.35 : -waterSpanOf(site) * 0.04;
   const jitter = hashToUnit(grid.columnAt(center.x), grid.rowAt(center.z), SITE_SALT) * 0.5;
 
-  return flatness + bankScore + fit + jitter;
+  return flatness + bankScore - cost + jitter;
 }
 
-function wadingAlong(survey: CrossingSurvey, crossing: Crossing): Wading | null {
+function channelUnder(survey: CrossingSurvey, crossing: Crossing): ChannelSection | null {
   const { grid, isBlocked, terrain } = survey;
 
   let first = Number.POSITIVE_INFINITY;
@@ -510,36 +466,21 @@ function hasSteadyBanks(survey: CrossingSurvey, crossing: Crossing): boolean {
   });
 }
 
-function logClearsWater(survey: CrossingSurvey, log: LogBridge): boolean {
-  const { grid, terrain } = survey;
-
-  const length = crossingLength(log);
-
-  for (let along = 0; along <= length; along += MARCH_STEP) {
-    const point = pointOnCrossing(log, along, 0);
-    const cell = grid.cellAt(point.x, point.z);
-    const bottom = deckHeightAt(log, along) - 2 * logRadiusAt(log, along);
-
-    if (isWaterCell(terrain, cell) && bottom < terrain.waterSurface[cell] + LOG_CLEARANCE) {
-      return false;
-    }
-  }
-
-  return true;
-}
-
 function stillStands(survey: CrossingSurvey, crossing: Crossing): boolean {
-  const wading = wadingAlong(survey, crossing);
+  const channel = channelUnder(survey, crossing);
 
-  if (wading === null || !hasSteadyBanks(survey, crossing)) {
+  if (channel === null || !hasSteadyBanks(survey, crossing)) {
     return false;
   }
 
-  if (crossing.kind === "log") {
-    return wading.span <= LOG_LONGEST_WATER && logClearsWater(survey, crossing);
+  if (canSupportPiles(channel.deepest, channel.highest - channel.lowest, channel.span)) {
+    return true;
   }
 
-  return canSupportPiles(wading.deepest, wading.highest - wading.lowest, wading.span);
+  const start = sampleHeight(survey.terrain.height, survey.grid, crossing.startX, crossing.startZ);
+  const end = sampleHeight(survey.terrain.height, survey.grid, crossing.endX, crossing.endZ);
+
+  return canSpanFromBanks(channel.span, start, end, channel.highest);
 }
 
 function remeasure(survey: CrossingSurvey, crossing: Crossing): Crossing | null {
@@ -552,11 +493,11 @@ function remeasure(survey: CrossingSurvey, crossing: Crossing): Crossing | null 
     limits: LENIENT_BANKS,
   });
 
-  if (site === null || !fitsKind(site, crossing.kind)) {
+  if (site === null || spanCost(site) === null) {
     return null;
   }
 
-  return buildCrossing(survey, site, crossing.kind, surveySpan(site, crossing.id, crossing.seed));
+  return fitFootbridgeAt(survey, surveySpan(site, crossing.id, crossing.seed));
 }
 
 class CrossingPlanner {
@@ -663,8 +604,8 @@ class CrossingPlanner {
     }
   }
 
-  #place({ kind, site, span }: Candidate): void {
-    this.placed.push(buildCrossing(this.survey, site, kind, span));
+  #place({ span }: Candidate): void {
+    this.placed.push(fitFootbridgeAt(this.survey, span));
     this.#nextId += 1;
   }
 
@@ -736,9 +677,9 @@ class CrossingPlanner {
       return null;
     }
 
-    const kind = chooseKind(site);
+    const cost = spanCost(site);
 
-    if (kind === null) {
+    if (cost === null) {
       return null;
     }
 
@@ -748,7 +689,7 @@ class CrossingPlanner {
       return null;
     }
 
-    return { kind, score: siteScore(this.survey, site, kind), site, span };
+    return { score: siteScore(this.survey, site, cost), span };
   }
 
   #isClearOfLakesAndFalls(point: Point): boolean {
@@ -794,7 +735,7 @@ export function planCrossings(survey: CrossingSurvey, kept: readonly Crossing[] 
 export function refreshCrossings(survey: CrossingSurvey, existing: readonly Crossing[]): Crossing[] {
   const kept = existing.flatMap((crossing) => {
     if (stillStands(survey, crossing)) {
-      return [crossing.kind === "log" ? crossing : fitFootbridgeAt(survey, crossing)];
+      return [fitFootbridgeAt(survey, crossing)];
     }
 
     const refreshed = remeasure(survey, crossing);

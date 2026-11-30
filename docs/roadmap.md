@@ -97,7 +97,7 @@ dead ones are deleted, and an item enters Now only when it is small or medium an
 ### Tribe-built bridges
 
 - **Goal**: tribes build pole bridges over wide deep rivers in a later era.
-- **Scope**: building, navigation and rendering of bridges. Fords and logs stay as they are.
+- **Scope**: construction, navigation and rendering for bridges built by tribes. Islands already generate timber footbridges.
 - **Depends on**: the restructure. Size: M.
 
 ## Later

@@ -66,18 +66,31 @@ function warnsWithRiverPoints(wetPoints: number, dryPoints: number): boolean {
   return hasLandChanged(simulation, state);
 }
 
-describe("loading old tribe inventories", () => {
-  it("takes a saved walker from the middle of an old ford to the new dry landing", () => {
+describe("loading a saved river crossing", () => {
+  it("takes an animal from the middle of a former log to the dry landing and keeps routes on existing bridges", () => {
     const bridge = footbridgeAcross(-21, 21, 0);
-    const fresh = () => {
-      return new Simulation(createVegetatedWorld({ crossings: [bridge] }));
-    };
+    const other = { ...footbridgeAcross(-25, 25, -100), id: 1 };
+    function fresh(): Simulation {
+      return new Simulation(createVegetatedWorld({ crossings: [bridge, other] }));
+    }
+
     const original = fresh();
-    original.fauna.spawnHerd("deer", -100, 30, 1, original.random);
+    original.fauna.spawnHerd("deer", -100, 30, 2, original.random);
     floodStrip(original.world, 20, 1.5);
     const snapshot = snapshotOf(original);
-    snapshot.world.crossings = [{ endX: 21, endZ: 0, id: 0, kind: "ford", seed: 0.3, startX: -21, startZ: 0 }];
-    const [saved] = snapshot.fauna.animals;
+    snapshot.world.crossings = [
+      { endDeck: 101, endX: 21, endZ: 0, id: 0, kind: "log", seed: 0.3, startDeck: 101, startX: -21, startZ: 0 },
+      other,
+    ];
+
+    const [saved, unaffected] = snapshot.fauna.animals;
+    const savedPath = [
+      { x: 12, z: -100 },
+      { x: 25, z: -100 },
+      { x: 55, z: -100 },
+    ];
+    Object.assign(unaffected.mover, { goalX: 55, goalZ: -100, path: savedPath, pathIndex: 0, x: 2, z: -100 });
+
     const goal = { x: 90, z: 70 };
     Object.assign(saved.mover, {
       goalX: goal.x,
@@ -90,20 +103,26 @@ describe("loading old tribe inventories", () => {
 
     const loaded = fresh();
     loaded.restore(snapshot);
-    const [animal] = loaded.fauna.animals;
+    const [animal, neighbor] = loaded.fauna.animals;
     const [crossing] = loaded.world.crossings;
     const [, landing] = crossingBanks(crossing);
     expect(landing.x).toBeGreaterThan(21);
     expect(animal.mover.path).toContainEqual(landing);
     expect(saved.mover.path[0]).toEqual({ x: 21, z: 0 });
+    expect(neighbor.mover.path).toEqual(savedPath);
 
     for (let step = 0; step < 1200 && !hasArrived(animal.mover); step += 1) {
       moveAlong(animal.mover, 0.1, 3, loaded.world, loaded.navigation);
       expect(isStranded(animal.mover, loaded.world)).toBe(false);
     }
     expect(hasArrived(animal.mover)).toBe(true);
+    expect(Math.hypot(animal.mover.x - goal.x, animal.mover.z - goal.z)).toBeLessThanOrEqual(
+      animal.mover.arrivalDistance
+    );
   });
+});
 
+describe("loading old tribe inventories", () => {
   it("converts stored stone, deliveries and flint equipment to wood", () => {
     const original = generateSimulation();
 

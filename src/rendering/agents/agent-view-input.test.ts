@@ -11,7 +11,6 @@ import {
   type TestWorldOptions,
 } from "../../simulation/testing/test-world.ts";
 import { BROOK_STRENGTH } from "../../world/brooks.ts";
-import type { Crossing } from "../../world/crossings.ts";
 import { slopeLean, standingHeight } from "./agent-view-input.ts";
 
 const WADING_DEPTH = 1.1;
@@ -79,39 +78,16 @@ describe("standing over brooks", () => {
 });
 
 describe("standing on crossings", () => {
-  function mirrorWithRiver(crossing: Crossing): WorldMirror {
-    const simulation = flatSimulation({ crossings: [crossing] });
+  it("walks on the timber deck above the river", () => {
+    const simulation = flatSimulation({ crossings: [footbridgeAcross(-24, 24, 0)] });
 
     floodStrip(simulation.world, 20, 1.5);
-
-    return new WorldMirror(simulation.initialWorld(), 0);
-  }
-
-  it("walks on the timber deck above the river", () => {
-    const mirror = mirrorWithRiver(footbridgeAcross(-24, 24, 0));
+    const mirror = new WorldMirror(simulation.initialWorld(), 0);
 
     expect(standingHeight(mirror, 0, 0.2, WADING_DEPTH)).toBeCloseTo(102.35, 3);
     expect(standingHeight(mirror, 0, 6, WADING_DEPTH)).toBeCloseTo(101.5 - WADING_DEPTH, 3);
     expect(standingHeight(mirror, -60, 0, WADING_DEPTH)).toBeCloseTo(100, 3);
     expect(slopeLean(mirror, -22.5, 0, Math.PI / 2, 0.5)).toBeGreaterThan(0);
     expect(slopeLean(mirror, 0, 0, Math.PI / 2, 0.5)).toBeCloseTo(0);
-  });
-
-  it("walks along the top of a fallen log", () => {
-    const mirror = mirrorWithRiver({
-      endDeck: 101.2,
-      endX: 25,
-      endZ: 10,
-      id: 0,
-      kind: "log",
-      seed: 0.3,
-      startDeck: 101.2,
-      startX: -25,
-      startZ: 10,
-    });
-
-    expect(standingHeight(mirror, 0, 10, WADING_DEPTH)).toBeCloseTo(101.2, 3);
-    expect(standingHeight(mirror, -25, 10, WADING_DEPTH)).toBeCloseTo(101.2, 3);
-    expect(standingHeight(mirror, -25, 12, WADING_DEPTH)).toBeCloseTo(100, 3);
   });
 });

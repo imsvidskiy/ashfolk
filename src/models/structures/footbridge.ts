@@ -1,10 +1,10 @@
 import { lerp } from "../../shared/math.ts";
 import { createRandom } from "../../shared/random.ts";
 import {
+  type Crossing,
   crossingLength,
   deckHeightAt,
   FOOTBRIDGE_HALF_WIDTH,
-  type Footbridge,
   footbridgeRampLength,
   pointOnCrossing,
 } from "../../world/crossings.ts";
@@ -24,7 +24,7 @@ const HANDRAIL_HEIGHT = 0.9;
 
 type GroundHeight = (x: number, z: number) => number;
 
-function layPlanks(context: StructureContext, bridge: Footbridge, from: number, to: number): void {
+function layPlanks(context: StructureContext, bridge: Crossing, from: number, to: number): void {
   const run = to - from;
   const rise = deckHeightAt(bridge, to) - deckHeightAt(bridge, from);
   const pitch = Math.atan2(rise, run);
@@ -62,7 +62,7 @@ function layPlanks(context: StructureContext, bridge: Footbridge, from: number, 
   }
 }
 
-function addPier(context: StructureContext, bridge: Footbridge, along: number, heightAt: GroundHeight): void {
+function addPier(context: StructureContext, bridge: Crossing, along: number, heightAt: GroundHeight): void {
   const deck = deckHeightAt(bridge, along);
 
   for (const side of SIDES) {
@@ -75,7 +75,7 @@ function addPier(context: StructureContext, bridge: Footbridge, along: number, h
   addLog(context, [along, deck - 0.48, -1], [along, deck - 0.48, 1], 0.14, { slot: MaterialSlot.Deadwood });
 }
 
-export function buildFootbridge(bridge: Footbridge, heightAt: GroundHeight, level: StructureLevel): MeshData {
+export function buildFootbridge(bridge: Crossing, heightAt: GroundHeight, level: StructureLevel): MeshData {
   const builder = new MeshBuilder();
   const context: StructureContext = {
     builder,

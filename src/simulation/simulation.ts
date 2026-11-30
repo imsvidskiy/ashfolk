@@ -132,21 +132,27 @@ function incidentMessage(kind: BuildingIncidentKind, tribe: Tribe | null): strin
 
 function faunaToRestore(snapshot: SimulationSnapshot, world: WorldState, navigation: NavigationGrid): FaunaSnapshot {
   const { fauna } = snapshot;
-  if (
-    !snapshot.world.crossings.some((crossing) => {
-      return crossing.kind === "ford";
-    })
-  ) {
+  const converted = new Set<number>();
+
+  for (const crossing of snapshot.world.crossings) {
+    if (crossing.kind !== "footbridge") {
+      converted.add(crossing.id);
+    }
+  }
+
+  if (converted.size === 0) {
     return fauna;
   }
 
-  function onFootbridge({ x, z }: Waypoint): boolean {
-    return world.crossingAt(x, z)?.kind === "footbridge";
+  function onConvertedBridge({ x, z }: Waypoint): boolean {
+    const crossing = world.crossingAt(x, z);
+
+    return crossing !== null && converted.has(crossing.id);
   }
 
   const animals = fauna.animals.map((animal) => {
     const { mover } = animal;
-    if (hasArrived(mover) || !(onFootbridge(mover) || mover.path.slice(mover.pathIndex).some(onFootbridge))) {
+    if (hasArrived(mover) || !(onConvertedBridge(mover) || mover.path.slice(mover.pathIndex).some(onConvertedBridge))) {
       return animal;
     }
 

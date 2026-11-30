@@ -4,7 +4,7 @@ import { Ground, type GroundIndex } from "../../content/grounds.ts";
 import { type PlantSpeciesIndex, plantSpeciesDefinition } from "../../content/plants.ts";
 import { plantInitialVegetation } from "../../generation/vegetation.ts";
 import type { GeneratedWorld } from "../../generation/world-generator.ts";
-import type { Crossing, Footbridge } from "../../world/crossings.ts";
+import type { Crossing } from "../../world/crossings.ts";
 import type { Deposit } from "../../world/deposits.ts";
 import type { Monument } from "../../world/monuments.ts";
 import { createTerrainData } from "../../world/testing/terrain-fixtures.ts";
@@ -98,7 +98,7 @@ export function floodCells(world: WorldState, cells: readonly number[], depth: n
   }
 }
 
-export function footbridgeAcross(fromX: number, toX: number, z: number): Footbridge {
+export function footbridgeAcross(fromX: number, toX: number, z: number): Crossing {
   return {
     endDeck: 100.16,
     endExtension: 0,

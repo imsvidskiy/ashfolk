@@ -7,13 +7,7 @@ import { isBrookCell } from "../../world/brooks.ts";
 import { CellSet } from "../../world/cell-set.ts";
 import { type CellRegion, RegionChangeTracker, RowChangeTracker } from "../../world/change-tracking.ts";
 import { hasRoomFromCoast, isOnIsland } from "../../world/coast.ts";
-import {
-  type Crossing,
-  CrossingIndex,
-  type CrossingSpan,
-  crossingCells,
-  LOG_ROOT_BEHIND,
-} from "../../world/crossings.ts";
+import { type Crossing, CrossingIndex, type CrossingSpan, crossingCells } from "../../world/crossings.ts";
 import type { Deposit } from "../../world/deposits.ts";
 import { fitFootbridge } from "../../world/footbridge.ts";
 import { canGrowWild, canStandOn, isOpenGround, slopeAt, walkableSlopeAt } from "../../world/footing.ts";
@@ -50,6 +44,7 @@ export const TRODDEN_LEVELS = 32;
 const TRODDEN_GROUND = 0.35;
 const MAXIMUM_TERRAIN_HEIGHT = 3200;
 const CROSSING_TOLERANCE = 0.01;
+const CROSSING_GROUND_MARGIN = 1.5;
 const LOWEST_EDIT_BELOW_ORIGINAL = 60;
 
 const SPARSE_FIELDS = ["crop", "fire", "heat", "scorch", "trodden"] as const;
@@ -84,10 +79,13 @@ type SavedTerrainLayer = (typeof SAVED_TERRAIN_LAYERS)[number];
 
 type GeneratedTerrain = Pick<TerrainData, SavedTerrainLayer>;
 
+type LegacyCrossing = CrossingSpan &
+  ({ readonly kind: "ford" } | { readonly endDeck: number; readonly kind: "log"; readonly startDeck: number });
+
 export interface WorldSnapshot {
   canopyFuel: SparseValues;
   cropCodes: SparseValues;
-  crossings: readonly (Crossing | (CrossingSpan & { kind: "ford" }))[];
+  crossings: readonly (Crossing | LegacyCrossing)[];
   disturbedDay: SparseValues;
   fields: SavedFields;
   heightVersion: number;
@@ -304,13 +302,22 @@ export class WorldState {
     }
 
     this.water = snapshot.water;
+    if (
+      snapshot.crossings.some((crossing) => {
+        return crossing.kind !== "footbridge";
+      })
+    ) {
+      this.#clearCrossingGround();
+    }
+
     this.crossings = snapshot.crossings.map((crossing) => {
-      return crossing.kind === "ford"
-        ? fitFootbridge(crossing, this.terrain, this.grid, (cell) => {
-            const reserved = this.occupancy[cell];
-            return this.isWalkable(cell) && (reserved === NO_BUILDING || reserved === CROSSING_GROUND);
-          })
-        : crossing;
+      if (crossing.kind === "footbridge") {
+        return crossing;
+      }
+
+      return fitFootbridge(crossing, this.terrain, this.grid, (cell) => {
+        return this.occupancy[cell] === NO_BUILDING && this.isWalkable(cell);
+      });
     });
     this.#crossingIndex = new CrossingIndex(this.grid, this.crossings, CROSSING_TOLERANCE);
     this.#markCrossingGround();
@@ -597,12 +604,7 @@ export class WorldState {
       }
     }
 
-    for (let cell = 0; cell < this.occupancy.length; cell += 1) {
-      if (this.occupancy[cell] === CROSSING_GROUND) {
-        this.occupancy[cell] = NO_BUILDING;
-      }
-    }
-
+    this.#clearCrossingGround();
     this.water = water;
     this.crossings = crossings;
     this.#crossingIndex = new CrossingIndex(this.grid, crossings, CROSSING_TOLERANCE);
@@ -653,9 +655,17 @@ export class WorldState {
     }
   }
 
+  #clearCrossingGround(): void {
+    for (let cell = 0; cell < this.occupancy.length; cell += 1) {
+      if (this.occupancy[cell] === CROSSING_GROUND) {
+        this.occupancy[cell] = NO_BUILDING;
+      }
+    }
+  }
+
   #markCrossingGround(): void {
     for (const crossing of this.crossings) {
-      for (const cell of crossingCells(this.grid, crossing, LOG_ROOT_BEHIND)) {
+      for (const cell of crossingCells(this.grid, crossing, CROSSING_GROUND_MARGIN)) {
         if (this.occupancy[cell] === NO_BUILDING && !this.isWater(cell)) {
           this.occupancy[cell] = CROSSING_GROUND;
         }

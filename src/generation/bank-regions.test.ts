@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Passage } from "../world/brooks.ts";
-import type { Footbridge } from "../world/crossings.ts";
+import type { CrossingSpan } from "../world/crossings.ts";
 import { WorldGrid } from "../world/world-grid.ts";
 import { BankRegions } from "./bank-regions.ts";
 
@@ -8,17 +8,11 @@ const grid = new WorldGrid({ cellSize: 10, cellsPerSide: 16 });
 const RIVER_COLUMN = 7;
 const LEFT = grid.cellAt(-50, 0);
 const RIGHT = grid.cellAt(50, 0);
-const BRIDGE: Footbridge = {
-  endDeck: 100.16,
-  endExtension: 0,
+const BRIDGE: CrossingSpan = {
   endX: 15,
   endZ: 0,
   id: 0,
-  kind: "footbridge",
   seed: 0.5,
-  spanDeck: 102.35,
-  startDeck: 100.16,
-  startExtension: 0,
   startX: -15,
   startZ: 0,
 };

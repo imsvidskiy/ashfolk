@@ -73,8 +73,9 @@ The roadmap records progress through 0.10.0. Later edits corrected names and add
   to the same amount of wood. Ore deposits and monuments still belong to the island.
   [Stock migration](src/simulation/saved-resources.ts) · [Recipes](src/content/recipes.ts)
 - **Water and crossings.** Shallows are turquoise and deeper water darkens with the distance to the bed. Short
-  highlights follow the river current. Marshes show open water and reeds. Wider crossings have timber footbridges
-  and narrower ones use fallen logs. Older islands keep their crossing locations. Object outlines are off by default.
+  highlights follow the river current. Marshes show open water and reeds. Every river crossing uses a timber
+  footbridge. Loading an older island replaces its fords and fallen logs at the same locations. Object outlines are
+  off by default.
   [Water shading](src/rendering/water/water-material.ts) · [Footbridges](src/models/structures/footbridge.ts)
 - **Shrubs.** Mature wild shrubs and berry bushes use a medium or large silhouette. Rendered height, selection and
   picking share the same size. Planted seedlings still grow. [Plant models](src/models/plants/plant-models.ts)

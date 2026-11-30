@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Ground } from "../../content/grounds.ts";
 import { PlantSpecies, type PlantSpeciesIndex, plantSpeciesDefinition } from "../../content/plants.ts";
 import { BROOK_STRENGTH } from "../../world/brooks.ts";
-import type { Crossing, LogBridge } from "../../world/crossings.ts";
+import type { Crossing } from "../../world/crossings.ts";
 import { WorldGrid } from "../../world/world-grid.ts";
 import {
   createTestWorld,
@@ -21,17 +21,6 @@ const STEP_SECONDS = 0.1;
 const GORGE_DIMENSIONS = { cellSize: 10, cellsPerSide: 64 };
 const GORGE_HALF_WIDTH = 10;
 const GORGE_WATER_LEVEL = 102;
-const LOG: LogBridge = {
-  endDeck: 101,
-  endX: 0,
-  endZ: -1,
-  id: 1,
-  kind: "log",
-  seed: 0.4,
-  startDeck: 101,
-  startX: 0,
-  startZ: 1,
-};
 
 interface Crossed {
   readonly deckSeconds: number;
@@ -416,29 +405,19 @@ describe("crossings", () => {
     expect(crossed.deckSeconds).toBeLessThan((40 / 3) * 1.3);
   });
 
-  it("walks along a fallen log from one bank to the other", () => {
-    const log: LogBridge = { ...LOG, endX: 25, endZ: 30, startX: -25, startZ: 30 };
-
-    const crossed = crossRiver(log, { x: -60, z: -80 }, { x: 70, z: -60 });
-
-    expect(crossed.hasArrived).toBe(true);
-    expect(crossed.wasInWater).toBe(false);
-    expect(crossed.deckSeconds).toBeLessThan((40 / 3) * 1.3);
-  });
-
   it.each([
     [0.13, 33],
     [0.37, -38],
     [0.71, 12],
-  ])("stays on a slanted log to its end before turning off it toward %f, %f", (slant, goalZ) => {
+  ])("stays on a slanted bridge to its end before turning off it toward %f, %f", (slant, goalZ) => {
     const world = createTestWorld();
 
     floodStrip(world, 20, 1.5);
 
-    const log: LogBridge = { ...LOG, endX: 25, endZ: 30 + 50 * slant, startX: -25, startZ: 30 };
+    const bridge = { ...footbridgeAcross(-25, 25, 30), endZ: 30 + 50 * slant };
     const navigation = new NavigationGrid(world);
 
-    world.replaceWater(world.water, [log]);
+    world.replaceWater(world.water, [bridge]);
     navigation.rebuild();
 
     const mover = createMover(4, 30 + 29 * slant, 0);
@@ -456,9 +435,8 @@ describe("crossings", () => {
     expect(wasInWater).toBe(false);
   });
 
-  it("walks a log to its end even when the next waypoint is already in sight", () => {
-    const log: LogBridge = { ...LOG, endX: 25, endZ: 30, startX: -25, startZ: 30 };
-    const world = createTestWorld({ crossings: [log] });
+  it("walks a bridge to its end even when the next waypoint is already in sight", () => {
+    const world = createTestWorld({ crossings: [footbridgeAcross(-25, 25, 30)] });
 
     floodStrip(world, 20, 1.5);
 
