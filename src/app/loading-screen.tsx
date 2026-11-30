@@ -23,12 +23,6 @@ const STAGE_LABELS: Readonly<Record<LoadingStage, string>> = {
 
 interface LoadingSceneProps {
   readonly island: IslandSketch | null;
-  readonly name: string;
-  readonly stage: LoadingStage;
-}
-
-interface CaptionProps {
-  readonly name: string;
   readonly stage: LoadingStage;
 }
 
@@ -56,32 +50,16 @@ function useReloadAfterSave(saved: Promise<unknown>) {
   return { handleReload, isReloading };
 }
 
-function Caption({ name, stage }: CaptionProps) {
-  const label = STAGE_LABELS[stage];
-
-  return (
-    <div className="p-safe absolute inset-x-0 bottom-0 flex justify-center">
-      <Island className="max-w-full px-5 py-2.5">
-        <div className="flex flex-col items-center gap-0.5 text-center" role="status">
-          <h2 className="text-ink text-lg leading-tight font-bold wrap-anywhere">{name}</h2>
-
-          <p className="text-ink-soft animate-stage-in text-sm" key={label}>
-            {label}…
-          </p>
-        </div>
-      </Island>
-    </div>
-  );
-}
-
-function LoadingScene({ island, name, stage }: LoadingSceneProps) {
+function LoadingScene({ island, stage }: LoadingSceneProps) {
   return (
     <div className="bg-island-sky absolute inset-0 overflow-hidden">
       <div aria-hidden="true" className="animate-descend absolute inset-0 grid place-items-center">
         <IslandSketchView className="size-[min(72dvh,86vw)]" island={island} />
       </div>
 
-      <Caption name={name} stage={stage} />
+      <p className="sr-only" role="status">
+        {STAGE_LABELS[stage]}…
+      </p>
     </div>
   );
 }
@@ -138,17 +116,13 @@ function GraphicsLostMessage({ saved }: { readonly saved: Promise<unknown> }) {
 }
 
 function StatusMessage({ status }: { readonly status: Exclude<EngineStatus, { kind: "ready" }> }) {
-  const name = useLaunchStore((state) => {
-    return state.launch.name;
-  });
-
   switch (status.kind) {
     case "failed":
       return <RecoveryMessage message={status.message} onRetry={retryLaunch} title="The island could not rise" />;
     case "graphicsLost":
       return <GraphicsLostMessage saved={status.saved} />;
     case "loading":
-      return <LoadingScene island={status.island} name={name} stage={status.stage} />;
+      return <LoadingScene island={status.island} stage={status.stage} />;
     case "stopped":
       return <RecoveryMessage message={status.message} onRetry={startAgain} title="The simulation stopped" />;
     default:
