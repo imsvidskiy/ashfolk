@@ -4,6 +4,7 @@ import { NEIGHBOR_OFFSETS } from "../../world/world-grid.ts";
 import type { IdentifierSource } from "../identifiers.ts";
 import type { FireSystem } from "../nature/fire.ts";
 import { NO_BUILDING, type WorldState } from "../world/world-state.ts";
+import type { BridgeSpan } from "./bridges.ts";
 import { footprintCells } from "./footprints.ts";
 
 export const NO_DEPOSIT = -1;
@@ -32,6 +33,7 @@ type BuildingLossReason = "abandoned" | "burnt" | "destroyed" | "replaced" | "sw
 export type BuildingIncidentKind = "campfireEscaped" | "caughtFire";
 
 export interface Building {
+  bridgeSpan?: BridgeSpan;
   burningSeconds: number;
   cell: number;
   cells: readonly number[];

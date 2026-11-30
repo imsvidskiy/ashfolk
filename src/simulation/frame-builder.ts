@@ -43,6 +43,7 @@ export class FrameBuilder {
       burningIntensity: packBurningCells(world, burningCells),
       calendar: simulation.calendar.view(),
       chronicle: simulation.chronicle.takeEntries(),
+      crossings: world.takeCrossingsUpdate(),
       effects: simulation.effects.takeEffects(),
       groundRows: packGroundRows(world, world.groundChanges.takeRuns()),
       hasRealTimeWork: simulation.hasRealTimeWork,
@@ -59,6 +60,7 @@ export class FrameBuilder {
       personCount: society.people.length,
       rivalry: simulation.rivalry.view(simulation.calendar.day),
       rules: simulation.rules,
+      scenario: simulation.scenario,
       secondsSinceTick: simulation.secondsSinceTick,
       speed: simulation.speed,
       surfaceRows: this.#changedSurfaceRows(),
@@ -80,6 +82,7 @@ export class FrameBuilder {
     world.groundChanges.takeRuns();
     world.heightChanges.takeRegion();
     world.waterLevelChanges.takeRegion();
+    world.takeCrossingsUpdate();
     world.vegetation.discardChanges();
 
     const rows = allRows(world);

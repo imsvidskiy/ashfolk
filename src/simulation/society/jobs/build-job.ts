@@ -1,4 +1,5 @@
 import { BUILDINGS } from "../../../content/buildings.ts";
+import { beliefBuildMultiplier } from "../beliefs.ts";
 import { type Building, isComplete } from "../buildings.ts";
 import { completeConstruction } from "../construction.ts";
 import type { PersonTick } from "../society-context.ts";
@@ -54,7 +55,9 @@ export class BuildJob implements Job {
       return progress === "abandoned" ? null : this;
     }
 
-    site.progress = Math.min(1, site.progress + (tick.seconds * workSpeed(tick.tribe)) / BUILDINGS[site.kind].work);
+    const speed = workSpeed(tick.tribe) * beliefBuildMultiplier(tick.tribe);
+
+    site.progress = Math.min(1, site.progress + (tick.seconds * speed) / BUILDINGS[site.kind].work);
 
     if (!isComplete(site)) {
       return this;

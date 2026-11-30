@@ -147,12 +147,19 @@ function uproot(center: Waypoint, core: number, force: number, services: PowerSe
 }
 
 function blowOut(center: Waypoint, radius: number, force: number, services: PowerServices): void {
-  const { buildings, fire, world } = services;
+  const { buildings, fire, reactions, volcanoes, world } = services;
+  const { grid } = world;
 
   for (const { cell, distance } of cellsInArea(world, { radius, x: center.x, z: center.z })) {
-    fire.douse(cell, BLOWING_OUT_PER_SECOND * force * (1 - distance / radius));
+    const offsetX = grid.cellCenterX(cell) - center.x;
+    const offsetZ = grid.cellCenterZ(cell) - center.z;
+    const length = Math.max(1, Math.hypot(offsetX, offsetZ));
+    const gust = BLOWING_OUT_PER_SECOND * force * (1 - distance / radius);
+
+    reactions.stampWind(cell, (-offsetZ / length) * gust, (offsetX / length) * gust);
   }
 
+  reactions.flushExposures(fire, volcanoes);
   buildings.blowOut(center.x, center.z, radius * CORE_SHARE);
 }
 

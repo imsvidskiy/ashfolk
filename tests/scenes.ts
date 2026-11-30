@@ -98,4 +98,10 @@ export const SCENES: readonly Scene[] = [
     query: "seed=7&shape=round&quality=high&hours=11&camera=-1545,1457,160,0.5,-2.45",
     seconds: 25,
   },
+  {
+    cast: { parameters: { radius: 95, strength: 90 }, powerId: "deluge", x: 1480, z: 1360 },
+    name: "deluge-basin",
+    query: "seed=7&shape=round&quality=high&hours=11&camera=1480,1360,420,0.62,0.6",
+    seconds: 6,
+  },
 ];

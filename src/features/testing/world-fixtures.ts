@@ -76,6 +76,7 @@ export function createStock(overrides: Partial<Record<ResourceKind, number>> = {
 
 export function createTribe(overrides: Partial<TribeSummary> = {}): TribeSummary {
   return {
+    belief: null,
     births: 2,
     buildings: [],
     campX: -851,
@@ -111,6 +112,7 @@ export function createPersonInspection(overrides: Partial<PersonInspection> = {}
     isFemale: false,
     kind: "person",
     name: "Esk",
+    sickness: 0,
     tribeName: "Bear Clan",
     warmth: 1,
     x: -849,
@@ -173,6 +175,7 @@ export function createRelation(overrides: Partial<RelationView> = {}): RelationV
     feudDays: null,
     firstDeaths: 0,
     firstId: 1,
+    isAllied: false,
     isKin: false,
     isTruce: false,
     secondDeaths: 0,
@@ -217,6 +220,7 @@ function createSnapshot(overrides: Partial<WorldSnapshot> = {}): WorldSnapshot {
     isPaused: false,
     rivalry: { raids: [], relations: [] },
     rules: DEFAULT_WORLD_RULES,
+    scenario: null,
     speed: 1,
     tribes: [createTribe(), createTribe({ color: "#3f7cc4", id: 2, name: "Wolf Clan" })],
     weather: createWeather(),
@@ -233,6 +237,7 @@ export function createFrame(overrides: Partial<SimulationFrame> = {}): Simulatio
     burningIntensity: new Uint8Array(0),
     calendar: createCalendar(),
     chronicle: [],
+    crossings: null,
     effects: [],
     groundRows: [],
     hasRealTimeWork: false,
@@ -247,6 +252,7 @@ export function createFrame(overrides: Partial<SimulationFrame> = {}): Simulatio
     personCount: 0,
     rivalry: { raids: [], relations: [] },
     rules: DEFAULT_WORLD_RULES,
+    scenario: null,
     secondsSinceTick: 0,
     speed: 1,
     surfaceRows: [],

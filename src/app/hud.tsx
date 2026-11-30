@@ -16,6 +16,8 @@ import { PowerDock } from "../features/powers/power-dock.tsx";
 import { PowerSettings } from "../features/powers/power-settings.tsx";
 import { ProjectLinks } from "../features/project/project-links.tsx";
 import { LandChangedDialog } from "../features/saves/land-changed-dialog.tsx";
+import { ScenarioCard } from "../features/scenarios/scenario-card.tsx";
+import { ScenarioVictoryDialog } from "../features/scenarios/scenario-victory-dialog.tsx";
 import { SettingsDialog } from "../features/settings/settings-dialog.tsx";
 import { useEngineBridges } from "./use-engine-bridges.ts";
 
@@ -31,6 +33,8 @@ function WideHud() {
       <div className="flex min-h-0 flex-1 gap-3">
         <div className="flex min-w-0 flex-1 flex-col items-start gap-3">
           <StatusCard />
+
+          <ScenarioCard className="w-full max-w-80" />
 
           <GuideCard className="w-full max-w-80" />
 
@@ -73,6 +77,8 @@ function CompactHud() {
       <div className="flex min-h-0 flex-1 flex-col gap-2 landscape:grid landscape:grid-cols-[minmax(0,4fr)_minmax(0,5fr)] landscape:grid-rows-[minmax(0,1fr)]">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col items-start gap-2 [@media(max-height:42rem)]:flex-row">
           <div className="flex max-h-full min-h-0 min-w-0 flex-col items-start gap-2">
+            <ScenarioCard className="max-h-full w-full max-w-96 shrink overflow-y-auto overscroll-contain" />
+
             <GuideCard className="max-h-full w-full max-w-96 shrink overflow-y-auto overscroll-contain" />
 
             <NoticeFeed className="empty:hidden" />
@@ -110,6 +116,8 @@ export function Hud() {
       <SettingsDialog />
 
       <LandChangedDialog />
+
+      <ScenarioVictoryDialog />
 
       <InstallGuideDialog />
 

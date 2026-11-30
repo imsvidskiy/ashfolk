@@ -1,3 +1,4 @@
+import type { ScenarioId } from "../content/scenarios.ts";
 import type { IslandShapeKind } from "../world/island-shape.ts";
 import { DEFAULT_GRID_DIMENSIONS, type GridDimensions } from "../world/world-grid.ts";
 
@@ -31,5 +32,6 @@ export const DEFAULT_GENERATION_OPTIONS: GenerationOptions = {
 
 export interface WorldRequest {
   options: GenerationOptions;
+  scenarioId?: ScenarioId | null | undefined;
   seed: number;
 }

@@ -1,4 +1,12 @@
 import type { PowerId } from "../content/powers.ts";
+import {
+  evaluateScenario,
+  SCENARIOS,
+  type ScenarioId,
+  type ScenarioMetrics,
+  type ScenarioState,
+  type ScenarioView,
+} from "../content/scenarios.ts";
 import type { WeatherKind } from "../content/weather.ts";
 import { DEFAULT_WORLD_RULES, readWorldRules, type WorldRules } from "../content/world-rules.ts";
 import type { GenerationOptions, GenerationProgress } from "../generation/generation-options.ts";
@@ -24,6 +32,7 @@ import { Calendar, type CalendarSnapshot } from "./nature/calendar.ts";
 import { type Ember, EmberSystem } from "./nature/embers.ts";
 import { describeEnvironment, type Environment } from "./nature/environment.ts";
 import { type FireSnapshot, FireSystem } from "./nature/fire.ts";
+import { ElementReactions } from "./nature/reactions.ts";
 import { SurfaceSystem } from "./nature/surface.ts";
 import { type VegetationGrowthSnapshot, VegetationGrowthSystem } from "./nature/vegetation-growth.ts";
 import { type WeatherState, WeatherSystem } from "./nature/weather.ts";
@@ -34,9 +43,12 @@ import { type PowerOutcome, type PowerServices, type PowerTarget, percent } from
 import { applyPower, parsePowerParameters } from "./powers/power-registry.ts";
 import { type Tornado, TornadoSystem } from "./powers/tornadoes.ts";
 import { type Volcano, VolcanoSystem } from "./powers/volcanoes.ts";
+import { beliefOf } from "./society/beliefs.ts";
 import { type BuildingIncidentKind, BuildingSystem, type BuildingsSnapshot } from "./society/buildings.ts";
+import { isAllied } from "./society/rivalry/relations.ts";
 import { type RivalrySnapshot, RivalrySystem } from "./society/rivalry/rivalry-system.ts";
 import { type SocietySnapshot, SocietySystem } from "./society/society.ts";
+import { totalFood } from "./society/stock.ts";
 import type { Tribe } from "./society/tribe.ts";
 import { TICK_SECONDS } from "./tick.ts";
 import { drowningText, drownMonuments } from "./world/monument-damage.ts";
@@ -86,6 +98,7 @@ export interface SimulationSnapshot {
   random: RandomState;
   rivalry: RivalrySnapshot;
   rules: WorldRules;
+  scenario?: ScenarioState | null;
   society: SocietySnapshot;
   speed: number;
   surfaceRow: number;
@@ -141,6 +154,7 @@ export class Simulation {
   readonly hazards: HazardMap;
   readonly navigation: NavigationGrid;
   readonly random: RandomSource;
+  readonly reactions: ElementReactions;
   readonly rivalry: RivalrySystem;
   readonly services: PowerServices;
   readonly society: SocietySystem;
@@ -159,6 +173,8 @@ export class Simulation {
   #grab: Grab | null = null;
   #isPaused: boolean;
   #notices: string[] = [];
+  #scenario: ScenarioState | null = null;
+  #scenarioView: ScenarioView | null = null;
   #selection: Selection | null = null;
   #speed = 1;
   #stroke: BrushStroke | null = null;
@@ -173,6 +189,7 @@ export class Simulation {
     this.random = createRandom(generated.seed * 5 + 17);
     this.navigation = new NavigationGrid(this.world);
     this.fire = new FireSystem(this.world);
+    this.reactions = new ElementReactions(this.world);
     this.hazards = new HazardMap(this.world, this.fire);
     this.embers = new EmberSystem(this.world, this.effects);
     this.#surface = new SurfaceSystem(this.world);
@@ -241,6 +258,10 @@ export class Simulation {
     return this.services.rules;
   }
 
+  get scenario(): ScenarioView | null {
+    return this.#scenarioView;
+  }
+
   get secondsSinceTick(): number {
     return this.#tickBacklog;
   }
@@ -283,6 +304,33 @@ export class Simulation {
     this.chronicle.takeEntries();
   }
 
+  startScenario(scenarioId: ScenarioId): void {
+    const definition = SCENARIOS[scenarioId];
+
+    this.setRules(structuredClone(definition.rules));
+
+    if (definition.startsInWinter) {
+      this.calendar.setSeason(3);
+      this.weather.state.userTemperatureOffset = definition.temperatureOffset;
+      this.weather.setKind("snow");
+      this.weather.setAutomatic();
+    } else if (definition.temperatureOffset !== 0) {
+      this.weather.state.userTemperatureOffset = definition.temperatureOffset;
+    }
+
+    if (definition.startsWithVolcano) {
+      const peak = this.#findScenarioVolcanoSpot();
+
+      if (peak !== null) {
+        this.volcanoes.rumble({ radius: 75, strength: 0.7, x: peak.x, z: peak.z }, this.services);
+      }
+    }
+
+    this.services.environment = this.environment;
+    this.#scenario = { completedDay: null, id: scenarioId, outcome: "playing" };
+    this.#refreshScenario(false);
+  }
+
   snapshot(): SimulationSnapshot | null {
     if (this.#hasPendingEdits) {
       return null;
@@ -303,6 +351,7 @@ export class Simulation {
       random: this.random.state(),
       rivalry: this.rivalry.snapshot(this.society.people),
       rules: structuredClone(this.rules),
+      ...(this.#scenario === null ? {} : { scenario: { ...this.#scenario } }),
       society: this.society.snapshot(),
       speed: this.#speed,
       surfaceRow: this.#surface.nextRow,
@@ -353,6 +402,8 @@ export class Simulation {
     this.#blackHoles.restore(snapshot.blackHoles === undefined ? [] : snapshot.blackHoles, this.services);
     this.#fallingBombs.restore(snapshot.fallingBombs === undefined ? [] : snapshot.fallingBombs, this.effects);
     this.#tornadoes.restore(snapshot.tornadoes === undefined ? [] : snapshot.tornadoes, this.effects);
+    this.#scenario = snapshot.scenario === undefined || snapshot.scenario === null ? null : { ...snapshot.scenario };
+    this.#refreshScenario(false);
   }
 
   execute(command: unknown): void {
@@ -576,6 +627,7 @@ export class Simulation {
     this.services.environment = environment;
     this.#updateNature(days, environment);
     this.#updateLife(days, environment);
+    this.#refreshScenario(true);
     this.#tick += 1;
 
     if (this.#tick % NAVIGATION_CHECK_TICKS === 0) {
@@ -624,6 +676,7 @@ export class Simulation {
       navigation: this.navigation,
       people: this.society,
       random: this.random,
+      reactions: this.reactions,
       rivalry: this.rivalry,
       rules: DEFAULT_WORLD_RULES,
       schedule: (delaySeconds, run) => {
@@ -667,6 +720,86 @@ export class Simulation {
     });
 
     return tribe !== null;
+  }
+
+  #findScenarioVolcanoSpot(): Waypoint | null {
+    const { grid, terrain } = this.world;
+    const tribes = this.society.tribes();
+    let bestCell = -1;
+    let highest = Number.NEGATIVE_INFINITY;
+
+    for (let row = 8; row < grid.cellsPerSide - 8; row += 4) {
+      for (let column = 8; column < grid.cellsPerSide - 8; column += 4) {
+        const cell = grid.index(column, row);
+
+        if (!this.world.isOnIsland(cell) || this.world.isWater(cell) || terrain.coastDistance[cell] < 160) {
+          continue;
+        }
+
+        const x = grid.cellCenterX(cell);
+        const z = grid.cellCenterZ(cell);
+        const isSafeFromCamps = tribes.every((tribe) => {
+          return Math.hypot(tribe.campX - x, tribe.campZ - z) > 260;
+        });
+
+        if (isSafeFromCamps && terrain.height[cell] > highest) {
+          highest = terrain.height[cell];
+          bestCell = cell;
+        }
+      }
+    }
+
+    return bestCell < 0 ? null : { x: grid.cellCenterX(bestCell), z: grid.cellCenterZ(bestCell) };
+  }
+
+  #refreshScenario(shouldAnnounce: boolean): void {
+    if (this.#scenario === null) {
+      this.#scenarioView = null;
+
+      return;
+    }
+
+    const tribes = this.society.tribes();
+    const calendar = this.calendar.view();
+    const metrics: ScenarioMetrics = {
+      alliances: this.rivalry.relations.all.filter((relation) => {
+        return isAllied(relation);
+      }).length,
+      beliefs: tribes.filter((tribe) => {
+        return beliefOf(tribe) !== null;
+      }).length,
+      bridges: this.world.crossings.filter((crossing) => {
+        return crossing.kind === "bridge";
+      }).length,
+      day: calendar.day,
+      foodStored: tribes.reduce((sum, tribe) => {
+        return sum + totalFood(tribe.stock);
+      }, 0),
+      population: this.society.population,
+      tribesWithTechnology: (technology) => {
+        return tribes.filter((tribe) => {
+          return tribe.technologies.has(technology);
+        }).length;
+      },
+      year: calendar.year,
+    };
+
+    const previousOutcome = this.#scenario.outcome;
+    const { nextState, view } = evaluateScenario(this.#scenario, metrics);
+
+    this.#scenario = nextState;
+    this.#scenarioView = view;
+
+    if (shouldAnnounce && previousOutcome === "playing" && nextState.outcome !== "playing") {
+      this.chronicle.record({
+        category: nextState.outcome === "won" ? "era" : "warning",
+        text:
+          nextState.outcome === "won" ? `Scenario completed: ${view.name}` : `Scenario ended in hardship: ${view.name}`,
+        tribeId: null,
+        x: this.#viewFocus.x,
+        z: this.#viewFocus.z,
+      });
+    }
   }
 
   #recordOutcome(outcome: PowerOutcome): void {
@@ -801,6 +934,8 @@ export class Simulation {
     this.#fallingBombs.update(this.services);
     this.#tornadoes.update(TICK_SECONDS, this.services);
     this.volcanoes.update(TICK_SECONDS, this.services);
+    this.reactions.flushExposures(this.fire, this.volcanoes);
+    this.reactions.updateThermal(TICK_SECONDS, this.fire, this.volcanoes);
     this.#surface.update(TICK_SECONDS, days, environment, rules);
     this.#vegetationGrowth.update(days, environment, rules, this.random);
   }

@@ -1,5 +1,5 @@
 import { plantSpeciesDefinition } from "../../../content/plants.ts";
-import type { PersonPose } from "../../../world/agent-poses.ts";
+import type { CarriedItem, PersonPose } from "../../../world/agent-poses.ts";
 import type { VegetationStore } from "../../../world/vegetation-store.ts";
 import { faceTowards, moveAlong, setDestination, stopMoving } from "../../agents/movement.ts";
 import type { Waypoint } from "../../agents/navigation.ts";
@@ -29,6 +29,7 @@ export type JobKind =
   | "fish"
   | "flee"
   | "gather"
+  | "heal"
   | "hide"
   | "hunt"
   | "idle"
@@ -43,6 +44,7 @@ export type JobKind =
   | "raid"
   | "sleep"
   | "tend"
+  | "trade"
   | "warm";
 
 export const JOB_LABELS: Readonly<Record<JobKind, string>> = {
@@ -59,6 +61,7 @@ export const JOB_LABELS: Readonly<Record<JobKind, string>> = {
   fish: "Fishing",
   flee: "Running from danger",
   gather: "Gathering berries",
+  heal: "Tending the sick",
   hide: "Running for shelter",
   hunt: "Hunting",
   idle: "Resting",
@@ -73,11 +76,13 @@ export const JOB_LABELS: Readonly<Record<JobKind, string>> = {
   raid: "Raiding",
   sleep: "Sleeping",
   tend: "Feeding the campfire",
+  trade: "Trading with neighbors",
   warm: "Warming up by the fire",
 };
 
 export interface Job {
   cancel?: (tribe: Tribe) => void;
+  readonly carried?: CarriedItem;
   readonly claimedPlant?: number;
   readonly isExpedition?: boolean;
   readonly kind: JobKind;
@@ -101,7 +106,7 @@ function travelPose(person: Person, speed: number): PersonPose {
     return "run";
   }
 
-  if (isCarryingAnything(person)) {
+  if (isCarryingAnything(person) || person.job?.carried !== undefined) {
     return "carry";
   }
 

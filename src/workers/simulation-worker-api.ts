@@ -39,6 +39,10 @@ function generateSimulation(request: WorldRequest, onProgress: (progress: Genera
 
   simulation.populate();
 
+  if (request.scenarioId !== undefined && request.scenarioId !== null) {
+    simulation.startScenario(request.scenarioId);
+  }
+
   return simulation;
 }
 

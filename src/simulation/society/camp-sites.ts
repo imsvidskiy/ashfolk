@@ -281,7 +281,7 @@ export function findCampSite(search: SiteSearch, context: SocietyContext, tribes
   const nearnessWeight = search.isNearOrigin ? NEAR_ORIGIN_WEIGHT : 0;
 
   let best: Waypoint | null = null;
-  let bestScore = ACCEPTABLE_SCORE;
+  let bestScore = search.canSettleRoughGround ? ACCEPTABLE_SCORE - ROUGH_GROUND_PENALTY : ACCEPTABLE_SCORE;
 
   for (let attempt = 0; attempt < SITE_ATTEMPTS; attempt += 1) {
     const angle = random.next() * FULL_TURN;

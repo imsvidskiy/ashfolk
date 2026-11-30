@@ -1,6 +1,7 @@
 import type { z } from "zod";
 import { POWERS, type PowerId, type PowerParameters } from "../../content/powers.ts";
 import {
+  delugePower,
   earthquakePower,
   explosionPower,
   firePower,
@@ -38,6 +39,7 @@ const POWER_HANDLERS: PowerHandlers = {
   abundance: abundancePower,
   "black-hole": blackHolePower,
   deer: deerPower,
+  deluge: delugePower,
   earthquake: earthquakePower,
   explosion: explosionPower,
   fire: firePower,

@@ -77,7 +77,7 @@ function RelationRow({ entry }: { readonly entry: TribePair<RelationView> }) {
         </span>
       }
       onClick={showBorder}
-      trailing={<StanceBadge stance={relation.stance} />}
+      trailing={<StanceBadge isAllied={relation.isAllied} stance={relation.stance} />}
     >
       <span className="text-ink truncate text-sm font-semibold">{`${first.name} · ${second.name}`}</span>
 

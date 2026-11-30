@@ -5,6 +5,7 @@ export const POWER_ICONS: Readonly<Record<PowerId, GameIconName>> = {
   abundance: "grain",
   "black-hole": "black-hole",
   deer: "deer",
+  deluge: "deluge",
   earthquake: "earthquake",
   explosion: "explosion",
   fire: "fire",

@@ -19,6 +19,7 @@ export const worldRulesSchema = z.object({
       hungerRate: multiplier("Hunger", "How quickly people get hungry.", 2, 0.3),
       learningSpeed: multiplier("Learning", "How quickly tribes make discoveries.", 5),
       rivalry: multiplier("Rivalry", "How quickly neighboring tribes fall out, raid and fight.", 3, 0),
+      sickness: multiplier("Sickness", "How readily illness breaks out and spreads in camps.", 3, 0),
     })
     .prefault({})
     .meta(groupMetadata("People", "How tribes grow, eat and learn.")),

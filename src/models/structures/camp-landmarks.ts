@@ -230,3 +230,36 @@ export function addTotem(context: StructureContext): void {
     });
   }
 }
+
+export function addBridgeWorksite(context: StructureContext): void {
+  const { builder } = context;
+
+  for (const side of [-1, 1]) {
+    addFlatStone(context, [side * 0.9, 0.14, -0.35], 0.22, 0.1);
+    addFlatStone(context, [side * 0.9, 0.14, 0.35], 0.2, 0.16);
+    builder.add(box(0.24, 0.22, 1.85), {
+      style: { buildOrder: 0.28, shade: 0.84, slot: MaterialSlot.Bark },
+      transform: transformOf({ position: [side * 0.78, 0.11, 0.1] }),
+    });
+    addTaperedLog(context, [side * 0.78, 0.04, 0.2], [side * 0.78, 0.94, 0.2], 0.11, 0.42);
+  }
+
+  builder.add(box(1.82, 0.16, 0.18), {
+    style: { buildOrder: 0.56, shade: 0.88, slot: MaterialSlot.Wood },
+    transform: transformOf({ position: [0, 0.92, 0.2] }),
+  });
+
+  builder.add(box(0.36, 0.38, 0.08), {
+    style: { buildOrder: 0.68, shade: 0.95, slot: MaterialSlot.Accent },
+    transform: transformOf({ position: [0, 0.72, 0.24] }),
+  });
+
+  const planks = detail(context, 4, 2);
+
+  for (let plank = 0; plank < planks; plank += 1) {
+    builder.add(box(1.76, 0.1, 0.34), {
+      style: { buildOrder: 0.74 + plank * 0.06, shade: 0.88, slot: MaterialSlot.Wood },
+      transform: transformOf({ position: [0, 0.25, -0.42 + plank * (1.05 / Math.max(1, planks - 1))] }),
+    });
+  }
+}

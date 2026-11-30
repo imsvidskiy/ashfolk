@@ -30,7 +30,7 @@ function Neighbor({ relation, tribeId, tribes }: NeighborProps) {
         <RelationNote relation={relation} />
       </span>
 
-      <StanceBadge stance={relation.stance} />
+      <StanceBadge isAllied={relation.isAllied} stance={relation.stance} />
     </li>
   );
 }

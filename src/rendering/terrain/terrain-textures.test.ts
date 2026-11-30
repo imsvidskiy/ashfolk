@@ -8,6 +8,7 @@ import { TerrainTextures } from "./terrain-textures.ts";
 const SEASON = 0.3;
 const NO_CHANGES: WorldChanges = {
   groundRuns: [],
+  hasCrossingsChanged: false,
   hasWaterChanged: false,
   heightRegion: null,
   surfaceRuns: [],

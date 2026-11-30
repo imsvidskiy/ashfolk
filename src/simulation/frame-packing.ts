@@ -32,6 +32,7 @@ import type {
 } from "./frame.ts";
 import type { Environment } from "./nature/environment.ts";
 import type { WeatherSystem } from "./nature/weather.ts";
+import { beliefOf } from "./society/beliefs.ts";
 import { type Building, type BuildingSystem, isComplete } from "./society/buildings.ts";
 import type { JobKind } from "./society/jobs/job.ts";
 import { carriedItem, isChild, type Person, type Weapon } from "./society/person.ts";
@@ -290,12 +291,17 @@ export function describeBuilding(building: Building, world: WorldState): Buildin
 
 function buildingCounts(tribe: Tribe, sources: TribeSources): BuildingCount[] {
   const buildings = tribeBuildings(tribe, sources.buildings);
+  const builtBridges = sources.world.crossings.filter((crossing) => {
+    return crossing.kind === "bridge" && crossing.tribeId === tribe.id;
+  }).length;
 
   return BUILDING_KINDS.map((kind) => {
+    const standing = buildings.filter((building) => {
+      return building.kind === kind && isComplete(building);
+    }).length;
+
     return {
-      count: buildings.filter((building) => {
-        return building.kind === kind && isComplete(building);
-      }).length,
+      count: kind === "bridge" ? standing + builtBridges : standing,
       kind,
       name: BUILDINGS[kind].name,
     };
@@ -346,6 +352,7 @@ export function describeTribe(tribe: Tribe, members: readonly Person[], sources:
   const era = currentEra(tribe.technologies);
 
   return {
+    belief: beliefOf(tribe),
     births: tribe.births,
     buildings: buildingCounts(tribe, sources),
     campX: tribe.campX,

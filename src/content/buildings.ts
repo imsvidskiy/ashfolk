@@ -9,6 +9,7 @@ export const BUILDING_KINDS = [
   "totem",
   "granary",
   "kiln",
+  "bridge",
   "workshop",
   "longhouse",
   "mine",
@@ -25,7 +26,7 @@ export const LIT_CAMPFIRE_FUEL = 0.02;
 
 type BuildingCost = Readonly<Partial<Record<MaterialKind, number>>>;
 
-export type BuildingRole = "craft" | "dwelling" | "enclosure" | "fire" | "mine" | "shrine" | "store";
+export type BuildingRole = "bridge" | "craft" | "dwelling" | "enclosure" | "fire" | "mine" | "shrine" | "store";
 
 interface BuildingDefinition {
   burnTime: number;
@@ -42,6 +43,19 @@ interface BuildingDefinition {
 }
 
 export const BUILDINGS: Readonly<Record<BuildingKind, BuildingDefinition>> = {
+  bridge: {
+    burnTime: 0,
+    capacity: 0,
+    cost: { stone: 6, wood: 26 },
+    footprint: 2.2,
+    health: 180,
+    name: "Bridge",
+    role: "bridge",
+    steepestSlope: 0.65,
+    storage: 0,
+    technology: "forestry",
+    work: 42,
+  },
   campfire: {
     burnTime: 0,
     capacity: 0,

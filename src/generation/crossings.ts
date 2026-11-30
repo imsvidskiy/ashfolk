@@ -4,6 +4,7 @@ import { hashToUnit, lerp } from "../shared/math.ts";
 import { isBrookCell, Passage } from "../world/brooks.ts";
 import { isOnIsland } from "../world/coast.ts";
 import {
+  bridgeDeckAt,
   type Crossing,
   type CrossingKind,
   crossingDirection,
@@ -15,6 +16,7 @@ import {
   logRadiusAt,
   type Point,
   pointOnCrossing,
+  type TimberBridge,
 } from "../world/crossings.ts";
 import { isWalkableGround, slopeAt } from "../world/footing.ts";
 import { isWaterCell, sampleHeight } from "../world/terrain-sampling.ts";
@@ -63,6 +65,11 @@ const FORD_DEEPEST = 4;
 const FORD_LONGEST_WATER = 42;
 const FORD_HIGHEST_BANK = 1.4;
 const FORD_LEVEL_SPREAD = 1;
+
+const BRIDGE_LONGEST_WATER = 56;
+const BRIDGE_STEEPEST_PITCH = 0.34;
+const BRIDGE_DECK_CLEARANCE = 0.55;
+const BRIDGE_BEAM_CLEARANCE = 0.1;
 
 const SITE_SALT = 63.1;
 const SEED_SALT = 17.9;
@@ -397,7 +404,15 @@ function chooseKind(site: Site): CrossingKind | null {
   return isFordable ? "ford" : null;
 }
 
+function fitsBridge(site: Site): boolean {
+  return waterSpanOf(site) <= BRIDGE_LONGEST_WATER && Math.abs(logPitch(site)) <= BRIDGE_STEEPEST_PITCH;
+}
+
 function fitsKind(site: Site, kind: CrossingKind): boolean {
+  if (kind === "bridge") {
+    return fitsBridge(site);
+  }
+
   return kind === "log" ? fitsLog(site) : fitsFord(site);
 }
 
@@ -405,7 +420,7 @@ function siteSeed(grid: WorldGrid, center: Point): number {
   return hashToUnit(grid.columnAt(center.x), grid.rowAt(center.z), SEED_SALT);
 }
 
-function buildCrossing(site: Site, kind: CrossingKind, id: number, seed: number): Crossing {
+function buildCrossing(site: Site, kind: CrossingKind, id: number, seed: number, tribeId?: number): Crossing {
   const { center, directionX, directionZ } = site;
 
   const startReach = site.start.edge + LANDING_LENGTH;
@@ -422,6 +437,19 @@ function buildCrossing(site: Site, kind: CrossingKind, id: number, seed: number)
 
   if (kind === "ford") {
     return { ...span, kind };
+  }
+
+  if (kind === "bridge") {
+    const deckFloor = site.highest + BRIDGE_DECK_CLEARANCE;
+    const bridge: TimberBridge = {
+      ...span,
+      endDeck: Math.max(site.end.support + 0.12, deckFloor),
+      kind,
+      startDeck: Math.max(site.start.support + 0.12, deckFloor),
+      ...(tribeId === undefined ? {} : { tribeId }),
+    };
+
+    return bridge;
   }
 
   const draft: LogBridge = { ...span, endDeck: 0, kind, startDeck: 0 };
@@ -516,7 +544,60 @@ function logClearsWater(survey: CrossingSurvey, log: LogBridge): boolean {
   return true;
 }
 
+function bridgeClearsWater(survey: CrossingSurvey, bridge: TimberBridge): boolean {
+  const { grid, terrain } = survey;
+
+  const length = crossingLength(bridge);
+
+  for (let along = 0; along <= length; along += MARCH_STEP) {
+    const point = pointOnCrossing(bridge, along, 0);
+    const cell = grid.cellAt(point.x, point.z);
+
+    if (
+      isWaterCell(terrain, cell) &&
+      bridgeDeckAt(bridge, along) < terrain.waterSurface[cell] + BRIDGE_BEAM_CLEARANCE
+    ) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+function bridgeStands(survey: CrossingSurvey, bridge: TimberBridge): boolean {
+  const { grid, isBlocked, terrain } = survey;
+
+  let first = Number.POSITIVE_INFINITY;
+  let last = Number.NEGATIVE_INFINITY;
+  const length = crossingLength(bridge);
+
+  for (let along = 0; along <= length; along += MARCH_STEP) {
+    const point = pointOnCrossing(bridge, along, 0);
+    const cell = grid.cellAt(point.x, point.z);
+
+    if (!isOnIsland(terrain.coastDistance, cell) || isBlocked(cell)) {
+      return false;
+    }
+
+    if (isWaterCell(terrain, cell)) {
+      first = Math.min(first, along);
+      last = Math.max(last, along);
+    }
+  }
+
+  return (
+    last >= first &&
+    last - first <= BRIDGE_LONGEST_WATER &&
+    hasSteadyBanks(survey, bridge) &&
+    bridgeClearsWater(survey, bridge)
+  );
+}
+
 function stillStands(survey: CrossingSurvey, crossing: Crossing): boolean {
+  if (crossing.kind === "bridge") {
+    return bridgeStands(survey, crossing);
+  }
+
   const wading = wadingAlong(survey, crossing);
 
   if (wading === null || !hasSteadyBanks(survey, crossing)) {
@@ -544,7 +625,9 @@ function remeasure(survey: CrossingSurvey, crossing: Crossing): Crossing | null 
     return null;
   }
 
-  return buildCrossing(site, crossing.kind, crossing.id, crossing.seed);
+  const tribeId = crossing.kind === "bridge" ? crossing.tribeId : undefined;
+
+  return buildCrossing(site, crossing.kind, crossing.id, crossing.seed, tribeId);
 }
 
 class CrossingPlanner {

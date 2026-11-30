@@ -1,5 +1,6 @@
 import type { ResourceAmounts } from "../../content/resources.ts";
 import { isWinter } from "../../content/seasons.ts";
+import { beliefHealingMultiplier } from "./beliefs.ts";
 import type { Building } from "./buildings.ts";
 import { constructionNeeds } from "./construction.ts";
 import { ERA_WORK_OPTIONS } from "./era-work.ts";
@@ -9,12 +10,13 @@ import { findTree } from "./jobs/chop-job.ts";
 import { FarmJob } from "./jobs/farm-job.ts";
 import { findFishingSpot } from "./jobs/fish-job.ts";
 import { findBerries } from "./jobs/gather-job.ts";
+import { findHealingWork, neediestPatient } from "./jobs/heal-job.ts";
 import { findGame } from "./jobs/hunt-job.ts";
 import type { Job, JobKind } from "./jobs/job.ts";
 import { PrayJob } from "./jobs/pray-job.ts";
 import { findStone } from "./jobs/quarry-job.ts";
 import { TendJob } from "./jobs/tend-job.ts";
-import { isElder } from "./person.ts";
+import { isElder, sicknessOf } from "./person.ts";
 import type { PersonTick } from "./society-context.ts";
 import { amountOf, totalFood } from "./stock.ts";
 import { knows } from "./tribe.ts";
@@ -94,6 +96,17 @@ const WORK_OPTIONS: readonly WorkOption[] = [
       }
 
       return 9;
+    },
+  },
+  {
+    kind: "heal",
+    start: findHealingWork,
+    weight: (tick) => {
+      if (sicknessOf(tick.person) >= 0.35 || neediestPatient(tick) === null) {
+        return 0;
+      }
+
+      return (isElder(tick.person) ? 9 : 6.5) * beliefHealingMultiplier(tick.tribe);
     },
   },
   {

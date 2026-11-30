@@ -16,7 +16,7 @@ import { abandonFields } from "./farming.ts";
 import { assignHomes } from "./housing.ts";
 import { walk } from "./jobs/job.ts";
 import { updateNeeds } from "./needs.ts";
-import { createPerson, type DeathCause, type Person, walkSpeed } from "./person.ts";
+import { createPerson, type DeathCause, type Person, sicknessOf, walkSpeed } from "./person.ts";
 import { abandonPlots } from "./plots.ts";
 import type { DeathAccount, PersonTick, SocietyContext } from "./society-context.ts";
 import { createTribe, type Tribe } from "./tribe.ts";
@@ -44,6 +44,7 @@ const DEATH_MESSAGES: Readonly<Record<DeathCause, string>> = {
   lava: "was swallowed by lava",
   lightning: "was struck by lightning",
   mammoth: "was trampled by a mammoth",
+  sickness: "succumbed to sickness",
   tornado: "was swept away by a tornado",
 };
 
@@ -177,6 +178,7 @@ export class SocietySystem {
     this.#tribesById.clear();
 
     for (const person of this.#people) {
+      person.sickness = sicknessOf(person);
       this.#peopleById.set(person.id, person);
     }
 

@@ -42,24 +42,28 @@ function guardPost(tribe: Tribe, raid: Raid, person: Person): Waypoint {
   };
 }
 
-function nearestRaider(tick: PersonTick, raid: Raid, radius: number): Foe | null {
-  const { tribe } = tick;
+function defendedCamp(tick: PersonTick, raid: Raid): Tribe {
+  const defender = tick.context.people.findTribe(raid.defenderId);
 
+  return defender === null ? tick.tribe : defender;
+}
+
+function nearestRaider(tick: PersonTick, camp: Tribe, raid: Raid, radius: number): Foe | null {
   const raiders = livingRaiders(tick.context.people, raid).filter((raider) => {
-    return Math.hypot(raider.mover.x - tribe.campX, raider.mover.z - tribe.campZ) < GUARD_RADIUS;
+    return Math.hypot(raider.mover.x - camp.campX, raider.mover.z - camp.campZ) < GUARD_RADIUS;
   });
 
   return nearestFoeAmong(tick, raiders, radius);
 }
 
-function foeOfDefender(tick: PersonTick, raid: Raid): Foe | null {
+function foeOfDefender(tick: PersonTick, camp: Tribe, raid: Raid): Foe | null {
   const attacker = assailantOf(tick, raid.attackerId);
 
   if (attacker !== null) {
     return personFoe(attacker);
   }
 
-  return nearestRaider(tick, raid, DEFEND_ENGAGE_RADIUS);
+  return nearestRaider(tick, camp, raid, DEFEND_ENGAGE_RADIUS);
 }
 
 function shelterFrom(tribe: Tribe, threat: Waypoint | null, random: RandomSource): Waypoint {
@@ -78,26 +82,37 @@ function shelterFrom(tribe: Tribe, threat: Waypoint | null, random: RandomSource
 }
 
 export class DefendJob implements Job {
+  readonly isExpedition: boolean;
   readonly kind = "defend";
+  readonly label?: string;
+  readonly raidId: number;
   readonly #engagement: Engagement;
   readonly #post: Waypoint;
-  readonly #raidId: number;
   #guardState: GuardState = "roaming";
 
   constructor(tick: PersonTick, raid: Raid, weapon: CarriedWeapon) {
-    this.#raidId = raid.id;
+    const camp = defendedCamp(tick, raid);
+
+    this.raidId = raid.id;
+    this.isExpedition = camp.id !== tick.tribe.id;
+
+    if (this.isExpedition) {
+      this.label = "Defending an allied camp";
+    }
+
     this.#engagement = new Engagement(weapon, tick.context.rivalry.random.next());
-    this.#post = guardPost(tick.tribe, raid, tick.person);
+    this.#post = guardPost(camp, raid, tick.person);
   }
 
   update(tick: PersonTick): Job | null {
-    const raid = tick.context.rivalry.campaigns.raidOf(this.#raidId);
+    const raid = tick.context.rivalry.campaigns.raidOf(this.raidId);
 
     if (raid === null) {
       return null;
     }
 
-    const foe = foeOfDefender(tick, raid);
+    const camp = defendedCamp(tick, raid);
+    const foe = foeOfDefender(tick, camp, raid);
 
     if (foe !== null && tick.person.health < WOUNDED_HEALTH) {
       return new ShelterJob(tick, foeMover(foe));

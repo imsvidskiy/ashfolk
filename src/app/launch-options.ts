@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SCENARIO_IDS, SCENARIOS, type ScenarioId } from "../content/scenarios.ts";
 import { TOUCH_QUERY } from "../design/use-media-query.ts";
 import { randomSeed, readSeed } from "../features/new-world/seeds.ts";
 import { readWorldName, worldNameFor } from "../features/new-world/world-names.ts";
@@ -26,6 +27,7 @@ const launchSchema = z.object({
   name: z.string().transform(readWorldName).pipe(z.string()).optional(),
   paused: z.enum(["0", "1"]).optional(),
   quality: z.enum(QUALITY_LEVELS).optional(),
+  scenario: z.enum(SCENARIO_IDS).optional(),
   seed: z.string().transform(readSeed).pipe(z.number()).optional(),
   shape: z.enum(ISLAND_SHAPES).optional(),
   size: z.enum(ISLAND_SIZES).optional(),
@@ -39,6 +41,7 @@ export interface LaunchOptions {
   readonly isPaused: boolean;
   readonly name: string;
   readonly quality: QualityLevel;
+  readonly scenario?: ScenarioId | undefined;
   readonly seed: number;
   readonly shape: IslandShapeKind;
   readonly size: IslandSizeKind;
@@ -63,19 +66,30 @@ function defaultQuality(): QualityLevel {
 }
 
 function toLaunchOptions(parameters: LaunchParameters): LaunchOptions {
+  const scenarioPreset = parameters.scenario === undefined ? null : SCENARIOS[parameters.scenario];
   const {
     camera = {},
     hours = null,
     paused = "0",
     quality = defaultQuality(),
-    seed = randomSeed(),
-    shape = "round",
-    size = "normal",
+    seed = scenarioPreset === null ? randomSeed() : scenarioPreset.seed,
+    shape = scenarioPreset === null ? "round" : scenarioPreset.shape,
+    size = scenarioPreset === null ? "normal" : scenarioPreset.size,
   } = parameters;
 
-  const { name = worldNameFor(seed) } = parameters;
+  const { name = scenarioPreset === null ? worldNameFor(seed) : scenarioPreset.name } = parameters;
 
-  return { camera, hours, isPaused: paused === "1", name, quality, seed, shape, size };
+  return {
+    camera,
+    hours,
+    isPaused: paused === "1",
+    name,
+    quality,
+    ...(parameters.scenario === undefined ? {} : { scenario: parameters.scenario }),
+    seed,
+    shape,
+    size,
+  };
 }
 
 function withoutInvalid(parameters: Record<string, string>, issues: readonly ParameterIssue[]): Record<string, string> {
@@ -113,7 +127,7 @@ export function withWorldId(search: string, worldId: string): string {
 export function choosesWorld(search: string): boolean {
   const parameters = new URLSearchParams(search);
 
-  return parameters.has("seed") || readWorldId(search) !== null;
+  return parameters.has("seed") || parameters.has("scenario") || readWorldId(search) !== null;
 }
 
 export function readLaunchOptions(search: string): LaunchOptions {

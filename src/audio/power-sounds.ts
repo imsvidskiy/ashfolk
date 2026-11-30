@@ -9,6 +9,7 @@ const REPEAT_SECONDS = 0.9;
 
 const CASTS: ReadonlyMap<PowerId, readonly SoundDefinition[]> = new Map([
   ["deer", [SOUNDS.spawn, SOUNDS.animalDeer]],
+  ["deluge", [SOUNDS.rainStart, SOUNDS.splash]],
   ["hare", [SOUNDS.spawn, SOUNDS.animalHare]],
   ["ibex", [SOUNDS.spawn, SOUNDS.animalIbex]],
   ["mammoth", [SOUNDS.spawn, SOUNDS.animalMammoth]],

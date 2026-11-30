@@ -1,8 +1,10 @@
 import { hashToUnit } from "../../../shared/math.ts";
+import { beliefBraveryBonus } from "../beliefs.ts";
 import type { Job } from "../jobs/job.ts";
 import type { Person } from "../person.ts";
 import type { PersonTick } from "../society-context.ts";
 import { armForHunt, carriedWeapon } from "../weapons.ts";
+import { alliedRaidToAnswer } from "./allies.ts";
 import { DefendJob, FightJob, ShelterJob } from "./defense-jobs.ts";
 import { animalFoe } from "./foes.ts";
 import { canFight, isBusy, isFitToDefend, livingRaiders } from "./raids.ts";
@@ -14,6 +16,7 @@ const RAIDER_FLIGHT_RADIUS = 60;
 const BEAST_NOTICE_RADIUS = 60;
 const BRAVE_SHARE = 0.7;
 const BRAVERY_SALT = 3.1;
+const MAX_ALLIED_DEFENDERS = 2;
 
 function answerRaid(tick: PersonTick): Job | null {
   const { context, person, tribe } = tick;
@@ -48,7 +51,7 @@ function answerRaid(tick: PersonTick): Job | null {
 
   const isNearCamp = Math.hypot(tribe.campX - person.mover.x, tribe.campZ - person.mover.z) < CALL_TO_ARMS_RADIUS;
 
-  const isBrave = hashToUnit(person.id, raid.id * BRAVERY_SALT) < BRAVE_SHARE;
+  const isBrave = hashToUnit(person.id, raid.id * BRAVERY_SALT) < BRAVE_SHARE + beliefBraveryBonus(tribe);
 
   if (isFitToDefend(person) && isBrave && (isNearCamp || nearestDistance < RAIDER_NOTICE_RADIUS)) {
     if (isNearCamp) {
@@ -63,6 +66,40 @@ function answerRaid(tick: PersonTick): Job | null {
   }
 
   return null;
+}
+
+function answerAllyRaid(tick: PersonTick): Job | null {
+  const { context, person, tribe } = tick;
+
+  const isNearCamp = Math.hypot(tribe.campX - person.mover.x, tribe.campZ - person.mover.z) < CALL_TO_ARMS_RADIUS;
+
+  if (!(isNearCamp && isFitToDefend(person))) {
+    return null;
+  }
+
+  const raid = alliedRaidToAnswer(tribe, context);
+
+  if (raid === null) {
+    return null;
+  }
+
+  const sent = context.people.membersOf(tribe).filter((member) => {
+    return member.job instanceof DefendJob && member.job.raidId === raid.id;
+  }).length;
+
+  if (sent >= MAX_ALLIED_DEFENDERS) {
+    return null;
+  }
+
+  const isBrave = hashToUnit(person.id, raid.id * BRAVERY_SALT) < BRAVE_SHARE + beliefBraveryBonus(tribe);
+
+  if (!isBrave) {
+    return null;
+  }
+
+  armForHunt(person, tribe);
+
+  return new DefendJob(tick, raid, carriedWeapon(person));
 }
 
 function answerBeast(tick: PersonTick): Job | null {
@@ -90,6 +127,12 @@ export function respondToFoes(tick: PersonTick): Job | null {
 
   if (defense !== null) {
     return defense;
+  }
+
+  const allyDefense = answerAllyRaid(tick);
+
+  if (allyDefense !== null) {
+    return allyDefense;
   }
 
   return answerBeast(tick);

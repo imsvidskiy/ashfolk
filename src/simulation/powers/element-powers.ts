@@ -3,7 +3,8 @@ import { FULL_TURN } from "../../shared/math.ts";
 import type { RandomSource } from "../../shared/random.ts";
 import { isDryLand } from "../agents/navigation.ts";
 import { SKY_ENTRY_HEIGHT } from "../effects.ts";
-import { cellsInArea } from "../world/terrain-editing.ts";
+import { nudgeBeliefNear } from "../society/beliefs.ts";
+import { cellsInArea, scourBasin } from "../world/terrain-editing.ts";
 import { SNOW_CAPACITY } from "../world/world-state.ts";
 import { shakeLand } from "./earthquakes.ts";
 import { explode } from "./explosions.ts";
@@ -13,11 +14,15 @@ import { APPLIED, type PowerOutcome, type PowerServices, type PowerTarget, perce
 const FIRE_BRUSH_STRENGTH = 0.75;
 const FIRE_EDGE_FADE = 0.6;
 const RAIN_PER_SECOND = 1.2;
-const RAIN_DOUSING = 2;
 const DEFAULT_RAIN_INTENSITY = 0.7;
 const SNOW_PER_SECOND = 0.6;
 const SNOW_DOUSING = 3;
 const DEFAULT_SNOW_INTENSITY = 0.6;
+const DELUGE_BASIN_DEPTH = 14;
+const DELUGE_SOAK_REACH = 1.35;
+const DELUGE_SOAK_STRENGTH = 1.6;
+const DEFAULT_DELUGE_STRENGTH = 0.7;
+const DELUGE_SPLASH_RING = 6;
 const DEFAULT_BLAST_POWER = 0.8;
 const METEOR_DISTANCE = 2600;
 const METEOR_REFERENCE_CRATER = 140;
@@ -50,6 +55,8 @@ export function firePower(
   for (const { cell, distance } of cellsInArea(services.world, { ...target, radius: parameters.radius })) {
     services.fire.ignite(cell, strength * (1 - (distance / parameters.radius) * FIRE_EDGE_FADE));
   }
+
+  nudgeBeliefNear(services, target.x, target.z, parameters.radius, "flame", 0.35);
 
   return APPLIED;
 }
@@ -84,19 +91,60 @@ export function rainPower(
   parameters: PowerParameters<"rain">,
   services: PowerServices
 ): PowerOutcome {
-  const { fire, rules, world } = services;
+  const { fire, reactions, rules, volcanoes, world } = services;
 
   const intensity = percent(parameters.intensity) / DEFAULT_RAIN_INTENSITY;
 
   const soaking = target.seconds * RAIN_PER_SECOND * intensity * rules.water.rainStrength;
 
   for (const { cell, distance } of cellsInArea(world, { ...target, radius: parameters.radius })) {
-    const falloff = weatherFalloff(distance, parameters.radius);
-
-    world.fields.wetness[cell] = Math.min(1, world.fields.wetness[cell] + soaking * falloff);
-    fire.douse(cell, soaking * RAIN_DOUSING * falloff);
-    world.markSurfaceCell(cell);
+    reactions.stampSoak(cell, soaking * weatherFalloff(distance, parameters.radius));
   }
+
+  reactions.flushExposures(fire, volcanoes);
+  nudgeBeliefNear(services, target.x, target.z, parameters.radius, "sky", 0.25);
+
+  return APPLIED;
+}
+
+export function delugePower(
+  target: PowerTarget,
+  parameters: PowerParameters<"deluge">,
+  services: PowerServices
+): PowerOutcome {
+  const { buildings, effects, fire, reactions, volcanoes, world } = services;
+
+  const centerCell = world.grid.cellAt(target.x, target.z);
+
+  if (!world.isOnIsland(centerCell)) {
+    return refused("A deluge must fall on the island.");
+  }
+
+  const power = percent(parameters.strength) / DEFAULT_DELUGE_STRENGTH;
+  const soakRadius = parameters.radius * DELUGE_SOAK_REACH;
+
+  scourBasin(world, { radius: parameters.radius, x: target.x, z: target.z }, DELUGE_BASIN_DEPTH * power);
+
+  for (const { cell, distance } of cellsInArea(world, { radius: soakRadius, x: target.x, z: target.z })) {
+    reactions.stampSoak(cell, DELUGE_SOAK_STRENGTH * power * weatherFalloff(distance, soakRadius));
+  }
+
+  reactions.flushExposures(fire, volcanoes);
+  buildings.blowOut(target.x, target.z, soakRadius);
+
+  const level = world.surfaceAt(target.x, target.z);
+
+  effects.add({ kind: "splash", level, x: target.x, z: target.z });
+
+  for (let spoke = 0; spoke < DELUGE_SPLASH_RING; spoke += 1) {
+    const angle = (spoke / DELUGE_SPLASH_RING) * FULL_TURN;
+    const x = target.x + Math.cos(angle) * parameters.radius * 0.45;
+    const z = target.z + Math.sin(angle) * parameters.radius * 0.45;
+
+    effects.add({ kind: "splash", level: world.surfaceAt(x, z), x, z });
+  }
+
+  nudgeBeliefNear(services, target.x, target.z, soakRadius, "sky", 1.8);
 
   return APPLIED;
 }
@@ -199,6 +247,7 @@ export function earthquakePower(
     },
     services
   );
+  nudgeBeliefNear(services, target.x, target.z, parameters.radius, "stone", 1.6);
 
   return APPLIED;
 }
@@ -251,6 +300,7 @@ export function volcanoPower(
     { radius: parameters.radius, strength: percent(parameters.strength), x: target.x, z: target.z },
     services
   );
+  nudgeBeliefNear(services, target.x, target.z, parameters.radius * 2, "flame", 2.2);
 
   return APPLIED;
 }

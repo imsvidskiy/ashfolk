@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { ScenarioId } from "../content/scenarios.ts";
 import type { IslandShapeKind } from "../world/island-shape.ts";
 import type { IslandSizeKind } from "../world/island-size.ts";
 import { WAKING_STATUS } from "./engine-launcher.ts";
@@ -12,10 +13,11 @@ import {
   withWorldId,
 } from "./launch-options.ts";
 
-type LaunchChanges = Partial<Pick<LaunchOptions, "name" | "quality" | "seed" | "shape" | "size">>;
+type LaunchChanges = Partial<Pick<LaunchOptions, "name" | "quality" | "scenario" | "seed" | "shape" | "size">>;
 
 export interface WorldChoice {
   readonly name: string;
+  readonly scenario?: ScenarioId | undefined;
   readonly seed: number;
   readonly shape: IslandShapeKind;
   readonly size: IslandSizeKind;
@@ -39,13 +41,39 @@ interface LaunchStore {
   readonly worldId: string;
 }
 
+function resolveScenario(
+  changedScenario: ScenarioId | undefined,
+  previousScenario: ScenarioId | undefined,
+  shouldClearScenario: boolean
+): ScenarioId | undefined {
+  if (changedScenario !== undefined) {
+    return changedScenario;
+  }
+
+  if (shouldClearScenario) {
+    return undefined;
+  }
+
+  return previousScenario;
+}
+
 export const useLaunchStore = create<LaunchStore>()((set, get) => {
   const initialLaunch = readLaunchOptions(window.location.search);
   const savedWorldId = readWorldId(window.location.search);
 
-  function launchWorld(sourceId: string | null, changes: LaunchChanges): void {
+  function launchWorld(sourceId: string | null, changes: LaunchChanges, shouldClearScenario = false): void {
     const worldId = sourceId === null ? createWorldId() : sourceId;
-    const launch: LaunchOptions = { ...get().launch, ...changes, camera: {}, hours: null, isPaused: false };
+    const { scenario: previousScenario, ...previousRest } = get().launch;
+    const { scenario: changedScenario, ...changedRest } = changes;
+    const nextScenario = resolveScenario(changedScenario, previousScenario, shouldClearScenario);
+    const launch: LaunchOptions = {
+      ...previousRest,
+      ...changedRest,
+      ...(nextScenario === undefined ? {} : { scenario: nextScenario }),
+      camera: {},
+      hours: null,
+      isPaused: false,
+    };
 
     useEngineStore.getState().setStatus(WAKING_STATUS);
     rememberInAddress(launch, worldId);
@@ -60,10 +88,10 @@ export const useLaunchStore = create<LaunchStore>()((set, get) => {
       set({ isChoosingWorld: true });
     },
     continueWorld: (worldId, choice) => {
-      launchWorld(worldId, changesOf(choice));
+      launchWorld(worldId, changesOf(choice), choice.scenario === undefined);
     },
     createWorld: (choice) => {
-      launchWorld(null, changesOf(choice));
+      launchWorld(null, changesOf(choice), choice.scenario === undefined);
     },
     isChoosingWorld: !choosesWorld(window.location.search),
     launch: initialLaunch,
@@ -93,8 +121,8 @@ export const useLaunchStore = create<LaunchStore>()((set, get) => {
   };
 });
 
-function changesOf({ name, seed, shape, size }: WorldChoice): LaunchChanges {
-  return { name, seed, shape, size };
+function changesOf({ name, scenario, seed, shape, size }: WorldChoice): LaunchChanges {
+  return { name, ...(scenario === undefined ? {} : { scenario }), seed, shape, size };
 }
 
 function replaceAddress(search: string): void {
@@ -106,6 +134,10 @@ function replaceAddress(search: string): void {
 }
 
 function rememberInAddress(launch: LaunchOptions, worldId: string, parameters = new URLSearchParams()): void {
+  if (launch.scenario === undefined) {
+    parameters.delete("scenario");
+  }
+
   for (const [key, value] of Object.entries({ ...changesOf(launch), quality: launch.quality, world: worldId })) {
     parameters.set(key, String(value));
   }

@@ -22,7 +22,16 @@ const PARTY_SHARE = 0.5;
 const SMALLEST_PARTY = 3;
 const LARGEST_PARTY = 6;
 const BURNING_STANDING = -50;
-const STEADY_JOBS: ReadonlySet<JobKind> = new Set(["defend", "envoy", "fight", "flee", "hide", "raid"]);
+const STEADY_JOBS: ReadonlySet<JobKind> = new Set([
+  "defend",
+  "envoy",
+  "fight",
+  "flee",
+  "heal",
+  "hide",
+  "raid",
+  "trade",
+]);
 
 export type RaidPhase = "assault" | "march" | "muster" | "retreat";
 

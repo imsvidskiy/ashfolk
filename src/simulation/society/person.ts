@@ -31,6 +31,7 @@ export type DeathCause =
   | "lava"
   | "lightning"
   | "mammoth"
+  | "sickness"
   | "tornado";
 
 interface Carrying {
@@ -66,6 +67,7 @@ export interface Person {
   phase: number;
   pose: PersonPose;
   rethinkSeconds: number;
+  sickness: number;
   speed: number;
   strandedDay: number;
   tribeId: number;
@@ -106,6 +108,7 @@ export function createPerson(birth: PersonBirth, random: RandomSource): Person {
     phase: random.next() * 10,
     pose: "idle",
     rethinkSeconds: random.next() * 2,
+    sickness: 0,
     speed: 0,
     strandedDay: Number.NEGATIVE_INFINITY,
     tribeId: birth.tribeId,
@@ -122,16 +125,22 @@ export function isElder(person: Person): boolean {
   return person.age > ELDER_AGE;
 }
 
+export function sicknessOf(person: { readonly sickness?: number }): number {
+  return person.sickness === undefined ? 0 : person.sickness;
+}
+
 export function walkSpeed(person: Person): number {
+  const pace = 1 - sicknessOf(person) * 0.28;
+
   if (isChild(person)) {
-    return CHILD_WALK_SPEED;
+    return CHILD_WALK_SPEED * pace;
   }
 
   if (isElder(person)) {
-    return ELDER_WALK_SPEED;
+    return ELDER_WALK_SPEED * pace;
   }
 
-  return ADULT_WALK_SPEED;
+  return ADULT_WALK_SPEED * pace;
 }
 
 export function runSpeed(person: Person): number {

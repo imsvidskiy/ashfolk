@@ -1,3 +1,4 @@
+import { BELIEFS } from "../../content/beliefs.ts";
 import { FOOD_KINDS, RESOURCES, type ResourceKind } from "../../content/resources.ts";
 import { GameIcon } from "../../design/game-icon.tsx";
 import type { GameIconName } from "../../design/game-icon-sources.ts";
@@ -5,7 +6,7 @@ import { RowButton, RowCount } from "../../design/row-button.tsx";
 import type { TribeSummary } from "../../simulation/frame.ts";
 import { useShowTribe } from "../inspector/use-focus-camera.ts";
 import { GoalNeed } from "../tribes/goal-need.tsx";
-import { RESOURCE_ICONS } from "../tribes/tribe-icons.ts";
+import { BELIEF_ICONS, RESOURCE_ICONS } from "../tribes/tribe-icons.ts";
 import { useWorldStore } from "../world/world-store.ts";
 
 const SHOWN_METALS: readonly ResourceKind[] = ["iron", "bronze", "copper"];
@@ -37,6 +38,20 @@ function highlights(tribe: TribeSummary): StockHighlight[] {
   }
 
   return shown;
+}
+
+function BeliefMark({ tribe }: { readonly tribe: TribeSummary }) {
+  if (tribe.belief === null) {
+    return null;
+  }
+
+  return (
+    <span className="text-ink-muted flex items-center gap-1 text-xs">
+      <GameIcon name={BELIEF_ICONS[tribe.belief]} size={16} />
+
+      <span>{BELIEFS[tribe.belief].shortName}</span>
+    </span>
+  );
 }
 
 function MigrationMark({ tribe }: { readonly tribe: TribeSummary }) {
@@ -84,6 +99,8 @@ function TribeCard({ tribe }: { readonly tribe: TribeSummary }) {
       <span className="text-ink truncate text-sm font-semibold">{tribe.name}</span>
 
       <span className="text-ink-muted truncate text-xs">{tribe.eraName}</span>
+
+      <BeliefMark tribe={tribe} />
 
       <StockLine tribe={tribe} />
 

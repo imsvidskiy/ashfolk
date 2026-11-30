@@ -3,6 +3,7 @@ import { DEPOSITS, type DepositKind, MINED_DEPOSIT_KINDS } from "../../content/d
 import type { Deposit } from "../../world/deposits.ts";
 import type { Waypoint } from "../agents/navigation.ts";
 import type { WorldState } from "../world/world-state.ts";
+import { type BridgeSpan, bridgePlan } from "./bridges.ts";
 import { type Building, isComplete, NO_DEPOSIT } from "./buildings.ts";
 import { completedShelters, housingCapacity } from "./housing.ts";
 import type { SocietyContext } from "./society-context.ts";
@@ -22,6 +23,7 @@ const DWELLING_SPREAD = 2.4;
 const FIELDS_FOR_GRANARY = 2;
 
 export interface BuildingPlan {
+  bridgeSpan?: BridgeSpan;
   depositId: number;
   extent: number;
   farthest: number;
@@ -42,6 +44,7 @@ const PLANNERS: readonly Planner[] = [
   minePlan,
   singleBuilding("smelter", 20, 36),
   singleBuilding("totem", 6, 12),
+  bridgePlan,
   upgradePlan,
   singleBuilding("workshop", 16, 32),
   singleBuilding("forge", 20, 36),
@@ -233,11 +236,15 @@ function enclosureAmong(owned: readonly Building[]): Building | null {
   return enclosure;
 }
 
+function isRemoteSite(kind: BuildingKind): boolean {
+  return kind === "mine" || kind === "bridge";
+}
+
 function campReach(tribe: Tribe, owned: readonly Building[]): number {
   let reach = 0;
 
   for (const building of owned) {
-    if (building.kind === "mine" || isEnclosure(building.kind)) {
+    if (isRemoteSite(building.kind) || isEnclosure(building.kind)) {
       continue;
     }
 
@@ -263,7 +270,7 @@ function enclosurePlan(tribe: Tribe, context: SocietyContext, owned: readonly Bu
   }
 
   const campBuildings = owned.filter((building) => {
-    return building.kind !== "mine" && isComplete(building);
+    return !isRemoteSite(building.kind) && isComplete(building);
   });
 
   if (campBuildings.length < SMALLEST_WALLED_CAMP) {
@@ -284,7 +291,7 @@ function hasFields(tribe: Tribe): boolean {
 }
 
 function keptInside(plan: BuildingPlan, enclosure: Building | null): BuildingPlan {
-  if (enclosure === null || plan.kind === "mine" || isEnclosure(plan.kind)) {
+  if (enclosure === null || isRemoteSite(plan.kind) || isEnclosure(plan.kind)) {
     return plan;
   }
 

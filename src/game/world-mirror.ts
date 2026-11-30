@@ -125,6 +125,7 @@ export class WorldMirror {
   readonly vegetation: MirroredVegetation;
   readonly waterLevelChanges = new RegionChangeTracker();
   crossings: readonly Crossing[];
+  crossingsVersion = 0;
   frame: SimulationFrame;
   landVersion = 0;
   water: MirroredWater;
@@ -171,6 +172,7 @@ export class WorldMirror {
     this.#copyGroundIndices(frame.groundRows);
     this.#applyRegion(frame.heightPatch, this.terrain.height, this.heightChanges);
     this.#applyWater(frame);
+    this.#applyCrossings(frame);
     this.#applyRegion(frame.waterLevels, this.terrain.waterSurface, this.waterLevelChanges);
 
     if (frame.vegetation !== null) {
@@ -178,7 +180,11 @@ export class WorldMirror {
     }
 
     const hasLandChanged =
-      frame.groundRows.length > 0 || frame.heightPatch !== null || frame.water !== null || frame.waterLevels !== null;
+      frame.groundRows.length > 0 ||
+      frame.heightPatch !== null ||
+      frame.water !== null ||
+      frame.crossings !== null ||
+      frame.waterLevels !== null;
 
     if (hasLandChanged) {
       this.landVersion += 1;
@@ -283,6 +289,19 @@ export class WorldMirror {
     this.water = update.features;
     this.crossings = update.crossings;
     this.#crossingIndex = new CrossingIndex(this.grid, update.crossings, CROSSING_LOOKUP_MARGIN);
+    this.crossingsVersion += 1;
     this.waterVersion += 1;
+  }
+
+  #applyCrossings(frame: SimulationFrame): void {
+    const { crossings } = frame;
+
+    if (crossings === null) {
+      return;
+    }
+
+    this.crossings = crossings;
+    this.#crossingIndex = new CrossingIndex(this.grid, crossings, CROSSING_LOOKUP_MARGIN);
+    this.crossingsVersion += 1;
   }
 }

@@ -71,6 +71,17 @@ export const POWERS = {
     }),
     usage: "point",
   },
+  deluge: {
+    category: "elements",
+    description:
+      "Calls down a surging torrent that douses wildfires, quenches lava and scours a basin that fills with water.",
+    name: "Deluge",
+    parameters: z.object({
+      radius: brushRadius(85, 240),
+      strength: strength(70, "How deeply the torrent scours a basin and floods the ground."),
+    }),
+    usage: "point",
+  },
   earthquake: {
     category: "elements",
     description: "Shakes the land. Trees fall, huts break, people and animals panic.",
@@ -461,7 +472,7 @@ export type PowerId = keyof typeof POWERS;
 export type PowerParameters<Id extends PowerId> = z.output<(typeof POWERS)[Id]["parameters"]>;
 
 export const POWER_GROUPS: readonly (readonly PowerId[])[] = [
-  ["fire", "lightning", "rain", "snow"],
+  ["fire", "lightning", "rain", "deluge", "snow"],
   ["explosion", "meteor", "earthquake", "volcano", "tornado"],
   ["nuclear", "black-hole"],
   ["raise", "lower", "flatten", "smooth"],

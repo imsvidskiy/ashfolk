@@ -47,6 +47,7 @@ describe("powers", () => {
       "fire",
       "lightning",
       "rain",
+      "deluge",
       "snow",
       "explosion",
       "meteor",

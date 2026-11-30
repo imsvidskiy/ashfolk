@@ -254,10 +254,15 @@ export function GuideCard({ className }: { readonly className?: string | undefin
   const tip = useGuideStore((state) => {
     return currentTip(state.progress);
   });
+  const hasScenario = useWorldStore((state) => {
+    return state.snapshot !== null && state.snapshot.scenario !== null;
+  });
 
   const isSettingsOpen = useInterfaceStore((state) => {
     return state.isSettingsOpen;
   });
 
-  return tip === null ? null : <LessonCard className={cn(className, { invisible: isSettingsOpen })} tip={tip} />;
+  return tip === null || hasScenario ? null : (
+    <LessonCard className={cn(className, { invisible: isSettingsOpen })} tip={tip} />
+  );
 }

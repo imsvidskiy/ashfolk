@@ -1,5 +1,5 @@
 import { clamp } from "../../shared/math.ts";
-import { type DeathCause, isChild, NEED_SECONDS, type Person, YEARS_PER_DAY } from "./person.ts";
+import { type DeathCause, isChild, NEED_SECONDS, type Person, sicknessOf, YEARS_PER_DAY } from "./person.ts";
 import type { PersonTick } from "./society-context.ts";
 import { chillPerDay, isSheltered } from "./warmth.ts";
 
@@ -18,6 +18,10 @@ const WARM_ENOUGH = 0.3;
 const HEALING_PER_DAY = 0.5;
 const BURNING_GROUND = 0.2;
 const BURN_DAMAGE_PER_SECOND = 0.12;
+const SICKNESS_RECOVERY_PER_DAY = 0.26;
+const SICKNESS_WORSENING_PER_DAY = 0.16;
+const SEVERE_SICKNESS = 0.42;
+const SICKNESS_DAMAGE_PER_DAY = 0.6;
 
 export function updateNeeds(tick: PersonTick, days: number): DeathCause | null {
   const { person } = tick;
@@ -69,7 +73,23 @@ function updateHealth(person: Person, needSeconds: number, days: number): void {
     person.health -= days * FREEZING_DAMAGE_PER_DAY;
   }
 
-  if (person.hunger < WELL_FED && person.warmth > WARM_ENOUGH) {
+  const sickness = sicknessOf(person);
+
+  if (sickness > 0) {
+    if (person.hunger < 0.55 && person.warmth > 0.45) {
+      person.sickness = Math.max(0, sickness - days * SICKNESS_RECOVERY_PER_DAY);
+    } else if (sickness >= 0.25) {
+      person.sickness = Math.min(1, sickness + days * SICKNESS_WORSENING_PER_DAY);
+    }
+
+    if (person.sickness > SEVERE_SICKNESS) {
+      const severity = (person.sickness - SEVERE_SICKNESS) / (1 - SEVERE_SICKNESS);
+
+      person.health -= days * SICKNESS_DAMAGE_PER_DAY * severity;
+    }
+  }
+
+  if (person.hunger < WELL_FED && person.warmth > WARM_ENOUGH && sicknessOf(person) <= SEVERE_SICKNESS) {
     person.health = Math.min(1, person.health + days * HEALING_PER_DAY);
   }
 }
@@ -119,6 +139,10 @@ function weakestNeed(person: Person): DeathCause {
 
   if (person.warmth < FREEZING) {
     return "cold";
+  }
+
+  if (sicknessOf(person) >= SEVERE_SICKNESS) {
+    return "sickness";
   }
 
   return "fire";

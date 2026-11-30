@@ -9,9 +9,11 @@ import type { SocietyContext } from "../society-context.ts";
 import type { Stock } from "../stock.ts";
 import type { Tribe } from "../tribe.ts";
 import type { CarriedWeapon } from "../weapons.ts";
+import { reviewAlliance } from "./allies.ts";
 import { ArrowFlights } from "./arrows.ts";
 import { BeastEncounters } from "./beast-encounters.ts";
 import { CombatLedger, type FighterRecord } from "./combat-ledger.ts";
+import { DefendJob } from "./defense-jobs.ts";
 import type { Foe } from "./foes.ts";
 import { chafeAtBorders, watchTrespass } from "./land-friction.ts";
 import { agreeTruce, isEnvoyOnTheWay, peacePressure, sendEnvoy } from "./peace.ts";
@@ -21,6 +23,7 @@ import type { Raid, RaidAim, RaidPhase } from "./raids.ts";
 import {
   aggrieve,
   areKin,
+  isAllied,
   isTruce,
   type Relation,
   RelationBook,
@@ -31,6 +34,7 @@ import {
 } from "./relations.ts";
 import { envoyText, fallText, stanceNews, truceText } from "./stories.ts";
 import { type Claim, claimOf } from "./territory.ts";
+import { considerTrade, isTraderOnTheWay } from "./trade.ts";
 
 const SURVEY_SECONDS = 2;
 const FEUD_WEARINESS_PER_DAY = 5;
@@ -48,6 +52,7 @@ export interface RelationView {
   readonly feudDays: number | null;
   readonly firstDeaths: number;
   readonly firstId: number;
+  readonly isAllied: boolean;
   readonly isKin: boolean;
   readonly isTruce: boolean;
   readonly secondDeaths: number;
@@ -173,16 +178,20 @@ export class RivalrySystem {
       return;
     }
 
-    const raid = this.campaigns.raidBetween(victimTribe.id, slayerTribe.id);
+    let raid = this.campaigns.raidBetween(victimTribe.id, slayerTribe.id);
+
+    if (raid === null) {
+      raid = this.campaigns.raidOfWarrior(victim.id);
+    }
+
+    if (raid === null && victim.job instanceof DefendJob) {
+      raid = this.campaigns.raidOf(victim.job.raidId);
+    }
 
     people.kill(victim, "battle", { category: "death", text: fallText(victim, victimTribe, slayerTribe, raid) });
     recordFall(victim, raid);
 
-    const relation = this.relations.find(victimTribe.id, slayerTribe.id);
-
-    if (relation === null) {
-      return;
-    }
+    const relation = this.relations.meet(victimTribe.id, slayerTribe.id, areKin(victimTribe, slayerTribe));
 
     const side = sideOf(relation, victimTribe.id);
 
@@ -247,6 +256,7 @@ export class RivalrySystem {
           feudDays: relation.feudStartDay === null ? null : day - relation.feudStartDay,
           firstDeaths: relation.first.deaths,
           firstId: relation.first.tribeId,
+          isAllied: isAllied(relation),
           isKin: relation.isKin,
           isTruce: isTruce(relation, day),
           secondDeaths: relation.second.deaths,
@@ -283,6 +293,7 @@ export class RivalrySystem {
     for (const relation of this.relations.all) {
       this.campaigns.consider(relation, days, context);
       this.#considerPeace(relation, days, context);
+      considerTrade(relation, days, context);
     }
   }
 
@@ -300,23 +311,31 @@ export class RivalrySystem {
       relation.envoyId = null;
     }
 
+    if (
+      relation.traderId !== null &&
+      relation.traderId !== undefined &&
+      !isTraderOnTheWay(relation.traderId, context)
+    ) {
+      relation.traderId = null;
+    }
+
     const stance = stanceFor(relation.standing, relation.stance);
 
-    if (stance === relation.stance) {
-      return;
+    if (stance !== relation.stance) {
+      const previous = relation.stance;
+
+      relation.stance = stance;
+
+      if (stance === "hostile") {
+        relation.feudStartDay = day;
+      } else if (previous === "hostile") {
+        relation.feudStartDay = null;
+      }
+
+      this.#announceStance(relation, previous, context);
     }
 
-    const previous = relation.stance;
-
-    relation.stance = stance;
-
-    if (stance === "hostile") {
-      relation.feudStartDay = day;
-    } else if (previous === "hostile") {
-      relation.feudStartDay = null;
-    }
-
-    this.#announceStance(relation, previous, context);
+    reviewAlliance(relation, context);
   }
 
   #announceStance(relation: Relation, previous: Stance, context: SocietyContext): void {

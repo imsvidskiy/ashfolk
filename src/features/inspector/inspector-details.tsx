@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { BELIEFS } from "../../content/beliefs.ts";
 import { BUILDINGS, LIT_CAMPFIRE_FUEL } from "../../content/buildings.ts";
 import { TOOL_MATERIAL_DEFINITIONS } from "../../content/weapons.ts";
 import { Badge } from "../../design/badge.tsx";
@@ -20,6 +21,7 @@ import { TribeRelations } from "../rivalry/tribe-relations.tsx";
 import { BuildingList } from "../tribes/building-list.tsx";
 import { GoalNeed } from "../tribes/goal-need.tsx";
 import { StockList } from "../tribes/stock-list.tsx";
+import { BELIEF_ICONS } from "../tribes/tribe-icons.ts";
 
 const STRONGEST_EMBERS = 0.05;
 
@@ -55,6 +57,8 @@ export function PersonDetails({ person }: { readonly person: PersonInspection })
 
         <MeterBar label="Energy" tone="meadow" value={person.energy} />
       </div>
+
+      {person.sickness > 0.05 ? <MeterBar label="Sickness" tone="ember" value={person.sickness} /> : null}
     </div>
   );
 }
@@ -232,6 +236,18 @@ export function TribeDetails({ tribe }: { readonly tribe: TribeInspection }) {
         value={Math.min(1, summary.faith / 100)}
         valueText={String(Math.round(summary.faith))}
       />
+
+      {summary.belief === null ? null : (
+        <div className="bg-ink/5 flex items-center gap-2.5 rounded-xl px-3 py-2">
+          <GameIcon name={BELIEF_ICONS[summary.belief]} size={22} />
+
+          <div className="flex min-w-0 flex-col">
+            <span className="text-ink text-xs font-semibold">{BELIEFS[summary.belief].name}</span>
+
+            <span className="text-ink-muted text-xs">{BELIEFS[summary.belief].description}</span>
+          </div>
+        </div>
+      )}
 
       <Section title="Stores">
         <StockList stock={summary.stock} />

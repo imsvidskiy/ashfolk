@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, ChevronDown, Layers3, Play, Plus } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronDown, Compass, Layers3, Play, Plus } from "lucide-react";
 import { type ReactNode, useEffect, useRef } from "react";
 import { IconButton, TextButton } from "../design/buttons.tsx";
 import { cn } from "../design/cn.ts";
@@ -10,6 +10,7 @@ import type { SavedWorldListing } from "../features/saves/save-database.ts";
 import { describePeople, formatSavedAt } from "../features/saves/saved-time.ts";
 import { SavedWorldList, SavesUnavailableNote } from "../features/saves/saved-world-list.tsx";
 import { useNow } from "../features/saves/use-now.ts";
+import { ScenarioList } from "../features/scenarios/scenario-list.tsx";
 import { useLaunchStore } from "./launch-store.ts";
 import { useWorldMenu } from "./use-world-menu.ts";
 
@@ -148,10 +149,12 @@ export function WorldMenu() {
     handleBack,
     handleContinue,
     handleNewWorld,
+    handleScenarios,
     hasListedWorlds,
     hasWorlds,
     latest,
     newWorldButton,
+    scenariosButton,
     view,
     worldsButton,
   } = useWorldMenu();
@@ -164,6 +167,14 @@ export function WorldMenu() {
     );
   }
 
+  if (view === "scenarios") {
+    return (
+      <Subview onBack={handleBack} title="Scenarios">
+        <ScenarioList />
+      </Subview>
+    );
+  }
+
   if (!hasWorlds || view === "new") {
     return (
       <Subview onBack={hasWorlds ? handleBack : null} title={hasWorlds ? "New world" : "Your first island"}>
@@ -172,6 +183,13 @@ export function WorldMenu() {
         )}
 
         <NewWorldForm />
+
+        {hasWorlds ? null : (
+          <TextButton className={cn(ACTION, "w-full")} onClick={handleScenarios} tone="quiet">
+            <Compass aria-hidden="true" size={17} />
+            Play a scenario
+          </TextButton>
+        )}
 
         <SavesUnavailableNote />
       </Subview>
@@ -207,6 +225,11 @@ export function WorldMenu() {
         >
           <Plus aria-hidden="true" size={17} />
           New world
+        </TextButton>
+
+        <TextButton className={cn(ACTION, "px-3")} onClick={handleScenarios} ref={scenariosButton} tone="quiet">
+          <Compass aria-hidden="true" size={17} />
+          Scenarios
         </TextButton>
 
         <TextButton className={cn(ACTION, "px-3")} onClick={handleAllWorlds} ref={worldsButton} tone="quiet">

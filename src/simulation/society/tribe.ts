@@ -1,3 +1,4 @@
+import type { BeliefKind } from "../../content/beliefs.ts";
 import type { BuildingKind } from "../../content/buildings.ts";
 import type { CropKind } from "../../content/crops.ts";
 import type { TribeIdentity } from "../../content/names.ts";
@@ -68,6 +69,8 @@ interface TribeTimers {
 
 export interface Tribe {
   armory: ToolMaterial;
+  belief?: BeliefKind | null;
+  beliefAffinities?: Record<BeliefKind, number>;
   births: number;
   buildings: TribeBuildings;
   campX: number;
@@ -117,6 +120,8 @@ function foundingStock(): Stock {
 export function createTribe(founding: TribeFounding): Tribe {
   return {
     armory: "wood",
+    belief: null,
+    beliefAffinities: { earth: 0, flame: 0, sky: 0, stone: 0 },
     births: 0,
     buildings: {
       campfireId: null,

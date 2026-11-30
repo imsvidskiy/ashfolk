@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { ScenarioView } from "../../content/scenarios.ts";
 import { DEFAULT_WORLD_RULES, type WorldRules, worldRulesSchema } from "../../content/world-rules.ts";
 import type { ChronicleCategory, ChronicleEntry } from "../../simulation/chronicle.ts";
 import type { SimulationFrame, TribeSummary, WeatherView } from "../../simulation/frame.ts";
@@ -33,6 +34,7 @@ export interface WorldSnapshot {
   readonly isPaused: boolean;
   readonly rivalry: RivalryView;
   readonly rules: WorldRules;
+  readonly scenario: ScenarioView | null;
   readonly speed: number;
   readonly tribes: readonly TribeSummary[];
   readonly weather: WeatherView;
@@ -91,6 +93,7 @@ function snapshotOf(frame: SimulationFrame, previous: WorldSnapshot | null): Wor
     isPaused: frame.isPaused,
     rivalry: frame.rivalry,
     rules: keptRules(previous, frame.rules),
+    scenario: frame.scenario,
     speed: frame.speed,
     tribes: frame.tribes,
     weather: frame.weather,

@@ -1,3 +1,4 @@
+import { beliefTravelMultiplier } from "../beliefs.ts";
 import { takeUpJob } from "../decisions.ts";
 import { headTo, type Job, walk } from "../jobs/job.ts";
 import { isChild, walkSpeed } from "../person.ts";
@@ -95,7 +96,7 @@ class EnvoyJob implements Job {
 
     this.#rations = eatRation(person, this.#rations);
 
-    if (!walk(tick, walkSpeed(person))) {
+    if (!walk(tick, walkSpeed(person) * beliefTravelMultiplier(tribe))) {
       return this;
     }
 

@@ -8,6 +8,7 @@ const STRANGER_STANDING = 0;
 const KIN_REST = 25;
 const STRANGER_REST = -5;
 const TRUCE_REST = 20;
+const ALLY_REST = 38;
 const RECOVERY_PER_DAY = 0.06;
 const GRIEVANCE_DECAY_PER_DAY = 0.12;
 const WEARINESS_DECAY_PER_DAY = 0.06;
@@ -33,11 +34,14 @@ export interface Relation {
   envoyId: number | null;
   feudStartDay: number | null;
   readonly first: RelationSide;
+  isAllied?: boolean;
   readonly isKin: boolean;
   lastGrudge: Grudge;
+  lastTradeDay?: number;
   readonly second: RelationSide;
   stance: Stance;
   standing: number;
+  traderId?: number | null;
   truceUntilDay: number;
 }
 
@@ -84,8 +88,16 @@ export function isTruce(relation: Relation, day: number): boolean {
   return day < relation.truceUntilDay;
 }
 
+export function isAllied(relation: Relation): boolean {
+  return relation.isAllied === true;
+}
+
 function shiftStanding(relation: Relation, amount: number): void {
   relation.standing = clamp(relation.standing + amount, LOWEST_STANDING, HIGHEST_STANDING);
+}
+
+export function shiftStandingBy(relation: Relation, amount: number): void {
+  shiftStanding(relation, amount);
 }
 
 export function aggrieve(relation: Relation, tribeId: number, amount: number, grudge: Grudge): void {
@@ -95,6 +107,10 @@ export function aggrieve(relation: Relation, tribeId: number, amount: number, gr
 }
 
 export function restingStanding(relation: Relation, day: number): number {
+  if (isAllied(relation)) {
+    return ALLY_REST;
+  }
+
   if (isTruce(relation, day)) {
     return TRUCE_REST;
   }
@@ -157,11 +173,14 @@ export class RelationBook {
       envoyId: null,
       feudStartDay: null,
       first: createSide(Math.min(firstId, secondId)),
+      isAllied: false,
       isKin,
       lastGrudge: "land",
+      lastTradeDay: Number.NEGATIVE_INFINITY,
       second: createSide(Math.max(firstId, secondId)),
       stance: stanceFor(standing, "neutral"),
       standing,
+      traderId: null,
       truceUntilDay: Number.NEGATIVE_INFINITY,
     };
 

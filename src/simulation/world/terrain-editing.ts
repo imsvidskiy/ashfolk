@@ -296,6 +296,29 @@ export function carveCrater(world: WorldState, crater: CircleArea, depth: number
   world.finishSuddenHeightEdit(areaRegion(world, reach));
 }
 
+export function scourBasin(world: WorldState, basin: CircleArea, depth: number): void {
+  const cells = editableCells(world, basin);
+
+  if (cells.length === 0) {
+    return;
+  }
+
+  for (const { cell, distance } of cells) {
+    const falloff = brushFalloff(distance, basin.radius);
+    const bowl = -depth * falloff ** 1.35;
+
+    world.setHeight(cell, world.terrain.height[cell] + bowl);
+    fillInCarving(world, cell, falloff * 0.6);
+
+    if (falloff > 0.35) {
+      world.clearPlants(cell, false);
+      world.setGround(cell, falloff > 0.7 ? Ground.Rock : Ground.Sand);
+    }
+  }
+
+  world.finishSuddenHeightEdit(areaRegion(world, basin));
+}
+
 function bareCraterWalls(world: WorldState, cells: readonly AreaCell[]): void {
   for (const { cell } of cells) {
     if (world.slope(cell) > CRATER_WALL_SLOPE) {

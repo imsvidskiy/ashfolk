@@ -7,9 +7,11 @@ export const STEPPING_STONE_VARIANTS = 4;
 export const LOG_ROOT_BEHIND = 1.5;
 export const LOG_TIP_BEYOND = 0.9;
 export const LOG_TAPER = 0.72;
+const BRIDGE_ARCH = 0.42;
 
-const CROSSING_HALF_WIDTH: Readonly<Record<CrossingKind, number>> = { ford: 0.85, log: 0.55 };
+const CROSSING_HALF_WIDTH: Readonly<Record<CrossingKind, number>> = { bridge: 1.25, ford: 0.85, log: 0.55 };
 const LOG_STEP_OFF = 0.6;
+const BRIDGE_STEP_OFF = 0.7;
 const LOG_THINNEST = 0.3;
 const LOG_THICKEST = 0.46;
 const LOG_THICKNESS_PER_METER = 0.012;
@@ -37,7 +39,14 @@ export interface LogBridge extends CrossingSpan {
   readonly startDeck: number;
 }
 
-export type Crossing = Ford | LogBridge;
+export interface TimberBridge extends CrossingSpan {
+  readonly endDeck: number;
+  readonly kind: "bridge";
+  readonly startDeck: number;
+  readonly tribeId?: number;
+}
+
+export type Crossing = Ford | LogBridge | TimberBridge;
 
 export type CrossingKind = Crossing["kind"];
 
@@ -116,12 +125,26 @@ export function logDeckAt(log: LogBridge, along: number): number {
   return lerp(log.startDeck, log.endDeck, amount);
 }
 
+export function bridgeDeckAt(bridge: TimberBridge, along: number): number {
+  const amount = clamp(along / spanLength(bridge), 0, 1);
+
+  return lerp(bridge.startDeck, bridge.endDeck, amount) + Math.sin(amount * Math.PI) * BRIDGE_ARCH;
+}
+
 export function footingOn(crossing: Crossing, x: number, z: number, ground: number, waterLevel: number): number {
   if (crossing.kind === "ford") {
     return waterLevel === NO_WATER ? ground : Math.max(ground, waterLevel + STONE_RISE);
   }
 
   const { across, along } = crossingPointOf(crossing, x, z);
+
+  if (crossing.kind === "bridge") {
+    const deck = Math.max(ground, bridgeDeckAt(crossing, along));
+    const beside = Math.abs(across) - CROSSING_HALF_WIDTH.bridge;
+    const beyond = Math.max(-along, along - crossingLength(crossing));
+
+    return lerp(deck, ground, smoothstep(0, BRIDGE_STEP_OFF, Math.max(beside, beyond)));
+  }
 
   const deck = Math.max(ground, logDeckAt(crossing, along));
   const beside = Math.abs(across) - CROSSING_HALF_WIDTH.log;

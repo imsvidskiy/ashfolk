@@ -1,6 +1,7 @@
 import { BUILDINGS } from "../../content/buildings.ts";
 import { personName } from "../../content/names.ts";
 import { nearestWalkableSpot } from "../agents/walkable-ground.ts";
+import { beliefLearningMultiplier, updateBeliefs } from "./beliefs.ts";
 import { isComplete } from "./buildings.ts";
 import { planConstruction } from "./construction.ts";
 import { abandonFloodedFields, updateFields } from "./farming.ts";
@@ -9,6 +10,7 @@ import { createPerson, isChild, isElder, type Person } from "./person.ts";
 import { updatePlots } from "./plots.ts";
 import { discover, isReadyToDiscover } from "./progress.ts";
 import { considerMoving, considerSplit, updateMigration } from "./settlement.ts";
+import { updateCampSickness } from "./sickness.ts";
 import type { SocietyContext } from "./society-context.ts";
 import { type Storage, spoilFood, totalFood } from "./stock.ts";
 import { FAITH_BASELINE, knows, learn, type Tribe, upcomingTechnology } from "./tribe.ts";
@@ -46,6 +48,7 @@ interface TribeTick {
 }
 
 export function updateTribe(tick: TribeTick): void {
+  updateBeliefs(tick.tribe, tick.days, tick.context);
   learnAndDiscover(tick);
   spoilStock(tick);
   tendLand(tick);
@@ -85,7 +88,8 @@ function learnAndDiscover(tick: TribeTick): void {
   const { context, members, tribe } = tick;
 
   const learning =
-    BASE_LEARNING_PER_DAY + memberLearning(members) + tribe.faith * FAITH_LEARNING + buildingLearning(tick);
+    (BASE_LEARNING_PER_DAY + memberLearning(members) + tribe.faith * FAITH_LEARNING + buildingLearning(tick)) *
+    beliefLearningMultiplier(tribe);
 
   learn(tribe, tick.days * learning, context.rules);
   discoverUpcoming(tribe, context);
@@ -273,7 +277,10 @@ function runDailyChecks(tick: TribeTick): void {
     return;
   }
 
+  const elapsedDays = tribe.timers.dailyDays;
+
   tribe.timers.dailyDays = 0;
+  updateCampSickness(tribe, members, elapsedDays, context);
 
   if (tribe.isMigrating) {
     updateMigration(tribe, members, context);

@@ -15,6 +15,7 @@ import { FULL_TURN } from "../../shared/math.ts";
 import { ORTHOGONAL_STEPS } from "../../world/world-grid.ts";
 import { aroundPoint } from "../agents/navigation.ts";
 import { NO_BUILDING, PLOT_GROUND, type WorldState } from "../world/world-state.ts";
+import { beliefCropMultiplier } from "./beliefs.ts";
 import { isDryWay } from "./footprints.ts";
 import type { SocietyContext } from "./society-context.ts";
 import { type Field, knows, type Tribe } from "./tribe.ts";
@@ -189,7 +190,7 @@ function seasonsPassed(tribe: Tribe, season: number): number {
   return (season - previous + SEASON_COUNT) % SEASON_COUNT;
 }
 
-function growField(field: Field, seasons: number, season: number): void {
+function growField(field: Field, seasons: number, season: number, multiplier: number): void {
   if (!field.isSown) {
     return;
   }
@@ -205,7 +206,7 @@ function growField(field: Field, seasons: number, season: number): void {
     return;
   }
 
-  const rate = (1 + field.tending * TENDED_GROWTH) / CROPS[field.crop].growSeasons;
+  const rate = ((1 + field.tending * TENDED_GROWTH) * multiplier) / CROPS[field.crop].growSeasons;
 
   field.growth = Math.min(1, field.growth + seasons * rate);
 }
@@ -216,9 +217,10 @@ export function updateFields(tribe: Tribe, context: SocietyContext, days: number
 
   const seasons = seasonsPassed(tribe, season);
   const isFenced = knows(tribe, "ploughing");
+  const multiplier = beliefCropMultiplier(tribe);
 
   for (const field of tribe.fields) {
-    growField(field, seasons, season);
+    growField(field, seasons, season, multiplier);
     field.tending = Math.max(0, field.tending - days * TENDING_DECAY);
     field.isFenced = isFenced;
     showField(field, world);

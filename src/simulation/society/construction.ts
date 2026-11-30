@@ -3,6 +3,7 @@ import type { ResourceAmounts } from "../../content/resources.ts";
 import { FULL_TURN } from "../../shared/math.ts";
 import { aroundPoint, type Waypoint } from "../agents/navigation.ts";
 import { NO_BUILDING } from "../world/world-state.ts";
+import { nextCrossingId } from "./bridges.ts";
 import { type BuildingPad, DEEPEST_LEVELING, isLeveled, levelPad, planPad } from "./building-pads.ts";
 import type { Building, BuildingLoss } from "./buildings.ts";
 import { type BuildingPlan, buildingPlans } from "./camp-plan.ts";
@@ -116,6 +117,14 @@ function placeBuilding(tribe: Tribe, plan: BuildingPlan, context: SocietyContext
     return startBuilding(tribe, plan, { pad: null, spot: plan.origin }, context);
   }
 
+  if (plan.bridgeSpan !== undefined) {
+    if (!isBuildable(plan.origin, plan.kind, context)) {
+      return null;
+    }
+
+    return startBuilding(tribe, plan, { pad: null, spot: plan.origin }, context);
+  }
+
   const { random, world } = context;
 
   let flattest: Lot | null = null;
@@ -226,6 +235,10 @@ function siteRotation(tribe: Tribe, plan: BuildingPlan, spot: Waypoint, context:
     return gateAngle(tribe, context);
   }
 
+  if (plan.bridgeSpan !== undefined) {
+    return Math.atan2(plan.bridgeSpan.endX - spot.x, plan.bridgeSpan.endZ - spot.z);
+  }
+
   if (BUILDINGS[plan.kind].role === "mine") {
     return downhillRotation(spot, context);
   }
@@ -247,6 +260,10 @@ function startBuilding(tribe: Tribe, plan: BuildingPlan, { pad, spot }: Lot, con
     },
     context.random
   );
+
+  if (plan.bridgeSpan !== undefined) {
+    site.bridgeSpan = plan.bridgeSpan;
+  }
 
   site.replacesId = plan.replacesId;
   spendResources(tribe.stock, BUILDINGS[plan.kind].cost);
@@ -302,6 +319,30 @@ function markForRetirement(buildingId: number | null, context: SocietyContext): 
 export function completeConstruction(tribe: Tribe, site: Building, context: SocietyContext): void {
   if (tribe.buildings.constructionSiteId === site.id) {
     tribe.buildings.constructionSiteId = null;
+  }
+
+  if (site.kind === "bridge" && site.bridgeSpan !== undefined) {
+    const span = site.bridgeSpan;
+
+    context.buildings.remove(site, "replaced");
+    context.world.addCrossing({
+      ...span,
+      id: nextCrossingId(context.world),
+      kind: "bridge",
+      seed: site.seed,
+      tribeId: tribe.id,
+    });
+    context.navigation.rebuild();
+    context.chronicle.record({
+      category: "building",
+      text: `${tribe.name} built a timber bridge across the river`,
+      tribeId: tribe.id,
+      x: (span.startX + span.endX) / 2,
+      z: (span.startZ + span.endZ) / 2,
+    });
+    learn(tribe, BUILDING_LEARNING * 2, context.rules);
+
+    return;
   }
 
   context.chronicle.record({

@@ -95,14 +95,21 @@ export async function worldSourceFor(
       kind: "new",
       request: {
         options: { ...DEFAULT_GENERATION_OPTIONS, dimensions: islandDimensions(launch.size), shape: launch.shape },
+        ...(launch.scenario === undefined ? {} : { scenarioId: launch.scenario }),
         seed: launch.seed,
       },
     };
   }
 
-  const { options, seed } = saved.state.request;
+  const { options, scenarioId, seed } = saved.state.request;
 
-  onSavedChoice({ name: saved.record.name, seed, shape: options.shape, size: islandSizeOf(options.dimensions) });
+  onSavedChoice({
+    name: saved.record.name,
+    ...(scenarioId === undefined || scenarioId === null ? {} : { scenario: scenarioId }),
+    seed,
+    shape: options.shape,
+    size: islandSizeOf(options.dimensions),
+  });
 
   return { journal: saved.journal, kind: "saved", state: saved.state };
 }

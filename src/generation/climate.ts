@@ -6,7 +6,9 @@ import { createRandom } from "../shared/random.ts";
 import { gradientXAt, gradientZAt, slopeAt } from "../world/footing.ts";
 import { hasWater } from "../world/water.ts";
 import { ORTHOGONAL_STEPS, type WorldGrid } from "../world/world-grid.ts";
+import { applyEcotone, softenBiomeSpeckles } from "./biome-borders.ts";
 import type { ClimateProfile } from "./island-layout.ts";
+import { measureRainShadow } from "./rain-shadow.ts";
 import { type IslandPoint, islandPointAt } from "./relief.ts";
 import {
   findPools,
@@ -93,6 +95,7 @@ interface ClimateFields {
   readonly inputs: WetlandInputs;
   readonly noise: NoiseSampler;
   readonly profile: ClimateProfile;
+  readonly rainShadow: Float32Array;
   readonly riverBanks: Uint8Array;
   readonly rockStrength: Float32Array;
   readonly slopes: Slopes;
@@ -196,7 +199,7 @@ function classifyTemperate(cell: CellClimate): BiomeIndex {
   return cell.desert > 0.25 ? Biome.Desert : Biome.Steppe;
 }
 
-function classifyBiome(cell: CellClimate): BiomeIndex {
+function classifyBiome(cell: CellClimate, variation: number, fine: number): BiomeIndex {
   if (cell.isWater) {
     return Biome.Water;
   }
@@ -207,11 +210,13 @@ function classifyBiome(cell: CellClimate): BiomeIndex {
     return coldOrSteep;
   }
 
-  if (cell.desert > 0.55) {
-    return classifyDry(cell);
+  const soft = applyEcotone(cell, variation, fine);
+
+  if (soft.desert > 0.55) {
+    return classifyDry(soft);
   }
 
-  return classifyTemperate(cell);
+  return classifyTemperate(soft);
 }
 
 function distanceToWater(grid: WorldGrid, waterSurface: Float32Array, heights: Float32Array): Float32Array {
@@ -386,7 +391,7 @@ function shapeSwamps(inputs: WetlandInputs, result: ClimateResult, wetness: Floa
 }
 
 function cellClimate(fields: ClimateFields, column: number, row: number, point: IslandPoint): CellClimate {
-  const { inputs, noise, profile, riverBanks, rockStrength, slopes, waterDistance, wetness } = fields;
+  const { inputs, noise, profile, rainShadow, riverBanks, rockStrength, slopes, waterDistance, wetness } = fields;
 
   const cell = inputs.grid.index(column, row);
   const height = inputs.heights[cell];
@@ -399,7 +404,14 @@ function cellClimate(fields: ClimateFields, column: number, row: number, point: 
   const temperature = baseTemperature(profile, height, warmSide, desert);
   const isWater = hasWater(inputs.waterSurface[cell], height);
   const moisture = saturate(
-    0.5 + profile.moistureOffset + moistureNoise + waterInfluence + 0.14 * shaded - 0.8 * desert - 0.01 * warmSide
+    0.5 +
+      profile.moistureOffset +
+      moistureNoise +
+      waterInfluence +
+      0.14 * shaded +
+      rainShadow[cell] -
+      0.8 * desert -
+      0.01 * warmSide
   );
 
   const isNearShore =
@@ -431,13 +443,24 @@ export function buildClimate(
 
   const noise = createNoiseSampler(createRandom(inputs.seed * 13 + 5));
   const waterDistance = distanceToWater(grid, waterSurface, heights);
+  const rainShadow = measureRainShadow(grid, heights, inputs.coastDistance, profile);
   const exactSlopes = Float64Array.from({ length: grid.cellCount }, (_, cell) => {
     return slopeAt(heights, grid, cell);
   });
   const slopes = measureSlopes(profile, grid, heights, exactSlopes);
   const riverBanks = findRiverBanks(inputs, slopes.slope);
   const wetness = measureWetness(inputs, exactSlopes);
-  const fields: ClimateFields = { inputs, noise, profile, riverBanks, rockStrength, slopes, waterDistance, wetness };
+  const fields: ClimateFields = {
+    inputs,
+    noise,
+    profile,
+    rainShadow,
+    riverBanks,
+    rockStrength,
+    slopes,
+    waterDistance,
+    wetness,
+  };
   const drained = new Uint8Array(grid.cellCount);
   const drainedGround = new Uint8Array(grid.cellCount);
   const result: ClimateResult = {
@@ -455,12 +478,14 @@ export function buildClimate(
       const point = islandPointAt(grid, column, row);
       const cell = grid.index(column, row);
       const climate = cellClimate(fields, column, row, point);
+      const variation = noise.fractal(point.x * 9 + 3, point.z * 9 - 7, { octaves: 2 });
+      const fine = noise.fractal(point.x * 26 - 13, point.z * 26 + 19, { octaves: 2 });
 
-      const biome = classifyBiome(climate);
+      const biome = classifyBiome(climate, variation, fine);
 
       if (biome === Biome.Swamp) {
         const drainedClimate = { ...climate, isWetland: false };
-        const drainedBiome = classifyBiome(drainedClimate);
+        const drainedBiome = classifyBiome(drainedClimate, variation, fine);
 
         drained[cell] = drainedBiome;
         drainedGround[cell] = groundFor(drainedBiome, drainedClimate, waterSurface[cell]);
@@ -470,11 +495,18 @@ export function buildClimate(
       result.ground[cell] = groundFor(biome, climate, waterSurface[cell]);
       result.baseTemperature[cell] = climate.temperature;
       result.moisture[cell] = climate.moisture;
-      result.variation[cell] = noise.fractal(point.x * 9 + 3, point.z * 9 - 7, { octaves: 2 });
+      result.variation[cell] = variation;
     }
   }
 
   shapeSwamps(inputs, result, wetness, { biome: drained, ground: drainedGround });
+  softenBiomeSpeckles(grid, result.biome, result.ground, (biome, cell) => {
+    if (biome === Biome.Steppe && result.moisture[cell] > 0.44 && result.baseTemperature[cell] < 13) {
+      return Ground.Meadow;
+    }
+
+    return BIOME_GROUND[biome];
+  });
 
   return result;
 }

@@ -1,6 +1,8 @@
+import type { BeliefKind } from "../content/beliefs.ts";
 import type { BuildingKind } from "../content/buildings.ts";
 import type { CropKind } from "../content/crops.ts";
 import type { ResourceKind } from "../content/resources.ts";
+import type { ScenarioView } from "../content/scenarios.ts";
 import type { ToolMaterial } from "../content/weapons.ts";
 import type { WeatherKind } from "../content/weather.ts";
 import type { WorldRules } from "../content/world-rules.ts";
@@ -94,6 +96,7 @@ export interface FarmlandView {
 }
 
 export interface TribeSummary {
+  belief: BeliefKind | null;
   births: number;
   buildings: BuildingCount[];
   campX: number;
@@ -141,6 +144,7 @@ export interface SimulationFrame {
   burningIntensity: Uint8Array;
   calendar: CalendarView;
   chronicle: ChronicleEntry[];
+  crossings: readonly Crossing[] | null;
   effects: SimulationEffect[];
   groundRows: PackedRows[];
   hasRealTimeWork: boolean;
@@ -155,6 +159,7 @@ export interface SimulationFrame {
   personCount: number;
   rivalry: RivalryView;
   rules: WorldRules;
+  scenario: ScenarioView | null;
   secondsSinceTick: number;
   speed: number;
   surfaceRows: PackedRows[];

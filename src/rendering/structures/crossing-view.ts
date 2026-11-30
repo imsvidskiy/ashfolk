@@ -32,6 +32,10 @@ import {
 import type { WorldMirror } from "../../game/world-mirror.ts";
 import type { MeshData } from "../../models/mesh/mesh-data.ts";
 import {
+  BRIDGE_BAY_LENGTH,
+  BRIDGE_PILING_HEIGHT,
+  buildBridgeBay,
+  buildBridgePiling,
   buildFallenLogs,
   buildSteppingStones,
   CROSSING_DETAIL_LEVELS,
@@ -44,6 +48,7 @@ import {
 } from "../../models/structures/crossings.ts";
 import { fractionalPart, smoothstep as smoothstepNumber } from "../../shared/math.ts";
 import {
+  bridgeDeckAt,
   type Crossing,
   crossingLength,
   crossingMiddle,
@@ -52,6 +57,7 @@ import {
   type LogBridge,
   pointOnCrossing,
   STEPPING_STONE_VARIANTS,
+  type TimberBridge,
 } from "../../world/crossings.ts";
 import { NO_WATER } from "../../world/water.ts";
 import type { WorldGrid } from "../../world/world-grid.ts";
@@ -68,7 +74,12 @@ import { createBarGeometry, createBarMaterial, createFoamMaterial, FOAM_FIELDS }
 const LEVEL_DISTANCES: readonly number[] = [150, 650, 3600];
 const SHADOW_LEVEL_COUNT = 2;
 const FINE_LEVEL_COUNT = 2;
-const PEBBLE_BATCH = STEPPING_STONE_VARIANTS + FALLEN_LOG_VARIANTS;
+const BRIDGE_BAY_BATCH = STEPPING_STONE_VARIANTS + FALLEN_LOG_VARIANTS;
+const BRIDGE_PILING_BATCH = BRIDGE_BAY_BATCH + 1;
+const PEBBLE_BATCH = BRIDGE_PILING_BATCH + 1;
+const PILING_SPACING = 4.2;
+const PILING_SINK = 0.55;
+const PILING_TOP_INSET = 0.16;
 const FOAM_BATCH = -1;
 const FOAM_WAKE = 3.2;
 const FOAM_ABOVE = 0.15;
@@ -255,11 +266,15 @@ export class CrossingView {
     const material = createCrossingMaterial(textures, mirror.grid);
 
     this.#batches = CROSSING_DETAIL_LEVELS.map((level, levelIndex) => {
-      return [...buildSteppingStones(level), ...buildFallenLogs(level), ...buildSteppingStones("low")].map(
-        (model, index) => {
-          return this.#createBatch(model, material, index < PEBBLE_BATCH && levelIndex < SHADOW_LEVEL_COUNT);
-        }
-      );
+      return [
+        ...buildSteppingStones(level),
+        ...buildFallenLogs(level),
+        buildBridgeBay(level),
+        buildBridgePiling(level),
+        ...buildSteppingStones("low"),
+      ].map((model, index) => {
+        return this.#createBatch(model, material, index < PEBBLE_BATCH && levelIndex < SHADOW_LEVEL_COUNT);
+      });
     });
 
     this.#foam = new InstanceBatch(
@@ -358,9 +373,7 @@ export class CrossingView {
   }
 
   #place(crossing: Crossing): PlacedCrossing {
-    const { bar, pieces } =
-      crossing.kind === "ford" ? this.#fordOf(crossing) : { bar: [], pieces: [logPiece(crossing)] };
-
+    const { bar, pieces } = this.#partsOf(crossing);
     const middle = crossingMiddle(crossing);
     const bounds = new Sphere(
       new Vector3(middle.x, this.#mirror.heightAt(middle.x, middle.z), middle.z),
@@ -368,6 +381,95 @@ export class CrossingView {
     );
 
     return { bar, bounds, level: HIDDEN_LEVEL, pieces };
+  }
+
+  #partsOf(crossing: Crossing): { bar: readonly (readonly BarPoint[])[]; pieces: readonly PlacedPiece[] } {
+    if (crossing.kind === "ford") {
+      return this.#fordOf(crossing);
+    }
+
+    if (crossing.kind === "bridge") {
+      return { bar: [], pieces: this.#bridgeOf(crossing) };
+    }
+
+    return { bar: [], pieces: [logPiece(crossing)] };
+  }
+
+  #bridgeOf(bridge: TimberBridge): PlacedPiece[] {
+    const mirror = this.#mirror;
+    const length = crossingLength(bridge);
+    const bayCount = Math.max(2, Math.round(length / BRIDGE_BAY_LENGTH));
+    const bayStep = length / bayCount;
+    const tint = 0.92 + 0.14 * bridge.seed;
+    const pieces: PlacedPiece[] = [];
+
+    for (let bay = 0; bay < bayCount; bay += 1) {
+      const alongStart = bay * bayStep;
+      const alongEnd = (bay + 1) * bayStep;
+      const start = pointOnCrossing(bridge, alongStart, 0);
+      const end = pointOnCrossing(bridge, alongEnd, 0);
+      const startY = bridgeDeckAt(bridge, alongStart);
+      const endY = bridgeDeckAt(bridge, alongEnd);
+      const horizontal = Math.max(1e-4, Math.hypot(end.x - start.x, end.z - start.z));
+      const rise = endY - startY;
+
+      pieces.push({
+        batch: BRIDGE_BAY_BATCH,
+        data: [
+          start.x,
+          startY,
+          start.z,
+          Math.atan2(-(end.z - start.z), end.x - start.x),
+          Math.hypot(horizontal, rise) / BRIDGE_BAY_LENGTH,
+          1,
+          1,
+          Math.atan2(rise, horizontal),
+          NO_WATER,
+          tint,
+          0,
+          0,
+        ],
+        isFine: false,
+      });
+    }
+
+    const startPoint = pointOnCrossing(bridge, 0, 0);
+    const endPoint = pointOnCrossing(bridge, length, 0);
+    const yaw = Math.atan2(-(endPoint.z - startPoint.z), endPoint.x - startPoint.x);
+    const bents = Math.max(2, Math.round(length / PILING_SPACING));
+
+    for (let bent = 1; bent < bents; bent += 1) {
+      const along = (bent / bents) * length;
+      const spot = pointOnCrossing(bridge, along, 0);
+      const top = bridgeDeckAt(bridge, along) - PILING_TOP_INSET;
+      const bed = mirror.heightAt(spot.x, spot.z) - PILING_SINK;
+      const height = top - bed;
+
+      if (height <= 0.35) {
+        continue;
+      }
+
+      pieces.push({
+        batch: BRIDGE_PILING_BATCH,
+        data: [
+          spot.x,
+          top,
+          spot.z,
+          yaw,
+          1,
+          height / BRIDGE_PILING_HEIGHT,
+          1,
+          0,
+          mirror.waterLevelAt(spot.x, spot.z),
+          tint,
+          0,
+          0,
+        ],
+        isFine: false,
+      });
+    }
+
+    return pieces;
   }
 
   #fordOf(ford: Ford): { bar: readonly (readonly BarPoint[])[]; pieces: PlacedPiece[] } {

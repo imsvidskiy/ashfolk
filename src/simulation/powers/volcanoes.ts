@@ -451,16 +451,29 @@ function isHot(volcano: Volcano, cell: number): boolean {
   return heat !== undefined && heat > HOT_LAVA;
 }
 
+const quenchedSteam = new WeakMap<Volcano, number[]>();
+
 function steamOf(volcano: Volcano, services: PowerServices): number[] {
   const { grid } = services.world;
 
   const steam: number[] = [];
+  const seen = new Set<number>();
 
   for (const tongue of volcano.tongues) {
     const head = headOf(tongue);
 
-    if (tongue.quenchedCell !== NO_CELL && isHot(volcano, head)) {
+    if (tongue.quenchedCell !== NO_CELL && isHot(volcano, head) && !seen.has(tongue.quenchedCell)) {
+      seen.add(tongue.quenchedCell);
       steam.push(grid.cellCenterX(tongue.quenchedCell), grid.cellCenterZ(tongue.quenchedCell));
+    }
+  }
+
+  const extra = quenchedSteam.get(volcano);
+
+  for (const cell of extra === undefined ? [] : extra) {
+    if (!seen.has(cell)) {
+      seen.add(cell);
+      steam.push(grid.cellCenterX(cell), grid.cellCenterZ(cell));
     }
   }
 
@@ -479,6 +492,17 @@ function createVolcano(eruption: Eruption): Volcano {
     x: eruption.x,
     z: eruption.z,
   };
+}
+
+function recordSteam(volcano: Volcano, cell: number): void {
+  const existing = quenchedSteam.get(volcano);
+  const list = existing === undefined ? [] : existing;
+
+  if (list.length < 16 && !list.includes(cell)) {
+    list.push(cell);
+  }
+
+  quenchedSteam.set(volcano, list);
 }
 
 export class VolcanoSystem {
@@ -504,6 +528,55 @@ export class VolcanoSystem {
     });
   }
 
+  forEachHotCell(visit: (cell: number, heat: number) => void): void {
+    for (const volcano of this.#volcanoes) {
+      for (const [cell, heat] of volcano.lava) {
+        if (heat > HOT_LAVA) {
+          visit(cell, heat);
+        }
+      }
+    }
+  }
+
+  steamNear(lavaCell: number, waterCell: number): void {
+    for (const volcano of this.#volcanoes) {
+      if (isHot(volcano, lavaCell)) {
+        recordSteam(volcano, waterCell);
+      }
+    }
+  }
+
+  quench(cell: number, amount: number): boolean {
+    let wasQuenched = false;
+
+    for (const volcano of this.#volcanoes) {
+      const heat = volcano.lava.get(cell);
+
+      if (heat === undefined) {
+        continue;
+      }
+
+      if (heat > HOT_LAVA) {
+        recordSteam(volcano, cell);
+        wasQuenched = true;
+      }
+
+      const next = heat - amount;
+
+      if (next <= 0) {
+        volcano.lava.delete(cell);
+      } else {
+        volcano.lava.set(cell, next);
+      }
+    }
+
+    if (wasQuenched) {
+      this.#lavaUpdate = this.#lava();
+    }
+
+    return wasQuenched;
+  }
+
   rumble(eruption: Eruption, services: PowerServices): void {
     this.#volcanoes.push(createVolcano(eruption));
     services.effects.add({
@@ -523,6 +596,7 @@ export class VolcanoSystem {
     for (const volcano of this.#volcanoes) {
       const before = volcano.age;
 
+      quenchedSteam.set(volcano, []);
       volcano.age += seconds;
 
       if (before < SWELL_SECONDS) {

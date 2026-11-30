@@ -2,6 +2,7 @@ import { z } from "zod";
 import { ERAS } from "../content/eras.ts";
 import { PlantSpecies } from "../content/plants.ts";
 import { POWERS } from "../content/powers.ts";
+import { SCENARIO_IDS } from "../content/scenarios.ts";
 import type { WorldRequest } from "../generation/generation-options.ts";
 import { ISLAND_SHAPES } from "../world/island-shape.ts";
 import { INFLOW_MATERIALS } from "./effects.ts";
@@ -71,6 +72,7 @@ const worldRequestSchema = z.object({
     erosionStrength: z.number().nonnegative(),
     shape: z.enum(ISLAND_SHAPES),
   }),
+  scenarioId: z.enum(SCENARIO_IDS).nullable().optional(),
   seed: z.number().int(),
 });
 
@@ -164,6 +166,14 @@ const snapshotShapeSchema = z.looseObject({
     relations: z.instanceof(Map),
   }),
   rules: z.looseObject({}),
+  scenario: z
+    .object({
+      completedDay: z.number().nullable(),
+      id: z.enum(SCENARIO_IDS),
+      outcome: z.enum(["lost", "playing", "won"]),
+    })
+    .nullable()
+    .optional(),
   society: z.looseObject({
     people: z.array(z.looseObject({ id: z.number(), mover: z.looseObject({ x: z.number(), z: z.number() }) })),
     tribes: z.array(z.looseObject({ id: z.number(), technologies: z.instanceof(Set) })),

@@ -8,6 +8,7 @@ import birch from "./icons/birch.webp";
 import birth from "./icons/birth.webp";
 import blackHole from "./icons/black-hole.webp";
 import bows from "./icons/bows.webp";
+import bridge from "./icons/bridge.webp";
 import bronze from "./icons/bronze.webp";
 import campfire from "./icons/campfire.webp";
 import clay from "./icons/clay.webp";
@@ -17,6 +18,7 @@ import copper from "./icons/copper.webp";
 import copperOre from "./icons/copper-ore.webp";
 import death from "./icons/death.webp";
 import deer from "./icons/deer.webp";
+import deluge from "./icons/deluge.webp";
 import dryGrass from "./icons/dry-grass.webp";
 import earthquake from "./icons/earthquake.webp";
 import explosion from "./icons/explosion.webp";
@@ -113,6 +115,7 @@ export const GAME_ICON_SOURCES = {
   birth,
   "black-hole": blackHole,
   bows,
+  bridge,
   bronze,
   campfire,
   clay,
@@ -122,6 +125,7 @@ export const GAME_ICON_SOURCES = {
   "copper-ore": copperOre,
   death,
   deer,
+  deluge,
   "dry-grass": dryGrass,
   earthquake,
   explosion,

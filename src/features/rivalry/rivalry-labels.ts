@@ -32,6 +32,10 @@ export function relationNote(relation: RelationView): string | null {
     notes.push(`Feud for ${Math.max(1, Math.round(relation.feudDays))} d`);
   }
 
+  if (relation.isAllied) {
+    notes.push("Allied");
+  }
+
   if (relation.isTruce) {
     notes.push("Truce");
   }

@@ -10,6 +10,7 @@ import { emptyStock, takeFood, totalFood } from "../stock.ts";
 import { knows, type Tribe } from "../tribe.ts";
 import { campDistance, campPoint, litCampfireOf } from "../tribe-places.ts";
 import { armForHunt, carriedWeapon } from "../weapons.ts";
+import { notifyAlliesOfRaid } from "./allies.ts";
 import { MournJob } from "./defense-jobs.ts";
 import { FOOD_RESERVE, totalGoods } from "./provisions.ts";
 import { type RaiderState, RaidJob } from "./raid-job.ts";
@@ -194,6 +195,12 @@ export class RaidCampaigns {
     });
   }
 
+  raidOfWarrior(personId: number): Raid | null {
+    return this.#findRaid((raid) => {
+      return raid.warriorIds.includes(personId);
+    });
+  }
+
   launch(attacker: Tribe, defender: Tribe, context: SocietyContext): Raid | null {
     const relation = this.#relations.meet(attacker.id, defender.id, areKin(attacker, defender));
     const warriors = chooseWarriors(context.people.membersOf(attacker));
@@ -266,6 +273,7 @@ export class RaidCampaigns {
       x: attacker.campX,
       z: attacker.campZ,
     });
+    notifyAlliesOfRaid(raid, context);
 
     return raid;
   }

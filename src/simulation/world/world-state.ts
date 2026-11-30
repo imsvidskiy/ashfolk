@@ -174,6 +174,7 @@ export class WorldState {
   readonly #lowestHeight: number;
   #crossingIndex: CrossingIndex;
   #hasSuddenHeightEdit = false;
+  #pendingCrossings: readonly Crossing[] | null = null;
 
   constructor(generated: GeneratedWorld) {
     this.generationFingerprint = generationFingerprint(generated);
@@ -299,6 +300,7 @@ export class WorldState {
     this.#crossingIndex = new CrossingIndex(this.grid, this.crossings, CROSSING_TOLERANCE);
     this.heightVersion = snapshot.heightVersion;
     this.waterVersion = snapshot.waterVersion;
+    this.#pendingCrossings = null;
     this.#hasSuddenHeightEdit = false;
   }
 
@@ -589,6 +591,7 @@ export class WorldState {
     this.water = water;
     this.crossings = crossings;
     this.#crossingIndex = new CrossingIndex(this.grid, crossings, CROSSING_TOLERANCE);
+    this.#pendingCrossings = null;
     this.#reserveSprings(water.springs);
     this.#markCrossingGround();
 
@@ -597,6 +600,32 @@ export class WorldState {
         this.clearPlants(cell, true);
       }
     }
+  }
+
+  addCrossing(crossing: Crossing): void {
+    this.crossings = [...this.crossings, crossing];
+    this.#crossingIndex = new CrossingIndex(this.grid, this.crossings, CROSSING_TOLERANCE);
+
+    for (const cell of crossingCells(this.grid, crossing, LOG_ROOT_BEHIND)) {
+      if (!this.isWater(cell)) {
+        if (this.occupancy[cell] === NO_BUILDING) {
+          this.occupancy[cell] = CROSSING_GROUND;
+        }
+
+        this.clearPlants(cell, false);
+      }
+    }
+
+    this.#pendingCrossings = this.crossings;
+    this.markWaterChanged();
+  }
+
+  takeCrossingsUpdate(): readonly Crossing[] | null {
+    const update = this.#pendingCrossings;
+
+    this.#pendingCrossings = null;
+
+    return update;
   }
 
   hasFreeSpringGround(): boolean {

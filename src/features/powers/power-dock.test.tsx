@@ -9,6 +9,7 @@ const ELEMENT_POWERS = [
   "Fire",
   "Lightning",
   "Rain",
+  "Deluge",
   "Snow",
   "Explosion",
   "Meteor",

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useSavesStore } from "../features/saves/saves-store.ts";
 import { useLaunchStore } from "./launch-store.ts";
 
-type StartView = "home" | "new" | "worlds";
+type StartView = "home" | "new" | "scenarios" | "worlds";
 
 function useHasListedWorlds(): boolean {
   const refresh = useSavesStore((state) => {
@@ -33,6 +33,7 @@ export function useWorldMenu() {
   });
   const [view, setView] = useState<StartView>("home");
   const newWorldButton = useRef<HTMLButtonElement>(null);
+  const scenariosButton = useRef<HTMLButtonElement>(null);
   const worldsButton = useRef<HTMLButtonElement>(null);
   const returnTo = useRef<StartView>("home");
 
@@ -41,7 +42,13 @@ export function useWorldMenu() {
       return;
     }
 
-    const button = returnTo.current === "new" ? newWorldButton : worldsButton;
+    let button = worldsButton;
+
+    if (returnTo.current === "new") {
+      button = newWorldButton;
+    } else if (returnTo.current === "scenarios") {
+      button = scenariosButton;
+    }
 
     button.current?.focus({ preventScroll: true });
     returnTo.current = "home";
@@ -64,6 +71,10 @@ export function useWorldMenu() {
     setView("worlds");
   }
 
+  function handleScenarios(): void {
+    setView("scenarios");
+  }
+
   function handleContinue(): void {
     if (latest !== undefined) {
       continueWorld(latest.id, latest);
@@ -75,10 +86,12 @@ export function useWorldMenu() {
     handleBack,
     handleContinue,
     handleNewWorld,
+    handleScenarios,
     hasListedWorlds,
     hasWorlds: worlds.length > 0,
     latest,
     newWorldButton,
+    scenariosButton,
     view,
     worldsButton,
   };

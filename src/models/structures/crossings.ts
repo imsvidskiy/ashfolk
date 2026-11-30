@@ -7,7 +7,7 @@ import { MaterialSlot, type MaterialSlotIndex } from "../materials.ts";
 import { MeshBuilder, type SurfacePoint } from "../mesh/mesh-builder.ts";
 import { boundsOf, type MeshData } from "../mesh/mesh-data.ts";
 import { deformShape, facetShape, type Shape } from "../mesh/shape.ts";
-import { cone, icosphere } from "../mesh/shapes.ts";
+import { box, cone, icosphere } from "../mesh/shapes.ts";
 import { segmentTransform, type Triple, transformOf } from "../mesh/transforms.ts";
 import { type TubePoint, tube } from "../mesh/tubes.ts";
 import { chiseledStone, groundShade, weatheredSlot } from "../stones.ts";
@@ -18,6 +18,8 @@ export const STONE_WIDTH = 1.05;
 export const FALLEN_LOG_LENGTHS: readonly number[] = [20, 27];
 export const FALLEN_LOG_VARIANTS = 4;
 export const FALLEN_LOG_ROOT_RADIUS = 0.4;
+export const BRIDGE_BAY_LENGTH = 2.4;
+export const BRIDGE_PILING_HEIGHT = 1;
 
 const WOOD_NOISE = createVolumeNoise(createRandom(7310));
 const SUBDIVISIONS: Readonly<Record<CrossingDetailLevel, number>> = { high: 2, low: 0, medium: 1 };
@@ -276,4 +278,129 @@ export function fallenLogVariant(length: number, seed: number): number {
   const shapes = FALLEN_LOG_VARIANTS / FALLEN_LOG_LENGTHS.length;
 
   return lengthIndex + FALLEN_LOG_LENGTHS.length * (Math.floor(seed * 8) % shapes);
+}
+
+const BRIDGE_WIDTH = 2.5;
+const BRIDGE_STRINGER_OFFSET = 0.92;
+const BRIDGE_PLANKS: Readonly<Record<CrossingDetailLevel, number>> = { high: 7, low: 1, medium: 4 };
+const BRIDGE_BEAM_SIDES: Readonly<Record<CrossingDetailLevel, number>> = { high: 7, low: 4, medium: 5 };
+
+function plankShade(point: SurfacePoint): number {
+  const { x, y, z } = point.position;
+  const grain = WOOD_NOISE.sample(x * 1.4, y * 5, z * 0.35);
+
+  return (0.84 + 0.14 * grain) * (0.76 + 0.24 * smoothstep(-0.5, 0.5, point.normal.y));
+}
+
+export function buildBridgeBay(level: CrossingDetailLevel): MeshData {
+  const random = createRandom(8410);
+  const builder = new MeshBuilder();
+  const beamSides = BRIDGE_BEAM_SIDES[level];
+
+  for (const side of [-1, 1]) {
+    const z = side * BRIDGE_STRINGER_OFFSET;
+
+    builder.add(
+      tube(
+        [
+          { radius: 0.12, x: -0.05, y: -0.14, z },
+          { radius: 0.12, x: BRIDGE_BAY_LENGTH + 0.05, y: -0.14, z },
+        ],
+        { radialSegments: beamSides }
+      ),
+      { style: { shade: woodShade, slot: MaterialSlot.Bark } }
+    );
+
+    builder.add(box(BRIDGE_BAY_LENGTH + 0.04, 0.14, 0.14), {
+      style: { shade: plankShade, slot: MaterialSlot.Deadwood },
+      transform: transformOf({ position: [BRIDGE_BAY_LENGTH / 2, 0.04, side * (BRIDGE_WIDTH / 2 - 0.07)] }),
+    });
+
+    if (level !== "low") {
+      const railZ = side * (BRIDGE_WIDTH / 2 - 0.07);
+
+      builder.add(
+        tube(
+          [
+            { radius: 0.06, x: BRIDGE_BAY_LENGTH * 0.5, y: 0.02, z: railZ },
+            { radius: 0.055, x: BRIDGE_BAY_LENGTH * 0.5, y: 0.86, z: railZ },
+          ],
+          { radialSegments: beamSides }
+        ),
+        { style: { shade: woodShade, slot: MaterialSlot.Bark } }
+      );
+
+      builder.add(
+        tube(
+          [
+            { radius: 0.05, x: -0.04, y: 0.82, z: railZ },
+            { radius: 0.05, x: BRIDGE_BAY_LENGTH * 0.5, y: 0.82, z: railZ },
+            { radius: 0.05, x: BRIDGE_BAY_LENGTH + 0.04, y: 0.82, z: railZ },
+          ],
+          { radialSegments: beamSides }
+        ),
+        { style: { shade: plankShade, slot: MaterialSlot.Wood } }
+      );
+    }
+  }
+
+  const planks = BRIDGE_PLANKS[level];
+  const plankStep = BRIDGE_BAY_LENGTH / planks;
+
+  for (let index = 0; index < planks; index += 1) {
+    const isSolid = planks === 1;
+    const width = isSolid ? BRIDGE_BAY_LENGTH + 0.02 : plankStep * 0.86;
+    const jitter = isSolid ? 0 : random.signed() * 0.012;
+    const slot = !isSolid && index % 3 === 1 ? MaterialSlot.Deadwood : MaterialSlot.Wood;
+
+    builder.add(box(width, 0.11, BRIDGE_WIDTH), {
+      style: { shade: plankShade, slot },
+      transform: transformOf({
+        position: [(index + 0.5) * plankStep, -0.05 + jitter, 0],
+        rotation: [0, isSolid ? 0 : random.signed() * 0.02, 0],
+      }),
+    });
+  }
+
+  return builder.build();
+}
+
+export function buildBridgePiling(level: CrossingDetailLevel): MeshData {
+  const builder = new MeshBuilder();
+  const beamSides = BRIDGE_BEAM_SIDES[level];
+
+  for (const side of [-1, 1]) {
+    const z = side * BRIDGE_STRINGER_OFFSET;
+
+    builder.add(
+      tube(
+        [
+          { radius: 0.15, x: 0, y: -BRIDGE_PILING_HEIGHT, z: z * 1.06 },
+          { radius: 0.125, x: 0, y: 0.02, z },
+        ],
+        { radialSegments: beamSides }
+      ),
+      { style: { shade: woodShade, slot: MaterialSlot.Bark } }
+    );
+  }
+
+  builder.add(box(0.22, 0.14, BRIDGE_STRINGER_OFFSET * 2.25), {
+    style: { shade: plankShade, slot: MaterialSlot.Wood },
+    transform: transformOf({ position: [0, -0.08, 0] }),
+  });
+
+  if (level !== "low") {
+    builder.add(
+      tube(
+        [
+          { radius: 0.055, x: 0, y: -BRIDGE_PILING_HEIGHT * 0.72, z: -BRIDGE_STRINGER_OFFSET },
+          { radius: 0.055, x: 0, y: -0.14, z: BRIDGE_STRINGER_OFFSET },
+        ],
+        { radialSegments: beamSides }
+      ),
+      { style: { shade: woodShade, slot: MaterialSlot.Deadwood } }
+    );
+  }
+
+  return builder.build();
 }

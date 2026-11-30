@@ -10,7 +10,7 @@ import type { TribeSummary } from "./frame.ts";
 import type { Environment } from "./nature/environment.ts";
 import type { BuildingSystem } from "./society/buildings.ts";
 import { JOB_LABELS } from "./society/jobs/job.ts";
-import type { Person } from "./society/person.ts";
+import { type Person, sicknessOf } from "./society/person.ts";
 import type { SocietySystem } from "./society/society.ts";
 import type { WorldState } from "./world/world-state.ts";
 
@@ -34,6 +34,7 @@ export interface PersonInspection {
   isFemale: boolean;
   kind: "person";
   name: string;
+  sickness: number;
   tribeName: string;
   warmth: number;
   x: number;
@@ -146,6 +147,7 @@ function inspectPerson(id: number, sources: InspectionSources): PersonInspection
     isFemale: person.isFemale,
     kind: "person",
     name: person.name,
+    sickness: sicknessOf(person),
     tribeName: tribeName(person.tribeId, sources),
     warmth: person.warmth,
     x: person.mover.x,

@@ -1,6 +1,7 @@
 import { plantSpeciesDefinition } from "../../content/plants.ts";
 import type { PowerParameters } from "../../content/powers.ts";
 import { NO_PLANT } from "../../world/vegetation-store.ts";
+import { addBeliefAffinity } from "../society/beliefs.ts";
 import { MAXIMUM_FAITH, upcomingTechnology } from "../society/tribe.ts";
 import { cellsInArea } from "../world/terrain-editing.ts";
 import {
@@ -102,6 +103,7 @@ export function abundancePower(
 
   tribe.stock.berries += ABUNDANCE_FOOD * (percent(parameters.strength) / DEFAULT_ABUNDANCE);
   tribe.faith = Math.min(MAXIMUM_FAITH, tribe.faith + ABUNDANCE_FAITH);
+  addBeliefAffinity(tribe, "earth", 2);
   services.chronicle.record({
     category: "gift",
     text: `${tribe.name} received a gift of abundance`,
@@ -132,6 +134,7 @@ export function inspirationPower(
 
   tribe.knowledge += upcoming.cost * percent(parameters.strength);
   tribe.faith = Math.min(MAXIMUM_FAITH, tribe.faith + INSPIRATION_FAITH);
+  addBeliefAffinity(tribe, "sky", 1.8);
   services.effects.add({
     kind: "blessing",
     radius: INSPIRATION_GLOW_RADIUS,
@@ -166,10 +169,12 @@ export function healingPower(
 
     person.health = 1;
     person.hunger = Math.min(person.hunger, HEALED_HUNGER);
+    person.sickness = 0;
     person.warmth = 1;
 
     if (tribe !== null) {
       tribe.faith = Math.min(MAXIMUM_FAITH, tribe.faith + HEALING_FAITH);
+      addBeliefAffinity(tribe, "earth", 0.4);
     }
   }
 

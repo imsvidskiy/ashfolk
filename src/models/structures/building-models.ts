@@ -2,7 +2,7 @@ import { BUILDING_KINDS, type BuildingKind } from "../../content/buildings.ts";
 import { createRandom } from "../../shared/random.ts";
 import { MeshBuilder } from "../mesh/mesh-builder.ts";
 import type { MeshData } from "../mesh/mesh-data.ts";
-import { addCampfire, addTotem } from "./camp-landmarks.ts";
+import { addBridgeWorksite, addCampfire, addTotem } from "./camp-landmarks.ts";
 import { addHut, addTent } from "./early-dwellings.ts";
 import { addLonghouse, addStoneHouse } from "./era-dwellings.ts";
 import { addForge, addGranary, addKiln, addSmelter, addWorkshop } from "./era-workplaces.ts";
@@ -20,6 +20,7 @@ const BUILDING_SCALES: Readonly<Partial<Record<SingleModelKind, number>>> = {
 };
 
 const BUILDERS: Readonly<Record<SingleModelKind, (context: StructureContext) => void>> = {
+  bridge: addBridgeWorksite,
   campfire: addCampfire,
   forge: addForge,
   granary: addGranary,

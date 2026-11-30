@@ -4,6 +4,8 @@ import { type MeshData, triangleCount, vertexCount } from "../mesh/mesh-data.ts"
 import { highestOpenEdge, meshProblems } from "../testing/mesh-checks.ts";
 import { loosePieces } from "../testing/mesh-connectivity.ts";
 import {
+  buildBridgeBay,
+  buildBridgePiling,
   buildFallenLogs,
   buildSteppingStones,
   CROSSING_DETAIL_LEVELS,
@@ -20,6 +22,18 @@ const GROUND_LEVEL = 0.05;
 const MODELS: readonly (readonly [string, (level: CrossingDetailLevel) => MeshData[]])[] = [
   ["stepping stones", buildSteppingStones],
   ["fallen logs", buildFallenLogs],
+  [
+    "timber bridge bays",
+    (level) => {
+      return [buildBridgeBay(level)];
+    },
+  ],
+  [
+    "timber bridge pilings",
+    (level) => {
+      return [buildBridgePiling(level)];
+    },
+  ],
 ];
 
 function averageTriangles(meshes: readonly MeshData[]): number {

@@ -1,6 +1,14 @@
+import type { BeliefKind } from "../../content/beliefs.ts";
 import type { BuildingKind } from "../../content/buildings.ts";
 import type { ResourceKind } from "../../content/resources.ts";
 import type { GameIconName } from "../../design/game-icon-sources.ts";
+
+export const BELIEF_ICONS: Readonly<Record<BeliefKind, GameIconName>> = {
+  earth: "meadow",
+  flame: "fire",
+  sky: "storm",
+  stone: "rock",
+};
 
 export const RESOURCE_ICONS: Readonly<Record<ResourceKind, GameIconName>> = {
   arrows: "arrows",
@@ -26,6 +34,7 @@ export const RESOURCE_ICONS: Readonly<Record<ResourceKind, GameIconName>> = {
 };
 
 export const BUILDING_ICONS: Readonly<Record<BuildingKind, GameIconName>> = {
+  bridge: "bridge",
   campfire: "campfire",
   forge: "forge",
   granary: "granary",

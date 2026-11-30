@@ -36,9 +36,9 @@ const MEAL_SPREAD = 4;
 const PACKED_MEAL_DISTANCE = 90;
 const HOMEWARD_DISTANCE = 220;
 const STRANDED_RETRY_DAYS = 1;
-const NIGHT_JOBS: ReadonlySet<JobKind> = new Set(["clay", "deliver", "eat", "mine", "sleep", "warm"]);
+const NIGHT_JOBS: ReadonlySet<JobKind> = new Set(["clay", "deliver", "eat", "heal", "mine", "sleep", "warm"]);
 const UNWAVERING_JOBS: ReadonlySet<JobKind> = new Set(["flee", "raid"]);
-const STEADFAST_JOBS: ReadonlySet<JobKind> = new Set(["defend", "envoy", "fight", "hide", "migrate"]);
+const STEADFAST_JOBS: ReadonlySet<JobKind> = new Set(["defend", "envoy", "fight", "heal", "hide", "migrate", "trade"]);
 
 export function updateMind(tick: PersonTick): void {
   const { person } = tick;

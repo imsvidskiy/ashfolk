@@ -73,6 +73,7 @@ describe("world store", () => {
       isPaused: true,
       rivalry: frame.rivalry,
       rules: frame.rules,
+      scenario: null,
       speed: 4,
       tribes: frame.tribes,
       weather: frame.weather,

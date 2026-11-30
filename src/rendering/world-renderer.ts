@@ -369,7 +369,7 @@ export class WorldRenderer {
       this.#crops.groundChanged(changes.groundRuns);
     }
 
-    if (changes.heightRegion !== null || changes.hasWaterChanged) {
+    if (changes.heightRegion !== null || changes.hasWaterChanged || changes.hasCrossingsChanged) {
       this.#crossings.rebuild();
     }
 
