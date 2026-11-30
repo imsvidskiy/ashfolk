@@ -49,7 +49,7 @@ function RaidLine({ tribeId, tribes }: { readonly tribeId: number; readonly trib
   const otherName = other === undefined ? "their enemies" : `the ${other.name}`;
 
   return (
-    <p className="bg-ember-soft text-ember flex items-center gap-2 rounded-xl px-2.5 py-2 text-sm font-medium">
+    <p className="bg-ember-soft text-ember-strong flex items-center gap-2 rounded-xl px-2.5 py-2 text-sm font-medium">
       <GameIcon name="raid" size={22} />
       {isAttacker ? `Raiding ${otherName}` : `Raided by ${otherName}`} · {RAID_PHASE_LABELS[raid.phase]}
     </p>

@@ -15,6 +15,6 @@ describe("privacy page", () => {
     const colors = getComputedStyle(article);
 
     expect(colors.getPropertyValue("--tw-prose-body")).toBe(colors.getPropertyValue("--color-ink-soft"));
-    expect(colors.getPropertyValue("--tw-prose-links")).toBe(colors.getPropertyValue("--color-dawn-strong"));
+    expect(colors.getPropertyValue("--tw-prose-links")).toBe(colors.getPropertyValue("--color-ink"));
   });
 });

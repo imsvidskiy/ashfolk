@@ -69,7 +69,7 @@ function SectionTabs() {
                 <Tabs.Tab
                   className={cn(
                     FOCUS_RING,
-                    "text-ink-soft hover:bg-paper-hover data-active:bg-dawn-soft data-active:text-dawn-strong flex h-10 shrink-0 items-center gap-2.5 rounded-xl px-3 text-sm font-semibold"
+                    "text-ink-soft hover:bg-paper-hover data-active:bg-dawn-soft data-active:text-ink data-active:[&_svg]:text-dawn flex h-10 shrink-0 items-center gap-2.5 rounded-xl px-3 text-sm font-semibold"
                   )}
                   key={tab}
                   value={tab}
@@ -94,7 +94,7 @@ function SectionSelect({ tab }: { readonly tab: SettingsTab }) {
     <div className="bg-canvas relative mx-4 mt-3 rounded-xl">
       <Icon
         aria-hidden="true"
-        className="text-dawn-strong pointer-events-none absolute top-1/2 left-3 -translate-y-1/2"
+        className="text-dawn pointer-events-none absolute top-1/2 left-3 -translate-y-1/2"
         size={17}
       />
 

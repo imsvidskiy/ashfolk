@@ -6,8 +6,8 @@ import { FOCUS_RING_OFFSET } from "./styles.ts";
 type ButtonTone = "accent" | "danger" | "outline" | "quiet";
 
 const BUTTON_TONES: Readonly<Record<ButtonTone, string>> = {
-  accent: "bg-dawn hover:bg-dawn-strong text-white",
-  danger: "bg-ember hover:bg-ember/90 text-white",
+  accent: "bg-dawn text-paper enabled:hover:shadow-segment",
+  danger: "bg-ember text-paper enabled:hover:bg-ember-strong",
   outline: "border border-paper-edge text-ink-soft hover:bg-paper-hover hover:text-ink",
   quiet: "text-ink-soft hover:bg-paper-hover hover:text-ink",
 };
@@ -27,7 +27,7 @@ export function IconButton({ className, icon, isPressed, label, ...props }: Icon
       className={cn(
         "grid size-10 shrink-0 place-items-center rounded-full transition-colors duration-150 pointer-coarse:size-11",
         {
-          "bg-dawn-soft text-dawn-strong": isPressed === true,
+          "bg-dawn-soft text-ink": isPressed === true,
           "text-ink-soft hover:bg-paper-hover hover:text-ink active:bg-paper-press": isPressed !== true,
         },
         FOCUS_RING_OFFSET,

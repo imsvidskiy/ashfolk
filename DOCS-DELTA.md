@@ -20,6 +20,11 @@ The roadmap records progress through 0.10.0. Later edits corrected names and add
 
 ## Implementation details to carry forward
 
+- **Brand artwork.** The launch menu, README and install icons show three tribespeople in a portrait with rounded corners.
+  The portrait and text-free sharing card use the original painting from the population icon.
+  A spruce ridge frames the portrait, and the wider card shows the island and camp at dawn. [App icon](public/icon-512.png) · [Sharing card](public/og.jpg) ·
+  [Start screen](src/app/start-screen.tsx)
+
 - **Power definitions and saves.** The catalog and variant pairs live in [powers.ts](src/content/powers.ts).
   Commands still reach a typed handler map in [power-registry.ts](src/simulation/powers/power-registry.ts).
   Save version 1 accepts optional arrays for tornadoes, wells and falling bombs. A missing array represents an

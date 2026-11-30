@@ -6,9 +6,9 @@ import type { GameIconName } from "./game-icon-sources.ts";
 export type BadgeTone = "dawn" | "ember" | "meadow" | "muted";
 
 const BADGE_TONES: Readonly<Record<BadgeTone, string>> = {
-  dawn: "bg-dawn-soft text-dawn-strong",
-  ember: "bg-ember-soft text-ember",
-  meadow: "bg-meadow-soft text-meadow",
+  dawn: "bg-dawn-soft text-ink",
+  ember: "bg-ember-soft text-ember-strong",
+  meadow: "bg-meadow-soft text-ink",
   muted: "bg-ink/8 text-ink-soft",
 };
 
