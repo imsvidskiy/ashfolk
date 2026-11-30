@@ -751,8 +751,8 @@ describe("rivers of coarse islands", () => {
 
 describe("rivers of full-size islands", () => {
   const pinnedRiverCounts = new Map([
-    [7, 23],
-    [10, 29],
+    [7, 25],
+    [10, 30],
   ]);
 
   let round: GeneratedWorld;

@@ -1,13 +1,15 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { generationFingerprint } from "./generation-fingerprint.ts";
-import type { GenerationOptions } from "./generation-options.ts";
+import { DEFAULT_GENERATION_OPTIONS, type GenerationOptions } from "./generation-options.ts";
 import { type GeneratedWorld, generateWorld } from "./world-generator.ts";
 
-const OPTIONS: GenerationOptions = {
+const ORIGINAL_OPTIONS: GenerationOptions = {
   dimensions: { cellSize: 20, cellsPerSide: 128 },
   erosionStrength: 1,
   shape: "round",
 };
+
+const OPTIONS = { ...DEFAULT_GENERATION_OPTIONS, dimensions: ORIGINAL_OPTIONS.dimensions };
 
 function replacedFirst<T>(items: readonly T[], change: (item: T) => T): T[] {
   const [first, ...rest] = items;
@@ -34,14 +36,21 @@ describe("generation fingerprints", () => {
   }, 60_000);
 
   it("keeps the fingerprints of known islands until generation is meant to change", () => {
-    expect(generationFingerprint(world)).toBe(1_287_460_310);
-    expect(generationFingerprint(generateWorld(7, { ...OPTIONS, shape: "square" }))).toBe(179_318_417);
+    expect(generationFingerprint(world)).toBe(2_752_448_331);
+    expect(generationFingerprint(generateWorld(7, { ...OPTIONS, shape: "square" }))).toBe(1_606_742_984);
+  }, 60_000);
+
+  it("regenerates the original slopes when the saved request predates rounding", () => {
+    expect(generationFingerprint(generateWorld(7, ORIGINAL_OPTIONS))).toBe(1_287_460_310);
+    expect(generationFingerprint(generateWorld(7, { ...ORIGINAL_OPTIONS, shape: "square" }))).toBe(179_318_417);
   }, 60_000);
 
   it("recognizes former fingerprints of round and square islands", () => {
     expect(world.legacyFingerprint).toBeUndefined();
-    expect(generateWorld(7, OPTIONS, undefined, true).legacyFingerprint).toBe(36_597_070);
-    expect(generateWorld(7, { ...OPTIONS, shape: "square" }, undefined, true).legacyFingerprint).toBe(1_737_157_781);
+    expect(generateWorld(7, ORIGINAL_OPTIONS, undefined, true).legacyFingerprint).toBe(36_597_070);
+    expect(generateWorld(7, { ...ORIGINAL_OPTIONS, shape: "square" }, undefined, true).legacyFingerprint).toBe(
+      1_737_157_781
+    );
   }, 60_000);
 
   it("changes when one river point moves", () => {

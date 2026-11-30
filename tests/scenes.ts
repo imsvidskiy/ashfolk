@@ -55,7 +55,15 @@ export const SCENES: readonly Scene[] = [
     name: "island-edge",
     query: "seed=7&shape=round&quality=high&paused=1&hours=19&camera=2769.5,856.7,160,0.12,2.52",
   },
-  { name: "cave-mouth", query: "seed=7&shape=round&quality=high&paused=1&hours=11&camera=-1573,1583,40,0.6,-0.79" },
+  {
+    name: "grassy-hillside",
+    query: "seed=7&shape=round&quality=high&paused=1&hours=11&camera=775,-1525,380,0.56,2.19",
+  },
+  {
+    name: "mesa-slopes",
+    query: "seed=854152&shape=round&quality=high&paused=1&hours=11&camera=-1915,535,530,0.52,1.14",
+  },
+  { name: "cave-mouth", query: "seed=7&shape=round&quality=high&paused=1&hours=11&camera=-1583.5,1582.4,40,0.6,-0.79" },
   {
     name: "cave-wide-river",
     query: "seed=7&shape=round&quality=high&paused=1&hours=11&camera=-2182.1,-425.7,55,0.7,-1.34",

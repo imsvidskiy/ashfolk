@@ -34,7 +34,7 @@ function remembered(key: string, generate: () => GeneratedWorld): GeneratedWorld
 
 export function coarseWorld(seed: number, shape: IslandShapeKind = "round"): GeneratedWorld {
   return remembered(`coarse:${seed}:${shape}`, () => {
-    return generateWorld(seed, { dimensions: COARSE_DIMENSIONS, erosionStrength: 1, shape });
+    return generateWorld(seed, { ...DEFAULT_GENERATION_OPTIONS, dimensions: COARSE_DIMENSIONS, shape });
   });
 }
 
@@ -46,7 +46,7 @@ export function fullSizeWorld(seed: number, shape: IslandShapeKind = "round"): G
 
 function varietyWorld(seed: number, shape: IslandShapeKind): GeneratedWorld {
   return remembered(`variety:${seed}:${shape}`, () => {
-    return generateWorld(seed, { dimensions: VARIETY_DIMENSIONS, erosionStrength: 1, shape });
+    return generateWorld(seed, { ...DEFAULT_GENERATION_OPTIONS, dimensions: VARIETY_DIMENSIONS, shape });
   });
 }
 

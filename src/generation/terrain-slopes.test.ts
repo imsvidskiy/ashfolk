@@ -3,7 +3,7 @@ import { createRandom } from "../shared/random.ts";
 import { slopeAt } from "../world/footing.ts";
 import type { TerrainData } from "../world/terrain-data.ts";
 import { WorldGrid } from "../world/world-grid.ts";
-import { limitSlopes, relaxSlopes, smoothHeights } from "./terrain-slopes.ts";
+import { limitSlopes, relaxSlopes, roundHillsides, smoothHeights } from "./terrain-slopes.ts";
 import { COARSE_DIMENSIONS, coarseWorld, FULL_SIZE_TIMEOUT, fullSizeWorld } from "./testing/generated-worlds.ts";
 import { meanOf, shareAbove } from "./testing/statistics.ts";
 import type { GeneratedWorld } from "./world-generator.ts";
@@ -206,6 +206,32 @@ describe("slope limit", () => {
 });
 
 describe("height smoothing", () => {
+  it("rounds inland shoulders while protecting banks, the island rim and steep cliff faces", () => {
+    const grid = new WorldGrid({ cellSize: CELL_SIZE, cellsPerSide: 48 });
+    const heights = Float32Array.from({ length: grid.cellCount }, (_, cell) => {
+      const x = grid.cellCenterX(cell);
+
+      return 100 + x * 0.25 - Math.abs(x - 5) * 0.6 + Math.max(0, x - 95) * 2;
+    });
+    const coastDistance = new Float32Array(grid.cellCount).fill(200);
+    const bankClearance = new Float32Array(grid.cellCount).fill(200);
+    const shoulder = grid.cellAt(5, 5);
+    const bank = grid.cellAt(5, 55);
+    const rim = grid.cellAt(5, -55);
+    const cliff = grid.cellAt(165, 5);
+    const original = heights.slice();
+
+    bankClearance[bank] = 40;
+    coastDistance[rim] = 40;
+
+    roundHillsides(heights, grid, coastDistance, bankClearance, 0.55);
+
+    expect(heights[shoulder]).toBeLessThan(original[shoulder]);
+    expect(heights[bank]).toBe(original[bank]);
+    expect(heights[rim]).toBe(original[rim]);
+    expect(heights[cliff]).toBe(original[cliff]);
+  });
+
   it("spreads a corner into its two neighbors in one simultaneous pass", () => {
     const heights = Float32Array.of(100, 0, 0, 0, 0, 0, 0, 0, 0);
 
