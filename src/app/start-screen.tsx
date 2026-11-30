@@ -18,7 +18,7 @@ export function StartScreen() {
 
       <div className="p-safe absolute inset-0 grid grid-rows-[minmax(0,1fr)] place-items-center">
         <Island className="flex max-h-full w-full max-w-96 flex-col overflow-hidden">
-          <header className="flex shrink-0 flex-col items-center justify-center gap-1 px-5 pt-5 sm:pt-6 [@media(max-height:30rem)]:flex-row [@media(max-height:30rem)]:gap-2 [@media(max-height:30rem)]:pt-2">
+          <header className="flex shrink-0 flex-col items-center justify-center gap-3 px-5 pt-5 sm:pt-6 [@media(max-height:30rem)]:flex-row [@media(max-height:30rem)]:gap-2 [@media(max-height:30rem)]:pt-2">
             <img
               alt=""
               className="size-16 shrink-0 object-contain sm:size-20 [@media(max-height:30rem)]:size-10"

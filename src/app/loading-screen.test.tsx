@@ -27,15 +27,15 @@ async function startFailingSession(failure: Error): Promise<GameSession> {
 }
 
 describe("loading screen", () => {
-  it("keeps the stage and world name together on a paper caption", async () => {
+  it("announces the loading stage to screen readers while showing only the island sketch", async () => {
     useEngineStore.setState({ status: { island: null, kind: "loading", stage: "water" } });
 
     const screen = await render(<LoadingScreen />);
-    const caption = screen.getByRole("status");
+    const status = screen.getByRole("status");
 
-    await expect.element(caption.getByText("Filling rivers and lakes…")).toBeVisible();
-    await expect.element(caption.getByRole("heading", { name: useLaunchStore.getState().launch.name })).toBeVisible();
-    expect(caption.element().closest(".island")).not.toBeNull();
+    await expect.element(status).toHaveTextContent("Filling rivers and lakes…");
+    expect(status.element().getBoundingClientRect().width).toBeLessThanOrEqual(1);
+    await expect.element(screen.getByRole("heading")).not.toBeInTheDocument();
   });
 
   it("says why the island could not rise", async () => {
