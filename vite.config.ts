@@ -68,7 +68,7 @@ export default defineConfig({
       workbox: {
         clientsClaim: true,
         directoryIndex: null,
-        globPatterns: ["**/*.{css,html,js,png,svg,webp,woff2}"],
+        globPatterns: ["**/*.{css,html,ico,js,png,svg,webmanifest,webp,woff2}"],
         navigateFallback: null,
         navigationPreload: true,
         runtimeCaching: [

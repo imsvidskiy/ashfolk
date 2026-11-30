@@ -56,12 +56,12 @@ export function RangeField({
         value={shown}
       >
         <Slider.Control className="flex h-5 touch-none items-center select-none pointer-coarse:h-8">
-          <Slider.Track className="bg-ink/10 h-1 w-full rounded-full">
+          <Slider.Track className="bg-line h-1 w-full rounded-full">
             <Slider.Indicator className="bg-dawn rounded-full" />
 
             <Slider.Thumb
               aria-label={label}
-              className="shadow-thumb has-focus-visible:ring-dawn/35 size-3.5 rounded-full bg-white transition-[scale,box-shadow] duration-100 has-focus-visible:ring-4 data-dragging:scale-115 pointer-coarse:size-5"
+              className="shadow-thumb has-focus-visible:ring-dawn bg-paper size-3.5 rounded-full transition-[scale,box-shadow] duration-100 has-focus-visible:ring-4 data-dragging:scale-115 pointer-coarse:size-5"
             />
           </Slider.Track>
         </Slider.Control>

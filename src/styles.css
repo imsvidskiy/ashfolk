@@ -22,28 +22,28 @@
   --color-ink: #18181b;
   --color-ink-soft: #52525b;
   --color-ink-muted: #71717a;
-  --color-line: rgb(24 24 27 / 0.1);
+  --color-line: --alpha(var(--color-ink) / 10%);
 
   --color-paper: #ffffff;
-  --color-paper-edge: rgb(24 24 27 / 0.08);
-  --color-paper-hover: rgb(24 24 27 / 0.05);
-  --color-paper-press: rgb(24 24 27 / 0.09);
+  --color-paper-edge: --alpha(var(--color-ink) / 8%);
+  --color-paper-hover: --alpha(var(--color-ink) / 5%);
+  --color-paper-press: --alpha(var(--color-ink) / 9%);
 
   --color-dawn: #ec6839;
-  --color-dawn-strong: #c2410c;
-  --color-dawn-soft: rgb(236 104 57 / 0.12);
+  --color-dawn-soft: --alpha(var(--color-dawn) / 12%);
 
   --color-meadow: #4f8f45;
-  --color-meadow-soft: rgb(79 143 69 / 0.16);
+  --color-meadow-soft: --alpha(var(--color-meadow) / 16%);
 
   --color-ember: #cf4436;
-  --color-ember-soft: rgb(207 68 54 / 0.14);
+  --color-ember-strong: color-mix(in srgb, var(--color-ember) 78%, var(--color-ink));
+  --color-ember-soft: --alpha(var(--color-ember) / 14%);
 
   --color-lake: #3577b8;
   --color-gold: #c9952c;
 
-  --shadow-segment: 0 1px 2px rgb(24 24 27 / 0.1), 0 0 0 0.5px rgb(24 24 27 / 0.08);
-  --shadow-thumb: 0 1px 3px rgb(24 24 27 / 0.28), 0 0 0 0.5px rgb(24 24 27 / 0.16);
+  --shadow-segment: 0 1px 2px var(--color-line), 0 0 0 0.5px var(--color-paper-edge);
+  --shadow-thumb: 0 1px 3px --alpha(var(--color-ink) / 28%), 0 0 0 0.5px --alpha(var(--color-ink) / 16%);
 
   --ease-glide: cubic-bezier(0.32, 0.72, 0, 1);
 

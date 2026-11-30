@@ -13,7 +13,7 @@ const KIND_ICONS: Readonly<Record<PowerCategory, GameIconName>> = {
 };
 
 const COMPACT_TAB =
-  "flex h-11 min-w-11 items-center justify-center gap-1 rounded-xl px-1.5 text-xs font-semibold text-ink-soft max-[23rem]:px-1 hover:bg-paper-hover aria-pressed:bg-dawn-soft aria-pressed:text-dawn-strong";
+  "flex h-11 min-w-11 items-center justify-center gap-1 rounded-xl px-1.5 text-xs font-semibold text-ink-soft max-[23rem]:px-1 hover:bg-paper-hover aria-pressed:bg-dawn-soft aria-pressed:text-ink";
 
 const WIDE_TAB =
   "pointer-events-auto relative mb-px flex h-9 shrink-0 items-center gap-1.5 rounded-t-xl border border-b-0 border-paper-edge bg-canvas px-3 font-medium text-xs text-ink-soft hover:text-ink after:absolute after:inset-x-0 after:bottom-0 after:h-11 aria-pressed:mb-0 aria-pressed:h-10 aria-pressed:bg-paper aria-pressed:text-ink aria-pressed:shadow-[inset_0_2px_0_var(--color-dawn)] pointer-coarse:text-sm";
@@ -40,7 +40,8 @@ function KindTab({ chosenKind, isCompact, kind, name, onKindChange, suggestedKin
     <Toolbar.Button
       aria-pressed={isChosen}
       className={cn(isCompact ? COMPACT_TAB : WIDE_TAB, FOCUS_RING, {
-        "text-dawn-strong motion-safe:animate-pulse": !isChosen && kind === suggestedKind,
+        "text-ink decoration-dawn underline decoration-2 underline-offset-4 motion-safe:animate-pulse":
+          !isChosen && kind === suggestedKind,
       })}
       onClick={handleChoose}
     >

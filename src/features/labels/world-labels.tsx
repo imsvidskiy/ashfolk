@@ -129,7 +129,7 @@ function TribeLabel({ isSelected, mood, tribe }: TribeLabelProps) {
 
         <span className="text-ink font-semibold">{tribe.name}</span>
 
-        <span className="text-dawn-strong font-semibold tabular-nums">{tribe.population}</span>
+        <span className="text-ink font-semibold tabular-nums">{tribe.population}</span>
 
         <FeudMark mood={mood} />
 

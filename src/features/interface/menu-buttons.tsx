@@ -11,7 +11,7 @@ import { useFullscreen } from "./use-fullscreen.ts";
 const ROW = "flex h-12 items-center gap-0.5 px-1.5 pointer-coarse:h-13";
 
 const VIEW_BUTTON =
-  "h-10 gap-1.5 px-3 font-semibold aria-pressed:bg-dawn-soft aria-pressed:text-dawn-strong pointer-coarse:h-11";
+  "h-10 gap-1.5 px-3 font-semibold aria-pressed:bg-dawn-soft aria-pressed:text-ink aria-pressed:[&_svg]:text-dawn pointer-coarse:h-11";
 
 function useMenuActions() {
   const { isJournalOpen, toggleJournal } = useSidePanel();
@@ -59,7 +59,7 @@ function InstallButton() {
             onClick={install}
             tone="quiet"
           >
-            <Download aria-hidden="true" className="text-dawn-strong" size={17} />
+            <Download aria-hidden="true" className="text-dawn" size={17} />
             Install
           </TextButton>
         </WithTooltip>
