@@ -4,7 +4,7 @@ import { PlantSpecies } from "../../content/plants.ts";
 import { PlantState } from "../../world/vegetation-store.ts";
 import { Simulation } from "../simulation.ts";
 import { createPowerSimulation } from "../testing/test-powers.ts";
-import { snapshotOf } from "../testing/test-simulation.ts";
+import { createValleySimulation, snapshotOf } from "../testing/test-simulation.ts";
 import { createTestGeneratedWorld, floodCells, plantInCell } from "../testing/test-world.ts";
 
 describe("black-hole destruction", () => {
@@ -121,22 +121,30 @@ describe("black-hole destruction", () => {
     expect(protectedHeightChanged).toBe(false);
   });
 
-  it("resumes moving ground from the same height midway through collapse", () => {
+  it("restores two overlapping wells and settles their shared basin after the last collapse", () => {
     const original = createPowerSimulation();
     const loaded = createPowerSimulation();
 
     original.usePower("black-hole", 5, 5, { duration: 5, radius: 240 });
+    original.usePower("black-hole", 125, 5, { duration: 6, radius: 240 });
     for (let frame = 0; frame < 32; frame += 1) {
       original.advance(0.1);
     }
     const snapshot = snapshotOf(original);
 
     expect(original.world.heightAt(5, 5)).toBeLessThan(0);
-    expect(snapshot.blackHoles?.[0]?.terrainDuration).toBe(5);
+    expect(snapshot.blackHoles).toHaveLength(2);
     loaded.restore(snapshot);
     original.runTicks(20);
     loaded.runTicks(20);
 
+    expect(snapshotOf(loaded).blackHoles).toHaveLength(1);
+    expect(loaded.waterRecomputation.hasUnobservedHeightEdit).toBe(false);
+    expect(loaded.world.terrain.height).toEqual(original.world.terrain.height);
+
+    original.runTicks(10);
+    loaded.runTicks(10);
+    expect(loaded.waterRecomputation.hasUnobservedHeightEdit).toBe(true);
     expect(loaded.world.terrain.height).toEqual(original.world.terrain.height);
     expect(loaded.world.terrain.ground).toEqual(original.world.terrain.ground);
 
@@ -152,6 +160,33 @@ describe("black-hole destruction", () => {
     expect(settled.blackHoles).toEqual([]);
     expect(reopened.world.heightAt(5, 5)).toBeLessThan(-80);
     expect(reopened.world.terrain.height).toEqual(loaded.world.terrain.height);
+  });
+
+  it("fills a basin dug elsewhere with the island paused and a well still open", () => {
+    const simulation = createValleySimulation();
+    const { world } = simulation;
+
+    simulation.usePower("black-hole", 300, 300, { duration: 5, radius: 240 });
+    simulation.runTicks(5);
+    simulation.execute({ isPaused: true, type: "setPaused" });
+    expect(world.water.lakes).toHaveLength(0);
+
+    simulation.beginStroke("lower", 5, -200, { radius: 100, strength: 100 });
+    for (let frame = 0; frame < 20; frame += 1) {
+      simulation.advance(0.1);
+    }
+    simulation.endStroke();
+    for (let frame = 0; frame < 80; frame += 1) {
+      simulation.advance(0.1);
+    }
+
+    const cell = world.grid.cellAt(5, -200);
+    const snapshot = snapshotOf(simulation);
+
+    expect(world.terrain.waterSurface[cell] - world.terrain.height[cell]).toBeGreaterThan(20);
+    expect(world.water.lakes).toHaveLength(1);
+    expect(simulation.tick).toBe(5);
+    expect(snapshot.blackHoles).toHaveLength(1);
   });
 
   it("resumes an older fractured basin from the height already present in the save", () => {

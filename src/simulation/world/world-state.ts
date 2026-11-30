@@ -516,9 +516,16 @@ export class WorldState {
     this.terrain.baseTemperature[cell] += altitudeChill(previous) - altitudeChill(next);
   }
 
-  finishHeightEdit(region: CellRegion): void {
+  markHeightChanges(region: CellRegion): void {
     this.heightChanges.markRegion(region);
     this.footingChanges.markRegion(region);
+  }
+
+  finishHeightEdit(region?: CellRegion): void {
+    if (region !== undefined) {
+      this.markHeightChanges(region);
+    }
+
     this.heightVersion += 1;
   }
 

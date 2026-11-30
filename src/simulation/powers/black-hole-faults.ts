@@ -143,7 +143,7 @@ export class BlackHoleFaults {
 
     const reach = this.#radius * Math.min(1, lastStep / (steps * OUTER_FAULT_DELAY));
 
-    world.finishHeightEdit(world.grid.circleBounds(this.#hole.x, this.#hole.z, reach));
+    world.markHeightChanges(world.grid.circleBounds(this.#hole.x, this.#hole.z, reach));
   }
 
   #shift(world: WorldState, from: number, to: number): void {

@@ -269,6 +269,10 @@ export class BlackHoleSystem {
       if (hole.remaining <= 0) {
         collapse(hole, services);
         this.#holes.splice(index, 1);
+
+        if (!this.isActive) {
+          services.world.finishHeightEdit();
+        }
       }
     }
   }
