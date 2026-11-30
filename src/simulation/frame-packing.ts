@@ -197,7 +197,7 @@ function gearOf(weapon: Weapon | null, tribe: Tribe | null): number {
   }
 
   if (tribe === null) {
-    return gearCode("stone");
+    return gearCode("wood");
   }
 
   return gearCode(tribe.tools);

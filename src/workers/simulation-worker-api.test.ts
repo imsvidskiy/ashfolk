@@ -142,6 +142,28 @@ describe("saving the world", () => {
     expect(loaded.world.frame.personCount).toBeGreaterThan(0);
   });
 
+  it("recognizes a save made with boulders and sandstone only when its island still matches", () => {
+    const api = createSimulationWorkerApi();
+    const request = {
+      options: { ...DEFAULT_WORLD_REQUEST.options, dimensions: { cellSize: 20, cellsPerSide: 128 } },
+      seed: 11,
+    };
+
+    api.createWorld(request, ignore);
+
+    const saved = saveOf(api);
+    const plantSpecies = [...saved.plantSpecies];
+
+    plantSpecies[8] = "Boulder";
+    plantSpecies[15] = "Sandstone";
+
+    const legacy = { ...saved, generationFingerprint: 4_128_529_814, plantSpecies };
+
+    expect(api.loadWorld(legacy, ignore).hasLandChanged).toBe(false);
+    expect(saveOf(api).generationFingerprint).toBe(saved.generationFingerprint);
+    expect(api.loadWorld({ ...legacy, generationFingerprint: 4_128_529_815 }, ignore).hasLandChanged).toBe(true);
+  }, 60_000);
+
   it("loads a save made before fingerprints", () => {
     const { generationFingerprint: _, ...older } = savedWorld();
 

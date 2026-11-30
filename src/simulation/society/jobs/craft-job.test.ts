@@ -66,12 +66,12 @@ describe("crafting", () => {
       return;
     }
 
-    const speedWithStone = workSpeed(tribe);
+    const speedWithWood = workSpeed(tribe);
 
     runToCompletion(new CraftJob(tick, tools), tick, 200);
 
     expect(tribe.tools).toBe("copper");
-    expect(workSpeed(tribe)).toBeGreaterThan(speedWithStone);
+    expect(workSpeed(tribe)).toBeGreaterThan(speedWithWood);
     expect(tribe.stock.copper).toBe(0);
   });
 

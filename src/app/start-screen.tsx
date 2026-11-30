@@ -1,5 +1,4 @@
 import { useEffect } from "react";
-import { GameIcon } from "../design/game-icon.tsx";
 import { Island } from "../design/island.tsx";
 import { ProjectLinks } from "../features/project/project-links.tsx";
 import { preloadGame } from "./engine-launcher.ts";
@@ -20,7 +19,15 @@ export function StartScreen() {
       <div className="p-safe absolute inset-0 grid grid-rows-[minmax(0,1fr)] place-items-center">
         <Island className="flex max-h-full w-full max-w-96 flex-col overflow-hidden">
           <header className="flex shrink-0 flex-col items-center justify-center gap-1 px-5 pt-5 sm:pt-6 [@media(max-height:30rem)]:flex-row [@media(max-height:30rem)]:gap-2 [@media(max-height:30rem)]:pt-2">
-            <GameIcon className="size-16 sm:size-20 [@media(max-height:30rem)]:size-10" name="population" size={80} />
+            <img
+              alt=""
+              className="size-16 shrink-0 object-contain sm:size-20 [@media(max-height:30rem)]:size-10"
+              height={80}
+              sizes="(max-height: 30rem) 40px, (min-width: 40rem) 80px, 64px"
+              src="/icon-192.png"
+              srcSet="/icon-192.png 192w, /icon-512.png 512w"
+              width={80}
+            />
 
             <h1 className="text-ink text-3xl leading-none font-extrabold tracking-tight sm:text-4xl">Ashfolk</h1>
           </header>

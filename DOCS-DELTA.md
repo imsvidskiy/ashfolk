@@ -20,6 +20,11 @@ The roadmap records progress through 0.10.0. Later edits corrected names and add
 
 ## Implementation details to carry forward
 
+- **Brand artwork.** The launch menu, README and install icons show three tribespeople in a portrait with rounded corners.
+  The portrait and text-free sharing card use the original painting from the population icon.
+  A spruce ridge frames the portrait, and the wider card shows the island and camp at dawn. [App icon](public/icon-512.png) · [Sharing card](public/og.jpg) ·
+  [Start screen](src/app/start-screen.tsx)
+
 - **Power definitions and saves.** The catalog and variant pairs live in [powers.ts](src/content/powers.ts).
   Commands still reach a typed handler map in [power-registry.ts](src/simulation/powers/power-registry.ts).
   Save version 1 accepts optional arrays for tornadoes, wells and falling bombs. A missing array represents an
@@ -63,6 +68,13 @@ The roadmap records progress through 0.10.0. Later edits corrected names and add
   weather palette, and world generation shows the island sketch against a solid pale blue-gray background.
   [Island base](src/rendering/terrain/island-base.ts) · [Sky](src/rendering/atmosphere/sky-dome.ts) ·
   [Loading screen](src/app/loading-screen.tsx)
+- **Stones and supplies.** The island no longer spawns loose stones. Clay and timber supply the building recipes,
+  and the first tools and weapons use wood. Loading an older island converts stored, carried and looted stone
+  to the same amount of wood. Ore deposits and monuments still belong to the island.
+  [Stock migration](src/simulation/saved-resources.ts) · [Recipes](src/content/recipes.ts)
+- **Water and crossings.** Depth sets the color of lakes and shallows. Painted strokes follow the river current,
+  and fine detail fades in distant views. People wade across sandy fords or use fallen logs.
+  [Water shading](src/rendering/water/water-paint.ts) · [Fords](src/rendering/structures/ford-layout.ts)
 - **What is still a proposal.** The module/reaction registry, per-system saved random streams, replay format,
   localization, scenarios and cloud saves remain roadmap items. The first-island guide is available in the sandbox.
   [Architecture migration](docs/plan.md#migration) · [Roadmap](docs/roadmap.md)

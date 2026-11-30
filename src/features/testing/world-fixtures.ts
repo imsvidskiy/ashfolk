@@ -65,7 +65,6 @@ export function createStock(overrides: Partial<Record<ResourceKind, number>> = {
     meat: 0,
     pottery: 0,
     spears: 0,
-    stone: 0,
     tinOre: 0,
     vegetables: 0,
     wood: 0,
@@ -93,9 +92,9 @@ export function createTribe(overrides: Partial<TribeSummary> = {}): TribeSummary
     isMigrating: false,
     name: "Bear Clan",
     population: 7,
-    stock: createStock({ berries: 10.4, stone: 3, wood: 8.6 }),
+    stock: createStock({ berries: 10.4, clay: 3, wood: 8.6 }),
     technologies: ["Gathering"],
-    tools: "stone",
+    tools: "wood",
     ...overrides,
   };
 }

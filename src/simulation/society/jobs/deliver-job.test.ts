@@ -15,11 +15,11 @@ describe("delivering", () => {
       harness.random
     );
     const { mover } = tick.person;
-    const { stone } = tribe.stock;
+    const { wood } = tribe.stock;
 
     storehouse.progress = 1;
     tribe.buildings.storehouseId = storehouse.id;
-    pickUp(tick.person, "stone", 5, "stone");
+    pickUp(tick.person, "wood", 5, "wood");
 
     const job = new DeliverJob(tick);
 
@@ -27,7 +27,7 @@ describe("delivering", () => {
       Math.hypot(mover.goalX - tribe.campX, mover.goalZ - tribe.campZ)
     );
     expect(runToCompletion(job, tick, 60)).toBe(true);
-    expect(tribe.stock.stone - stone).toBe(5);
+    expect(tribe.stock.wood - wood).toBe(5);
     expect(isCarryingAnything(tick.person)).toBe(false);
   });
 
@@ -39,7 +39,7 @@ describe("delivering", () => {
     const { person } = tick;
 
     placeMover(person.mover, tribe.campX + 40, tribe.campZ);
-    pickUp(person, "stone", 5, "stone");
+    pickUp(person, "wood", 5, "wood");
     new DeliverJob(tick).update(tick);
 
     const loadedSpeed = person.speed;

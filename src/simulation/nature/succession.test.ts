@@ -26,7 +26,7 @@ function burntForest(biome: BiomeIndex = Biome.Forest, ground: GroundIndex = Gro
 
   for (const cell of world.grid.cellsInRadius(0, 0, BURNT_RADIUS)) {
     world.vegetation.burnTreesInCell(cell, 0);
-    world.clearPlants(cell, false);
+    world.clearPlants(cell);
     world.fields.scorch[cell] = 1;
     world.markDisturbed(cell, 0);
   }

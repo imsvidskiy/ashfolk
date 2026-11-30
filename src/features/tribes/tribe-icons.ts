@@ -19,7 +19,6 @@ export const RESOURCE_ICONS: Readonly<Record<ResourceKind, GameIconName>> = {
   meat: "meat",
   pottery: "pottery",
   spears: "spears",
-  stone: "stone",
   tinOre: "tin-ore",
   vegetables: "vegetables",
   wood: "wood",

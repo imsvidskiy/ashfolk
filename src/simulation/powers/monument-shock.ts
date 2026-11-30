@@ -2,9 +2,9 @@ import { ruinText, type Shock, shakeMonuments } from "../world/monument-damage.t
 import type { PowerServices } from "./power-handler.ts";
 
 export function ruinMonuments(services: PowerServices, shock: Shock): void {
-  const { chronicle, environment, world } = services;
+  const { chronicle, world } = services;
 
-  for (const harm of shakeMonuments(world, shock, environment.day)) {
+  for (const harm of shakeMonuments(world, shock)) {
     chronicle.record({
       category: "warning",
       text: ruinText(shock.catastrophe, harm),

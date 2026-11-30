@@ -7,11 +7,11 @@ import type { SurfacePoint } from "../mesh/mesh-builder.ts";
 import type { Shape } from "../mesh/shape.ts";
 import { blob, box, cone, disc, type LoftSection, loft } from "../mesh/shapes.ts";
 import { outermostHit } from "../mesh/surface-probe.ts";
-import { segmentTransform, type Triple, transformOf } from "../mesh/transforms.ts";
+import { segmentTransform, transformOf } from "../mesh/transforms.ts";
 import { addTaperedLog } from "./camp-building-parts.ts";
 import { detail, GLOW_PART, isDetailed, type StructureContext } from "./structure-parts.ts";
 
-const CAMP_STONE_NOISE = createVolumeNoise(createRandom(3131));
+const EMBER_NOISE = createVolumeNoise(createRandom(3131));
 
 const TOTEM_HEADS = 3;
 const TOTEM_HEAD_HEIGHT = 1.05;
@@ -22,42 +22,11 @@ const TOTEM_NOSE_TILT = 0.25;
 const TOTEM_WAIST = 0.94;
 const TOTEM_TOP = TOTEM_BASE + TOTEM_HEADS * TOTEM_HEAD_HEIGHT;
 
-function addFlatStone(context: StructureContext, position: Triple, radius: number, order: number): void {
-  const [x, y, z] = position;
-
-  context.builder.add(
-    blob({
-      detail: detail(context, 1, 0),
-      noise: CAMP_STONE_NOISE,
-      offset: [x * 3.1, y * 2.3, z * 2.7],
-      radius,
-      roughness: 0.3,
-    }),
-    {
-      style: { buildOrder: order, shade: 0.85, slot: MaterialSlot.Stone },
-      transform: transformOf({ position, scale: [1, 0.7, 1] }),
-    }
-  );
-}
-
 export function addCampfire(context: StructureContext): void {
   const { builder, random } = context;
 
-  const stones = detail(context, 10, 6);
-
-  for (let stone = 0; stone < stones; stone += 1) {
-    const angle = (stone / stones) * FULL_TURN + random.signed() * 0.15;
-
-    addFlatStone(
-      context,
-      [Math.cos(angle) * 0.62, 0.08, Math.sin(angle) * 0.62],
-      random.between(0.13, 0.18),
-      stone / stones / 3
-    );
-  }
-
-  builder.add(disc(0.5, 10), {
-    style: { buildOrder: 0.3, slot: MaterialSlot.Ash },
+  builder.add(disc(0.58, 10), {
+    style: { buildOrder: 0, slot: MaterialSlot.Ash },
     transform: transformOf({ position: [0, 0.02, 0] }),
   });
 
@@ -75,7 +44,7 @@ export function addCampfire(context: StructureContext): void {
     );
   }
 
-  builder.add(blob({ detail: 0, noise: CAMP_STONE_NOISE, offset: [1, 1, 1], radius: 0.22, roughness: 0.4 }), {
+  builder.add(blob({ detail: 0, noise: EMBER_NOISE, offset: [1, 1, 1], radius: 0.22, roughness: 0.4 }), {
     style: { buildOrder: 0.95, part: GLOW_PART, slot: MaterialSlot.Ember },
     transform: transformOf({ position: [0, 0.1, 0], scale: [1, 0.5, 1] }),
   });
@@ -185,12 +154,6 @@ export function addTotem(context: StructureContext): void {
   const { builder } = context;
 
   const segments = detail(context, 12, 6);
-
-  for (let stone = 0; stone < 5; stone += 1) {
-    const angle = (stone / 5) * FULL_TURN;
-
-    addFlatStone(context, [Math.cos(angle) * 0.42, 0.1, Math.sin(angle) * 0.42], 0.17, 0.05);
-  }
 
   const log = totemLog(segments);
 

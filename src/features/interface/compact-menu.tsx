@@ -102,7 +102,7 @@ export function CompactMenu() {
               <Menu.CheckboxItem checked={isMapOpen} className={MENU_ITEM} closeOnClick onCheckedChange={toggleMap}>
                 <MapIcon aria-hidden="true" className="text-ink-soft" size={17} />
                 Map
-                <Menu.CheckboxItemIndicator className="text-dawn-strong ml-auto">
+                <Menu.CheckboxItemIndicator className="text-dawn ml-auto">
                   <Check aria-hidden="true" size={16} />
                 </Menu.CheckboxItemIndicator>
               </Menu.CheckboxItem>

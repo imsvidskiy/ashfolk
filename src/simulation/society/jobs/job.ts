@@ -39,7 +39,6 @@ export type JobKind =
   | "plant"
   | "play"
   | "pray"
-  | "quarry"
   | "raid"
   | "sleep"
   | "tend"
@@ -69,7 +68,6 @@ export const JOB_LABELS: Readonly<Record<JobKind, string>> = {
   plant: "Planting",
   play: "Playing",
   pray: "Praying at the totem",
-  quarry: "Breaking stone",
   raid: "Raiding",
   sleep: "Sleeping",
   tend: "Feeding the campfire",

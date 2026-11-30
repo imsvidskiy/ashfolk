@@ -1,5 +1,11 @@
 import { Box3, Vector3 } from "three/webgpu";
-import { isMonumentSpecies, PLANT_SPECIES, type PlantSpeciesIndex } from "../../content/plants.ts";
+import {
+  isMonumentSpecies,
+  mapPlantSpecies,
+  PLANT_SPECIES,
+  type PlantSpeciesIndex,
+  plantSpeciesDefinition,
+} from "../../content/plants.ts";
 import type { GroundPoint } from "../../game/camera/god-camera.ts";
 import type { WorldMirror } from "../../game/world-mirror.ts";
 import { canonicalHeight, farVariantOf, footprintRadius, plantVariantCount } from "../../models/plants/plant-models.ts";
@@ -19,7 +25,7 @@ const NO_CHUNK = -1;
 const NO_BUCKET = -1;
 const EMPTY_BUCKET = new Float32Array(0);
 const corner = new Vector3();
-const NO_CROWNS: readonly ObjectExtent[] = PLANT_SPECIES.map(() => {
+const NO_CROWNS: readonly ObjectExtent[] = mapPlantSpecies(() => {
   return { height: 0, radius: 0 };
 });
 
@@ -35,7 +41,7 @@ export const PLANT_BUCKETS: readonly PlantBucket[] = PLANT_SPECIES.flatMap((defi
 });
 export const BUCKET_COUNT = PLANT_BUCKETS.length;
 
-const FIRST_BUCKETS: readonly number[] = PLANT_SPECIES.map((definition) => {
+const FIRST_BUCKETS: readonly number[] = mapPlantSpecies((definition) => {
   return PLANT_BUCKETS.findIndex((bucket) => {
     return bucket.species === definition.index;
   });
@@ -50,7 +56,7 @@ export interface VegetationChunk {
 }
 
 export function bucketOf(species: number, seed: number): number {
-  const count = plantVariantCount(PLANT_SPECIES[species].index);
+  const count = plantVariantCount(plantSpeciesDefinition(species).index);
 
   return FIRST_BUCKETS[species] + Math.min(count - 1, Math.floor(seed * count));
 }
@@ -88,7 +94,7 @@ export function writePlantLook(
 ): void {
   const species = vegetation.species[plant];
 
-  target[offset] = vegetation.height[plant] / canonicalHeight(PLANT_SPECIES[species].index);
+  target[offset] = vegetation.height[plant] / canonicalHeight(plantSpeciesDefinition(species).index);
   target[offset + 1] = (vegetation.seed[plant] * 7.31) % 1;
   target[offset + 2] = vegetation.state[plant];
   target[offset + 3] = vegetation.fruit[plant];
@@ -103,7 +109,7 @@ export class VegetationChunks {
   readonly chunksPerSide: number;
   readonly #crowns: readonly ObjectExtent[];
   readonly #dirtyChunks = new Set<number>();
-  readonly #footprints: readonly number[] = PLANT_SPECIES.map((species) => {
+  readonly #footprints: readonly number[] = mapPlantSpecies((species) => {
     return footprintRadius(species.index);
   });
   readonly #mirror: WorldMirror;
@@ -317,7 +323,7 @@ export class VegetationChunks {
     const z = vegetation.z[plant];
     const species = vegetation.species[plant];
     const height = vegetation.height[plant];
-    const scale = height / canonicalHeight(PLANT_SPECIES[species].index);
+    const scale = height / canonicalHeight(plantSpeciesDefinition(species).index);
     const footprint = this.#footprints[species] * scale;
     const y = isMonumentSpecies(species) ? this.#groundAround(x, z, footprint) : this.#groundUnder(x, z, footprint);
 

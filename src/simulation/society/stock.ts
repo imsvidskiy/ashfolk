@@ -41,7 +41,6 @@ export function emptyStock(): Stock {
     meat: 0,
     pottery: 0,
     spears: 0,
-    stone: 0,
     tinOre: 0,
     vegetables: 0,
     wood: 0,

@@ -30,7 +30,7 @@ import type { ActiveEffect } from "./effect-context.ts";
 
 const UP = new Vector3(0, 1, 0);
 
-type Shape = "board" | "crown" | "needle" | "rock" | "soil" | "spray" | "trunk";
+type Shape = "board" | "crown" | "needle" | "turf" | "soil" | "spray" | "trunk";
 
 interface Piece {
   readonly color: number;
@@ -127,13 +127,9 @@ function piecesFrom(effect: BlackHoleInflowEffect, source: InflowSource): Piece[
       add("board", 0xab_9e_84, -0.19, 0.21, 0, 0.48, 0.4, 0.31);
       add("board", 0xc5_b5_9b, 0.21, 0.37, 0, 0.45, 0.27, 0.35);
       break;
-    case "rock":
-      add("rock", 0x9c_96_86, -0.15, 0.27, 0, 0.49, 0.45, 0.37);
-      add("rock", 0xc1_b7_a3, 0.25, 0.13, 0.1, 0.25, 0.21, 0.18);
-      break;
     case "earth":
       add("soil", 0x9b_74_48, 0, 0.12, 0, 0.75, 0.34, 0.55);
-      add("rock", 0x88_8d_52, 0, 0.23, 0.01, 0.72, 0.15, 0.54);
+      add("turf", 0x88_8d_52, 0, 0.23, 0.01, 0.72, 0.15, 0.54);
       break;
     case "water":
       add("spray", 0x8d_d2_e6, 0, 0.12, 0, 0.47, 0.21, 0.8);

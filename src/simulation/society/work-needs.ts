@@ -14,7 +14,6 @@ const SEARCH_PATIENCE_DAYS: Readonly<Record<ScarceResource, number>> = {
   clay: 1,
   fish: 0.5,
   game: 0.4,
-  stone: 0.5,
   wood: 0.4,
 };
 

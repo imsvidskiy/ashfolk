@@ -5,11 +5,10 @@ import {
   isLivingTreeSpecies,
   isShrubSpecies,
   isTreeSpecies,
-  PLANTING_RULES,
   plantSpeciesDefinition,
   TREE_SPACING,
 } from "../../content/plants.ts";
-import { clearingAt, plantingChance } from "../../generation/vegetation.ts";
+import { clearingAt, PLANTING_SLOTS, plantingChance } from "../../generation/vegetation.ts";
 import { FULL_TURN, hashToUnit, lerp } from "../../shared/math.ts";
 import { createRandom, type RandomSource, type RandomState } from "../../shared/random.ts";
 import { NO_PLANT, type PlantPlacement } from "../../world/vegetation-store.ts";
@@ -88,14 +87,13 @@ export function climaxOf(world: WorldState, cell: number): Climax {
   const shrubs: PlantPlacement[] = [];
   const trees: PlantPlacement[] = [];
 
-  for (const [ruleIndex, rule] of PLANTING_RULES[biome].entries()) {
-    const { form, heightRange } = plantSpeciesDefinition(rule.species);
-
-    const salt = CLIMAX_SALT + ruleIndex * 7;
-
-    if (form === "stone" || !canGrowAt(rule, temperature)) {
+  for (const [ruleIndex, rule] of PLANTING_SLOTS[biome].entries()) {
+    if (typeof rule === "number" || !canGrowAt(rule, temperature)) {
       continue;
     }
+
+    const { heightRange } = plantSpeciesDefinition(rule.species);
+    const salt = CLIMAX_SALT + ruleIndex * 7;
 
     if (hashToUnit(column, row, salt) >= plantingChance(rule, clearing, holdsTrees)) {
       continue;

@@ -9,6 +9,7 @@ import {
   PLANT_SPECIES,
   PLANTING_RULES,
   PlantSpecies,
+  plantSpeciesDefinition,
   regrowingSpecies,
   woodlandShare,
 } from "./plants.ts";
@@ -16,24 +17,25 @@ import {
 const STEEPEST_FOOTING = 1.05;
 
 describe("plants", () => {
-  it("lists plant species in the order of their indices", () => {
-    expect(
-      PLANT_SPECIES.map((species) => {
-        return species.index;
-      })
-    ).toEqual(
-      PLANT_SPECIES.map((_species, position) => {
-        return position;
-      })
-    );
+  it("looks up every species by its stable index and leaves retired indices unused", () => {
+    for (const species of PLANT_SPECIES) {
+      expect(plantSpeciesDefinition(species.index)).toBe(species);
+    }
+
     expect(PLANT_SPECIES).toHaveLength(Object.keys(PlantSpecies).length);
+    expect(() => {
+      return plantSpeciesDefinition(8);
+    }).toThrow(RangeError);
+    expect(() => {
+      return plantSpeciesDefinition(15);
+    }).toThrow(RangeError);
   });
 
-  it("plants every biome except water", () => {
+  it("plants every biome with exposed ground", () => {
     for (const biome of BIOMES) {
       const rules = PLANTING_RULES[biome.index];
 
-      expect(rules.length > 0).toBe(biome.index !== Biome.Water);
+      expect(rules.length > 0).toBe(biome.index !== Biome.Water && biome.index !== Biome.Glacier);
     }
   });
 
@@ -87,7 +89,6 @@ describe("plants", () => {
     expect(woodlandShare(PlantSpecies.Oak, 0.2)).toBe(0.2);
     expect(woodlandShare(PlantSpecies.Bush, 0)).toBeGreaterThan(0);
     expect(woodlandShare(PlantSpecies.Bush, 0)).toBeLessThan(1);
-    expect(woodlandShare(PlantSpecies.Boulder, 0)).toBe(1);
   });
 
   it("keeps warm-weather trees out of cold places", () => {

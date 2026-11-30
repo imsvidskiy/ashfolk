@@ -18,7 +18,7 @@ interface RecipeDefinition {
 
 export const RECIPES: Readonly<Record<RecipeId, RecipeDefinition>> = {
   arrows: {
-    inputs: { stone: 1, wood: 1 },
+    inputs: { wood: 1 },
     isHeadedWithMetal: true,
     label: "Fletching arrows",
     outputs: { arrows: 12 },
@@ -72,7 +72,7 @@ export const RECIPES: Readonly<Record<RecipeId, RecipeDefinition>> = {
     technology: "pottery",
   },
   spears: {
-    inputs: { stone: 1, wood: 2 },
+    inputs: { wood: 2 },
     isHeadedWithMetal: true,
     label: "Making spears",
     outputs: { spears: 2 },

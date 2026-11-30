@@ -8,11 +8,10 @@ function plantAt(world: WorldState, species: PlantSpeciesIndex, x: number): numb
 }
 
 describe("obstacles", () => {
-  it("are the trees and rocks that stand, not bushes or felled trees", () => {
+  it("include standing trees and exclude bushes and felled trees", () => {
     const world = createTestWorld();
 
     plantAt(world, PlantSpecies.Oak, 0);
-    plantAt(world, PlantSpecies.Boulder, 6);
     plantAt(world, PlantSpecies.Bush, 12);
     world.vegetation.fell(plantAt(world, PlantSpecies.Birch, -6), 0, 0);
 
@@ -20,11 +19,7 @@ describe("obstacles", () => {
       return obstacle.x;
     });
 
-    expect(
-      positions.sort((first, second) => {
-        return first - second;
-      })
-    ).toEqual([0, 6]);
+    expect(positions).toEqual([0]);
   });
 
   it("include a building until it is cleared", () => {

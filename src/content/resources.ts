@@ -4,7 +4,6 @@ export type FoodKind = (typeof FOOD_KINDS)[number];
 
 const MATERIAL_KINDS = [
   "wood",
-  "stone",
   "clay",
   "linen",
   "pottery",
@@ -54,7 +53,6 @@ export const RESOURCES: Readonly<Record<ResourceKind, ResourceDefinition>> = {
   meat: { group: "food", isKeptInGranary: false, name: "Meat", spoilagePerDay: 0.07 },
   pottery: { group: "material", isKeptInGranary: false, name: "Pottery", spoilagePerDay: 0 },
   spears: { group: "arms", isKeptInGranary: false, name: "Spears", spoilagePerDay: 0 },
-  stone: { group: "material", isKeptInGranary: false, name: "Stone", spoilagePerDay: 0 },
   tinOre: { group: "ore", isKeptInGranary: false, name: "Tin ore", spoilagePerDay: 0 },
   vegetables: { group: "food", isKeptInGranary: true, name: "Vegetables", spoilagePerDay: 0.03 },
   wood: { group: "material", isKeptInGranary: false, name: "Wood", spoilagePerDay: 0 },

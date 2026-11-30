@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { Biome } from "../../content/biomes.ts";
 import { Ground } from "../../content/grounds.ts";
-import { isTreeSpecies, PlantSpecies, plantSpeciesDefinition } from "../../content/plants.ts";
+import { isTreeSpecies, plantSpeciesDefinition } from "../../content/plants.ts";
 import { PlantState } from "../../world/vegetation-store.ts";
 import { Simulation } from "../simulation.ts";
 import { createForest, settle, treesWithin } from "../testing/test-powers.ts";
 import { createValleySimulation } from "../testing/test-simulation.ts";
-import { createVegetatedWorld, floodCells, plantInCell } from "../testing/test-world.ts";
+import { createVegetatedWorld, floodCells } from "../testing/test-world.ts";
 import { raiseTerrain } from "../world/terrain-editing.ts";
 
 const METEOR_Z = -200;
@@ -167,7 +167,7 @@ describe("water after the land changes", () => {
     }).filter((plant) => {
       const { form } = plantSpeciesDefinition(vegetation.species[plant]);
 
-      const isGrowing = form !== "stone" && form !== "monument";
+      const isGrowing = form !== "monument";
 
       return isGrowing && vegetation.isAlive(plant) && simulation.world.touchesWater(vegetation.cell[plant]);
     });
@@ -272,40 +272,5 @@ describe("fire after a blast", () => {
     settle(simulation, 5);
 
     expect(simulation.fire.burningCount).toBe(0);
-  });
-
-  it("shatters big rocks near the crater into smaller ones", () => {
-    const simulation = createForest();
-    const { grid, vegetation } = simulation.world;
-
-    function boulders(isWanted: (height: number) => boolean): number {
-      let count = 0;
-
-      for (let plant = 0; plant < vegetation.count; plant += 1) {
-        const isNear = Math.hypot(vegetation.x[plant] - 45, vegetation.z[plant] - 5) < 25;
-
-        if (isNear && vegetation.isAlive(plant) && vegetation.species[plant] === PlantSpecies.Boulder) {
-          count += isWanted(vegetation.height[plant]) ? 1 : 0;
-        }
-      }
-
-      return count;
-    }
-
-    const boulder = plantInCell(simulation.world, grid.cellAt(42, 0), PlantSpecies.Boulder);
-
-    vegetation.height[boulder] = 3.5;
-    simulation.usePower("explosion", 0, 0, { radius: 45 });
-
-    expect(
-      boulders((height) => {
-        return height > 3;
-      })
-    ).toBe(0);
-    expect(
-      boulders((height) => {
-        return height < 1.6;
-      })
-    ).toBeGreaterThan(1);
   });
 });

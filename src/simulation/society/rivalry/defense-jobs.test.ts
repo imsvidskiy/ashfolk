@@ -16,8 +16,8 @@ import { FightJob, MournJob } from "./defense-jobs.ts";
 import { personFoe } from "./foes.ts";
 
 const QUIVER = 10;
-const SPEAR: CarriedWeapon = { kind: "spear", material: "stone" };
-const BOW: CarriedWeapon = { kind: "bow", material: "stone" };
+const SPEAR: CarriedWeapon = { kind: "spear", material: "wood" };
+const BOW: CarriedWeapon = { kind: "bow", material: "wood" };
 
 describe("combat", () => {
   it("lets a spearman get the better of a bare-handed fighter", () => {

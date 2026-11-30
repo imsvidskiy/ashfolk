@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="public/icon-192.png" alt="" width="96" height="96">
+  <a href="https://ashfolk.com/"><img src="public/icon-192.png" alt="Play Ashfolk" width="96" height="96"></a>
 </p>
 
 <h1 align="center">Ashfolk</h1>
@@ -16,11 +16,11 @@
   <a
     href="LICENSE"
   ><img
-    src="https://img.shields.io/badge/license-MIT-blue"
+    src="https://img.shields.io/badge/license-MIT-ec6839"
     alt="License: MIT"
   ></a>
   <img
-    src="https://img.shields.io/badge/WebGPU-three.js-informational"
+    src="https://img.shields.io/badge/WebGPU-three.js-ec6839"
     alt="WebGPU with three.js"
   >
 </p>

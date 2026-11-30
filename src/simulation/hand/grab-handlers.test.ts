@@ -98,7 +98,7 @@ function otherPlant(simulation: Simulation, excluded: number): number {
 function clearSpot(simulation: Simulation, point: Waypoint): void {
   const { grid } = simulation.world;
 
-  simulation.world.clearPlants(grid.cellAt(point.x, point.z), true);
+  simulation.world.clearPlants(grid.cellAt(point.x, point.z));
 }
 
 function standsInWater(simulation: Simulation, subject: Subject): boolean {
@@ -128,7 +128,7 @@ function createSimulation(): Simulation {
   }
 
   floodCells(simulation.world, shore, 2);
-  simulation.world.clearPlants(grid.cellAt(OPEN_GROUND.x, OPEN_GROUND.z), true);
+  simulation.world.clearPlants(grid.cellAt(OPEN_GROUND.x, OPEN_GROUND.z));
   simulation.weather.setKind("clear");
   simulation.society.spawnTribe({
     canSettleRoughGround: true,

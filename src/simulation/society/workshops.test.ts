@@ -10,7 +10,6 @@ function settleCrafters(harness: SocietyHarness): Tribe {
   const tribe = teach(settle(harness, 4), ["pottery", "spear"]);
 
   tribe.stock.clay = 6;
-  tribe.stock.stone = 4;
   tribe.stock.wood = 20;
 
   return tribe;
@@ -45,7 +44,7 @@ describe("crafts", () => {
     expect(chooseCraft(tribe, harness.context, { pottery: LARGE_POTTERY_STOCK })?.recipe).toBe("pottery");
   });
 
-  it("head spears with metal while the tribe has some, and with flint after", () => {
+  it("head spears with metal while the tribe has some, and carve them from wood after", () => {
     const harness = new SocietyHarness();
 
     const tribe = teach(settleCrafters(harness), ["copper"]);
@@ -55,13 +54,12 @@ describe("crafts", () => {
     const copperHeaded = chooseCraft(tribe, harness.context, {});
 
     expect(copperHeaded).toEqual(expect.objectContaining({ material: "copper", recipe: "spears" }));
-    expect(copperHeaded?.inputs.copper).toBe(1);
-    expect(copperHeaded?.inputs.stone).toBeFalsy();
+    expect(copperHeaded?.inputs).toEqual({ ...RECIPES.spears.inputs, copper: 1 });
 
     tribe.stock.copper = 0;
 
     expect(chooseCraft(tribe, harness.context, {})).toEqual(
-      expect.objectContaining({ inputs: RECIPES.spears.inputs, material: "stone", recipe: "spears" })
+      expect.objectContaining({ inputs: RECIPES.spears.inputs, material: "wood", recipe: "spears" })
     );
   });
 });

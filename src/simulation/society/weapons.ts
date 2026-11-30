@@ -39,7 +39,7 @@ export function headMaterial(tribe: Tribe): ToolMaterial {
     }
   }
 
-  return "stone";
+  return "wood";
 }
 
 export function canShoot(tribe: Tribe): boolean {

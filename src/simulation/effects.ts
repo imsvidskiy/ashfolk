@@ -24,7 +24,7 @@ export interface BlackHoleEffect {
   z: number;
 }
 
-export const INFLOW_MATERIALS = ["conifer", "broadleaf", "wood", "roof", "masonry", "rock", "earth", "water"] as const;
+export const INFLOW_MATERIALS = ["conifer", "broadleaf", "wood", "roof", "masonry", "earth", "water"] as const;
 
 export interface InflowSource {
   isFallen: boolean;

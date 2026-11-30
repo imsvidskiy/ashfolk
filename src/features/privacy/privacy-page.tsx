@@ -1,4 +1,3 @@
-import { ArrowLeft } from "lucide-react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import tallPoster from "../../app/start-backdrop/tall.webp";
@@ -23,16 +22,16 @@ export function PrivacyPage() {
           className={cn(
             ISLAND_CLASS,
             FOCUS_RING,
-            "text-ink hover:text-dawn-strong inline-flex h-11 items-center gap-2 self-start px-4 text-sm font-semibold transition-colors duration-150"
+            "text-ink decoration-dawn inline-flex h-11 items-center gap-2 self-start px-4 text-sm font-semibold transition-colors duration-150 hover:underline"
           )}
           href="/"
         >
-          <ArrowLeft aria-hidden="true" size={16} />
+          <img alt="" className="size-6 shrink-0 object-contain" height={24} src="/icon-192.png" width={24} />
           Back to the game
         </a>
 
         <main className={ISLAND_CLASS}>
-          <article className="prose max-w-none p-6 sm:p-12">
+          <article className="prose prose-a:decoration-dawn max-w-none p-6 sm:p-12">
             <Markdown remarkPlugins={[remarkGfm]}>{privacyText}</Markdown>
           </article>
         </main>

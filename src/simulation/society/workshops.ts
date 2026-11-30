@@ -76,7 +76,7 @@ function headedInputs(inputs: ResourceAmounts, material: ToolMaterial): Resource
     return inputs;
   }
 
-  return { ...inputs, [metal]: amountOf(inputs, metal) + 1, stone: 0 };
+  return { ...inputs, [metal]: amountOf(inputs, metal) + 1 };
 }
 
 function resolveOrder(tribe: Tribe, context: SocietyContext, recipe: RecipeId): CraftOrder | null {

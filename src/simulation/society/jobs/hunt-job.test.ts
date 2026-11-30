@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { ANIMALS } from "../../../content/animals.ts";
 import type { Animal } from "../../fauna/fauna.ts";
-import { STONE_SPEAR } from "../../testing/test-jobs.ts";
+import { WOODEN_SPEAR } from "../../testing/test-jobs.ts";
 import {
   firstAnimal,
   firstMemberTick,
@@ -39,7 +39,7 @@ function strikeOnce(harness: SocietyHarness, tick: PersonTick, animal: Animal): 
   const roll = vi.spyOn(harness.random, "chance").mockImplementation((probability) => {
     return HIT_ROLL < probability;
   });
-  const hunt = new HuntJob(tick, animal, STONE_SPEAR);
+  const hunt = new HuntJob(tick, animal, WOODEN_SPEAR);
 
   tick.person.job = hunt;
 
@@ -70,7 +70,7 @@ describe("hunting mammoths", () => {
         break;
       }
 
-      runToCompletion(new HuntJob(tick, mammoth, STONE_SPEAR), tick, 60);
+      runToCompletion(new HuntJob(tick, mammoth, WOODEN_SPEAR), tick, 60);
     }
 
     expect(tick.person.isAlive).toBe(false);
@@ -82,7 +82,7 @@ describe("hunting mammoths", () => {
 });
 
 describe("hit odds", () => {
-  it("lets a lone hunter with a stone spear miss a mammoth on a middling roll", () => {
+  it("lets a lone hunter with a wooden spear miss a mammoth on a middling roll", () => {
     const harness = new SocietyHarness({ day: MORNING });
 
     const tick = firstMemberTick(harness, settle(harness, 2));
@@ -105,7 +105,7 @@ describe("hit odds", () => {
 
     helper.mover.x = mammoth.mover.x - HELPER_DISTANCE;
     helper.mover.z = mammoth.mover.z;
-    helper.job = new HuntJob(tickFor(harness, helper, tribe), mammoth, STONE_SPEAR);
+    helper.job = new HuntJob(tickFor(harness, helper, tribe), mammoth, WOODEN_SPEAR);
 
     strikeOnce(harness, tick, mammoth);
 
@@ -151,7 +151,7 @@ describe("choosing game", () => {
         break;
       }
 
-      runToCompletion(new HuntJob(tick, ibex, STONE_SPEAR), tick, 30);
+      runToCompletion(new HuntJob(tick, ibex, WOODEN_SPEAR), tick, 30);
     }
 
     expect(ibex.isAlive).toBe(false);
@@ -176,7 +176,7 @@ describe("held game", () => {
       harness.fauna.spawnHerd("ibex", tribe.campX + 20, tribe.campZ, 1, harness.random)
     );
 
-    const hunt = new HuntJob(tick, ibex, STONE_SPEAR);
+    const hunt = new HuntJob(tick, ibex, WOODEN_SPEAR);
 
     harness.fauna.hold(ibex);
 
@@ -233,7 +233,7 @@ describe("small game", () => {
     for (let hunt = 0; hunt < 40 && hare.isAlive; hunt += 1) {
       tick.person.mover.x = hare.mover.x + 6;
       tick.person.mover.z = hare.mover.z;
-      runToCompletion(new HuntJob(tick, hare, STONE_SPEAR), tick, 30);
+      runToCompletion(new HuntJob(tick, hare, WOODEN_SPEAR), tick, 30);
     }
 
     expect(hare.isAlive).toBe(false);
