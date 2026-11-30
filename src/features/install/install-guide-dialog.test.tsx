@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
-import { CompactMenu } from "../interface/compact-menu.tsx";
+import { GameMenu } from "../interface/game-menu.tsx";
 import { InstallGuideDialog } from "./install-guide-dialog.tsx";
 import { useInstallStore } from "./install-store.ts";
 
@@ -10,7 +10,7 @@ describe("install guide dialog", () => {
 
     const screen = await render(
       <>
-        <CompactMenu />
+        <GameMenu isCompact />
 
         <InstallGuideDialog />
       </>

@@ -3,7 +3,7 @@ import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { connectInstall } from "../install/install-store.ts";
 import { offerInstall } from "../testing/install-fixtures.ts";
-import { CompactMenu } from "./compact-menu.tsx";
+import { GameMenu } from "./game-menu.tsx";
 import { useInterfaceStore } from "./interface-store.ts";
 
 function allowFullscreen(element: Element | null): void {
@@ -13,14 +13,14 @@ function allowFullscreen(element: Element | null): void {
 
 describe("compact menu", () => {
   it("keeps its entries hidden until it is opened", async () => {
-    const screen = await render(<CompactMenu />);
+    const screen = await render(<GameMenu isCompact />);
 
     await expect.element(screen.getByRole("button", { name: "Menu" })).toBeVisible();
     expect(screen.getByRole("menu").elements()).toHaveLength(0);
   });
 
   it("separates both groups and restores keyboard focus to the compact trigger", async () => {
-    const screen = await render(<CompactMenu />);
+    const screen = await render(<GameMenu isCompact />);
     const trigger = screen.getByRole("button", { name: "Menu" });
 
     await trigger.click();
@@ -40,7 +40,7 @@ describe("compact menu", () => {
   it("adds installation as its own final menu section when the browser offers it", async () => {
     onTestFinished(connectInstall(window));
 
-    const screen = await render(<CompactMenu />);
+    const screen = await render(<GameMenu isCompact />);
 
     screen.getByRole("button", { name: "Menu" }).element().focus();
     await userEvent.keyboard("{ArrowDown}");
@@ -66,7 +66,7 @@ describe("compact menu", () => {
   it("opens the journal on the tribes", async () => {
     useInterfaceStore.setState({ journalTab: "chronicle" });
 
-    const screen = await render(<CompactMenu />);
+    const screen = await render(<GameMenu isCompact />);
 
     await screen.getByRole("button", { name: "Menu" }).click();
     await screen.getByRole("menuitem", { name: "Journal" }).click();
@@ -80,7 +80,7 @@ describe("compact menu", () => {
   it("shows the map and then offers to hide it", async () => {
     useInterfaceStore.setState({ isMapOpen: false });
 
-    const screen = await render(<CompactMenu />);
+    const screen = await render(<GameMenu isCompact />);
 
     await screen.getByRole("button", { name: "Menu" }).click();
     await screen.getByRole("menuitemcheckbox", { checked: false, name: "Map" }).click();
@@ -95,7 +95,7 @@ describe("compact menu", () => {
   it("reopens the last settings section", async () => {
     useInterfaceStore.setState({ settingsTab: "island" });
 
-    const screen = await render(<CompactMenu />);
+    const screen = await render(<GameMenu isCompact />);
 
     await screen.getByRole("button", { name: "Menu" }).click();
     await screen.getByRole("menuitem", { name: "Settings" }).click();
@@ -109,7 +109,7 @@ describe("compact menu", () => {
   it("offers full screen when the page is not in full screen", async () => {
     allowFullscreen(null);
 
-    const screen = await render(<CompactMenu />);
+    const screen = await render(<GameMenu isCompact />);
 
     await screen.getByRole("button", { name: "Menu" }).click();
 
@@ -119,7 +119,7 @@ describe("compact menu", () => {
   it("offers to leave full screen while the page is in full screen", async () => {
     allowFullscreen(document.documentElement);
 
-    const screen = await render(<CompactMenu />);
+    const screen = await render(<GameMenu isCompact />);
 
     await screen.getByRole("button", { name: "Menu" }).click();
 

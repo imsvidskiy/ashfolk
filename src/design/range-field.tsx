@@ -53,9 +53,10 @@ export function RangeField({
         min={minimum}
         onValueChange={handleChange}
         step={step}
+        thumbAlignment="edge-client-only"
         value={shown}
       >
-        <Slider.Control className="flex h-5 touch-none items-center select-none pointer-coarse:h-8">
+        <Slider.Control className="flex h-6 touch-none items-center select-none pointer-coarse:h-8">
           <Slider.Track className="bg-line h-1 w-full rounded-full">
             <Slider.Indicator className="bg-dawn rounded-full" />
 
