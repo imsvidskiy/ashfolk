@@ -1,8 +1,8 @@
 import {
+  type Crossing,
   type CrossingSpan,
   crossingLength,
   FOOTBRIDGE_HALF_WIDTH,
-  type Footbridge,
   footbridgeRampLength,
   pointOnCrossing,
 } from "./crossings.ts";
@@ -59,14 +59,14 @@ export function fitFootbridge(
   terrain: SampledTerrain,
   grid: WorldGrid,
   canLand: BankCheck
-): Footbridge {
+): Crossing {
   const shore = { heights: terrain.height, levels: terrain.waterSurface, size: grid.cellsPerSide };
+  const length = crossingLength(span);
   const startExtension = bankExtension(span, shore, grid, -1, canLand);
   const endExtension = bankExtension(span, shore, grid, 1, canLand);
   const start = pointOnCrossing(span, -startExtension, 0);
-  const end = pointOnCrossing(span, crossingLength(span) + endExtension, 0);
+  const end = pointOnCrossing(span, length + endExtension, 0);
 
-  const length = crossingLength(span);
   let waterLevel = Number.NEGATIVE_INFINITY;
 
   for (let along = 0; along <= length; along += 0.5) {

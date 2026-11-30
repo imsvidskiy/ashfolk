@@ -3,37 +3,21 @@ import { describe, expect, it } from "vitest";
 import { WorldMirror } from "../../game/world-mirror.ts";
 import { Simulation } from "../../simulation/simulation.ts";
 import { createVegetatedWorld, floodStrip, footbridgeAcross } from "../../simulation/testing/test-world.ts";
-import type { Crossing } from "../../world/crossings.ts";
 import { TerrainTextures } from "../terrain/terrain-textures.ts";
 import { cameraAbove } from "../testing/camera-above.ts";
-import { drawnInstances } from "../testing/drawn-meshes.ts";
 import { CrossingView } from "./crossing-view.ts";
 
 const GROUND = 100;
 const RIVER_HALF_WIDTH = 20;
 const RIVER_DEPTH = 1.5;
 
-const LOG: Crossing = {
-  endDeck: 101.2,
-  endX: 25,
-  endZ: 10,
-  id: 0,
-  kind: "log",
-  seed: 0.3,
-  startDeck: 101.2,
-  startX: -25,
-  startZ: 10,
-};
-
-interface CrossingScene {
-  readonly mirror: WorldMirror;
-  readonly view: CrossingView;
-}
-
-function createView(crossing: Crossing): CrossingScene {
+function bridgeScene(...locations: number[]) {
+  const crossings = locations.map((z, id) => {
+    return { ...footbridgeAcross(-24, 24, z), id };
+  });
   const simulation = new Simulation(
     createVegetatedWorld({
-      crossings: [crossing],
+      crossings,
       dimensions: { cellSize: 10, cellsPerSide: 64 },
       heightAt: () => {
         return GROUND;
@@ -44,54 +28,53 @@ function createView(crossing: Crossing): CrossingScene {
   floodStrip(simulation.world, RIVER_HALF_WIDTH, RIVER_DEPTH);
 
   const mirror = new WorldMirror(simulation.initialWorld(), 0);
+  const view = new CrossingView(mirror, new TerrainTextures(mirror));
 
-  return { mirror, view: new CrossingView(mirror, new TerrainTextures(mirror)) };
-}
-
-function drawnLogsFrom({ mirror, view }: CrossingScene, height: number): number {
-  const { camera, frustum } = cameraAbove(mirror, 0, 0, height);
-
-  view.update(camera, frustum, 1);
-
-  return drawnInstances(view.group, "crossingPlacement");
+  return { mirror, view };
 }
 
 describe("crossing view", () => {
-  it("draws the deck and piles of a timber footbridge above and below the river", () => {
-    const footbridge = createView(footbridgeAcross(-24, 24, 0));
+  it("shows the timber deck and piles up close, simplifies them at a distance and culls them out of range", () => {
+    const { mirror, view } = bridgeScene(0);
 
-    expect(drawnLogsFrom(footbridge, 20)).toBe(0);
-    const meshes = footbridge.view.group.children.filter((child) => {
-      return (
-        child instanceof Mesh &&
-        child.visible &&
-        child.castShadow &&
-        !child.geometry.hasAttribute("crossingPlacement") &&
-        child.geometry.getAttribute("position").count > 0
-      );
-    });
+    function viewFrom(height: number): void {
+      const { camera, frustum } = cameraAbove(mirror, 0, 0, height);
 
-    expect(meshes).toHaveLength(1);
-    const [mesh] = meshes;
+      view.update(camera, frustum, 1);
+    }
+
+    viewFrom(20);
+
+    expect(view.group.children).toHaveLength(1);
+    const [mesh] = view.group.children;
     if (!(mesh instanceof Mesh)) {
       throw new Error("Missing timber deck");
     }
+
+    expect(mesh.visible).toBe(true);
+    expect(mesh.castShadow).toBe(true);
     mesh.geometry.computeBoundingBox();
     expect(mesh.geometry.boundingBox.min.y).toBeLessThan(GROUND);
     expect(mesh.geometry.boundingBox.max.y).toBeGreaterThan(GROUND + RIVER_DEPTH);
     const closeVertices = mesh.geometry.getAttribute("position").count;
-    drawnLogsFrom(footbridge, 800);
+
+    viewFrom(800);
     expect(mesh.visible).toBe(true);
     expect(mesh.castShadow).toBe(false);
     expect(mesh.geometry.getAttribute("position").count).toBeLessThan(closeVertices);
-    drawnLogsFrom(footbridge, 5000);
+
+    viewFrom(5000);
     expect(mesh.visible).toBe(false);
   });
 
-  it("draws a fallen log up close and culls it beyond the visible range", () => {
-    const bridge = createView(LOG);
+  it("rebuilds the supports of only the bridge next to a terrain edit", () => {
+    const { mirror, view } = bridgeScene(0, 180);
+    const [first, second] = view.group.children;
 
-    expect(drawnLogsFrom(bridge, 20)).toBe(1);
-    expect(drawnLogsFrom(bridge, 5000)).toBe(0);
+    view.rebuild(mirror.grid.circleBounds(-10, 0, 5));
+
+    expect(view.group.children).toHaveLength(2);
+    expect(view.group.children).not.toContain(first);
+    expect(view.group.children).toContain(second);
   });
 });

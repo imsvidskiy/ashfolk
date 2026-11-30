@@ -1,24 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
+  type Crossing,
   CrossingIndex,
   crossingCells,
   crossingLength,
   crossingPointOf,
-  deckHeightAt,
-  type Footbridge,
-  fallenLog,
   footingOn,
   isOnCrossing,
-  LOG_ROOT_BEHIND,
-  LOG_TIP_BEYOND,
-  type LogBridge,
-  logRadiusAt,
 } from "./crossings.ts";
 import { WorldGrid } from "./world-grid.ts";
 
 const grid = new WorldGrid({ cellSize: 10, cellsPerSide: 32 });
 
-const BRIDGE: Footbridge = {
+const BRIDGE: Crossing = {
   endDeck: 100.16,
   endExtension: 0,
   endX: 30,
@@ -33,20 +27,8 @@ const BRIDGE: Footbridge = {
   startZ: 10,
 };
 
-const LOG: LogBridge = {
-  endDeck: 102,
-  endX: 0,
-  endZ: 20,
-  id: 1,
-  kind: "log",
-  seed: 0.2,
-  startDeck: 101,
-  startX: 0,
-  startZ: -20,
-};
-
 describe("crossings", () => {
-  it("measure points along and across their span", () => {
+  it("measures points along and across the deck", () => {
     expect(crossingLength(BRIDGE)).toBeCloseTo(60);
     expect(crossingPointOf(BRIDGE, 0, 12)).toEqual({ across: 2, along: 30 });
     expect(isOnCrossing(BRIDGE, 0, 10.5)).toBe(true);
@@ -63,30 +45,12 @@ describe("crossings", () => {
     expect(footingOn(BRIDGE, 0, 12, 97)).toBeCloseTo(97);
   });
 
-  it("set walkers on top of a log from end to end, stepping up onto it from beside it", () => {
-    expect(deckHeightAt(LOG, 20)).toBeCloseTo(101.5);
-    expect(footingOn(LOG, 0, 0, 96)).toBeCloseTo(101.5);
-    expect(footingOn(LOG, 0, -20, 100.4)).toBeCloseTo(101);
-    expect(footingOn(LOG, 0.85, -19, 100.4)).toBeGreaterThan(100.4);
-    expect(footingOn(LOG, 0.85, -19, 100.4)).toBeLessThan(101);
-    expect(footingOn(LOG, 1.5, -19, 100.4)).toBeCloseTo(100.4);
-    expect(footingOn(LOG, 0, -21, 100.4)).toBeCloseTo(100.4);
-  });
-
-  it("lay a log from its root on one bank to its tip on the other, resting under its deck", () => {
-    const log = fallenLog(LOG);
-
-    expect(log.rootZ).toBeCloseTo(-20 - LOG_ROOT_BEHIND);
-    expect(log.tipZ).toBeCloseTo(20 + LOG_TIP_BEYOND);
-    expect(log.rootBottom + 2 * logRadiusAt(LOG, -LOG_ROOT_BEHIND)).toBeLessThan(LOG.startDeck);
-    expect(log.rootBottom).toBeLessThan(log.tipBottom);
-  });
-
-  it("find the crossing under a point through the cells it covers", () => {
-    const index = new CrossingIndex(grid, [BRIDGE, LOG]);
+  it("finds the deck and its extended landing through the cells they cover", () => {
+    const other = { ...BRIDGE, endX: 0, endZ: 20, id: 1, startExtension: 6, startX: 0, startZ: -20 };
+    const index = new CrossingIndex(grid, [BRIDGE, other]);
 
     expect(index.crossingAt(0, 10)).toBe(BRIDGE);
-    expect(index.crossingAt(0, 15)).toBe(LOG);
+    expect(index.crossingAt(0, -25)).toBe(other);
     expect(index.crossingAt(-40, -40)).toBeNull();
     expect(crossingCells(grid, BRIDGE)).toContain(grid.cellAt(-25, 10));
     expect(crossingCells(grid, BRIDGE)).not.toContain(grid.cellAt(-25, 30));

@@ -231,26 +231,36 @@ describe("world state", () => {
     expect(world.crossingAt(0, 0.5)).toBeNull();
   });
 
-  it("restores an old ford as a footbridge at the saved banks and water level", () => {
-    const bridge = footbridgeAcross(-24, 24, 0);
-    const world = createTestWorld({ crossings: [bridge] });
-    floodStrip(world, 20, 1.5);
+  it.each([{ kind: "ford" }, { endDeck: 48, kind: "log", startDeck: 46 }] as const)(
+    "refits a saved $kind as a footbridge at the saved banks and water level",
+    (legacy) => {
+      const bridge = footbridgeAcross(-24, 24, 0);
+      const world = createTestWorld({ crossings: [bridge] });
+      floodStrip(world, 20, 1.5);
 
-    const snapshot = world.snapshot();
-    snapshot.crossings = [{ endX: 24, endZ: 0, id: 3, kind: "ford", seed: 0.73, startX: -24, startZ: 0 }];
-    const loaded = createTestWorld({ crossings: [bridge] });
-    loaded.restore(snapshot);
+      const snapshot = world.snapshot();
+      snapshot.crossings = [{ endX: 24, endZ: 0, id: 3, ...legacy, seed: 0.73, startX: -24, startZ: 0 }];
+      const loaded = createTestWorld({ crossings: [bridge] });
+      loaded.restore(snapshot);
 
-    expect(loaded.crossingAt(0, 0)).toMatchObject({
-      ...bridge,
-      endExtension: expect.any(Number),
-      id: 3,
-      seed: 0.73,
-      startExtension: expect.any(Number),
-    });
-    expect(loaded.generationFingerprint).toBe(world.generationFingerprint);
-    expect(loaded.snapshot().crossings).toEqual(loaded.crossings);
-  });
+      expect(loaded.occupancy[loaded.grid.cellAt(0, 0)]).toBe(NO_BUILDING);
+      expect(loaded.occupancy[loaded.grid.cellAt(24, 0)]).toBe(CROSSING_GROUND);
+      expect(loaded.crossingAt(0, 0)).toMatchObject({
+        ...bridge,
+        endExtension: expect.any(Number),
+        id: 3,
+        seed: 0.73,
+        startExtension: expect.any(Number),
+      });
+      expect(loaded.generationFingerprint).toBe(world.generationFingerprint);
+      const resaved = loaded.snapshot();
+      expect(resaved.crossings).toEqual(loaded.crossings);
+
+      const reopened = createTestWorld({ crossings: [] });
+      reopened.restore(resaved);
+      expect(reopened.crossings).toEqual(loaded.crossings);
+    }
+  );
 
   it("keeps the fingerprint of the generated land after the land changes", () => {
     const world = createTestWorld();
