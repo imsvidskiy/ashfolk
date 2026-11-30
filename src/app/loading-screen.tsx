@@ -3,7 +3,7 @@ import { useState } from "react";
 import { TextButton } from "../design/buttons.tsx";
 import { Island } from "../design/island.tsx";
 import type { IslandSketch } from "../generation/generation-options.ts";
-import type { EngineStatus, LoadingStage } from "./engine-launcher.ts";
+import type { EngineStatus, LoadingStage } from "./engine-status.ts";
 import { useEngineStore } from "./engine-store.ts";
 import { IslandSketchView } from "./island-sketch-view.tsx";
 import { useLaunchStore } from "./launch-store.ts";

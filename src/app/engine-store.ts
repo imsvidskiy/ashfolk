@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { type EngineStatus, WAKING_STATUS } from "./engine-launcher.ts";
+import { type EngineStatus, WAKING_STATUS } from "./engine-status.ts";
 
 interface EngineStore {
   readonly setStatus: (status: EngineStatus) => void;

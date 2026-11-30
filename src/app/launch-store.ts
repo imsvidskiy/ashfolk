@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import type { IslandShapeKind } from "../world/island-shape.ts";
 import type { IslandSizeKind } from "../world/island-size.ts";
-import { WAKING_STATUS } from "./engine-launcher.ts";
+import { WAKING_STATUS } from "./engine-status.ts";
 import { useEngineStore } from "./engine-store.ts";
 import {
   choosesWorld,

@@ -20,13 +20,25 @@
   "linter": {
     "rules": {
       "style": {
+        "noExcessiveClassesPerFile": "off",
         "useConsistentArrowReturn": {
           "level": "error",
           "options": {
             "style": "always"
           }
+        },
+        "useImportType": {
+          "level": "error",
+          "options": {
+            "style": "auto"
+          }
         }
       }
+    }
+  },
+  "markdown": {
+    "formatter": {
+      "enabled": false
     }
   },
   "overrides": [
