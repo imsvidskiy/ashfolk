@@ -198,17 +198,17 @@ describe("world state", () => {
     expect(world.vegetation.isAlive(tree)).toBe(false);
   });
 
-  it("never clears monument stones, not even with the stones", () => {
+  it("preserves monument stones when clearing plants", () => {
     const world = createTestWorld();
 
     const cell = centerCell(world);
     const menhir = plantInCell(world, cell, PlantSpecies.Menhir);
-    const boulder = plantInCell(world, cell, PlantSpecies.Boulder);
+    const tree = plantInCell(world, cell, PlantSpecies.Oak);
 
-    world.clearPlants(cell, true);
+    world.clearPlants(cell);
 
     expect(world.vegetation.isAlive(menhir)).toBe(true);
-    expect(world.vegetation.isAlive(boulder)).toBe(false);
+    expect(world.vegetation.isAlive(tree)).toBe(false);
   });
 
   it("keeps buildings and fields off the banks a crossing lands on but lets walkers over them", () => {

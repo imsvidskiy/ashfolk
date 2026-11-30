@@ -17,7 +17,7 @@ function createStormyMeadow(): Simulation {
   });
 
   for (const cell of cells) {
-    world.clearPlants(cell, true);
+    world.clearPlants(cell);
   }
 
   floodCells(

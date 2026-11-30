@@ -1,4 +1,4 @@
-import { isRockSpecies, isShrubSpecies, isTreeSpecies, PlantSpecies } from "../../content/plants.ts";
+import { isShrubSpecies, isTreeSpecies } from "../../content/plants.ts";
 import { clamp, FULL_TURN, hashToUnit, lerp, smoothstep } from "../../shared/math.ts";
 import { carveCrater, cellsInArea } from "../world/terrain-editing.ts";
 import type { WorldState } from "../world/world-state.ts";
@@ -15,11 +15,6 @@ const FELLING_REACH = 1.45;
 const FELLING_FRINGE = 0.3;
 const FALLING_SWAY = 0.5;
 const FALL_SALT = 97;
-
-const SHATTERING_REACH = 0.6;
-const SHATTERING_HEIGHT = 1.4;
-const SHARDS = 3;
-const SHARD_SALT = 53;
 
 const IGNITION_REACH = 2;
 const NEAR_IGNITION = 0.9;
@@ -77,7 +72,7 @@ function vaporize(services: PowerServices, cell: number): void {
   fields.scorch[cell] = 1;
   fields.wetness[cell] = 0;
   fields.snow[cell] = 0;
-  world.clearPlants(cell, true);
+  world.clearPlants(cell);
   world.markDisturbed(cell, environment.day);
 }
 
@@ -89,46 +84,6 @@ function fallingAway(world: WorldState, plant: number, blast: Blast): number {
   const sway = (hashToUnit(vegetation.seed[plant] * FALL_SALT, plant) - 0.5) * FALLING_SWAY;
 
   return Math.atan2(outwardX, outwardZ) + sway;
-}
-
-function shatter(services: PowerServices, plant: number, blast: Blast): void {
-  const { environment, world } = services;
-  const { vegetation } = world;
-
-  const height = vegetation.height[plant];
-
-  if (height < SHATTERING_HEIGHT) {
-    return;
-  }
-
-  const shardSeed = vegetation.seed[plant] * SHARD_SALT;
-  const x = vegetation.x[plant];
-  const z = vegetation.z[plant];
-  const away = Math.atan2(z - blast.z, x - blast.x);
-
-  world.removePlant(plant);
-
-  for (let shard = 0; shard < SHARDS; shard += 1) {
-    const angle = away + (hashToUnit(shardSeed, shard, 1) - 0.5) * 1.8;
-    const throwDistance = 1.5 + hashToUnit(shardSeed, shard, 2) * height * 1.5;
-
-    const shardX = x + Math.cos(angle) * throwDistance;
-    const shardZ = z + Math.sin(angle) * throwDistance;
-
-    if (!world.canPlace(world.grid.cellAt(shardX, shardZ), Number.POSITIVE_INFINITY)) {
-      continue;
-    }
-
-    world.plant({
-      bornDay: environment.day,
-      height: height * lerp(0.22, 0.42, hashToUnit(shardSeed, shard, 3)),
-      rotation: hashToUnit(shardSeed, shard, 4) * FULL_TURN,
-      seed: hashToUnit(shardSeed, shard, 5),
-      species: PlantSpecies.Boulder,
-      x: shardX,
-      z: shardZ,
-    });
-  }
 }
 
 function flatten(services: PowerServices, cell: number, blast: Blast, remoteness: number): void {
@@ -144,8 +99,6 @@ function flatten(services: PowerServices, cell: number, blast: Blast, remoteness
       world.fellPlant(plant, environment.day, fallingAway(world, plant, blast));
     } else if (isShrubSpecies(species)) {
       world.removePlant(plant);
-    } else if (isRockSpecies(species) && remoteness < SHATTERING_REACH) {
-      shatter(services, plant, blast);
     }
   }
 

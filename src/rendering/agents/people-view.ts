@@ -54,7 +54,6 @@ const GEAR_COLORS: Readonly<Record<ToolMaterial, number>> = {
   bronze: 0xb0_8a_3e,
   copper: 0xc0_6c_3a,
   iron: 0x5a_60_6a,
-  stone: 0x7a_76_70,
   wood: 0x7a_5d_3f,
 };
 

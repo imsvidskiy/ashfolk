@@ -23,15 +23,23 @@ export interface SimulationWorkerApi {
   saveWorld: () => SavedWorldState | null;
 }
 
-type SimulationFactory = (request: WorldRequest, onProgress: (progress: GenerationProgress) => void) => Simulation;
+type SimulationFactory = (
+  request: WorldRequest,
+  onProgress: (progress: GenerationProgress) => void,
+  shouldCheckLegacyFingerprint?: boolean
+) => Simulation;
 
 interface RunningWorld {
   readonly request: WorldRequest;
   readonly simulation: Simulation;
 }
 
-function generateIsland(request: WorldRequest, onProgress: (progress: GenerationProgress) => void): Simulation {
-  return Simulation.generate(request.seed, request.options, onProgress);
+function generateIsland(
+  request: WorldRequest,
+  onProgress: (progress: GenerationProgress) => void,
+  shouldCheckLegacyFingerprint = false
+): Simulation {
+  return Simulation.generate(request.seed, request.options, onProgress, shouldCheckLegacyFingerprint);
 }
 
 function generateSimulation(request: WorldRequest, onProgress: (progress: GenerationProgress) => void): Simulation {
@@ -151,7 +159,9 @@ export function createSimulationWorkerApi(
     loadWorld: (saved, onProgress) => {
       const state = readSavedWorld(saved);
 
-      const loaded = generateUnsettled(state.request, withSmallSketches(onProgress));
+      const shouldCheckLegacyFingerprint =
+        state.generationFingerprint !== null && state.plantSpecies.includes("Boulder");
+      const loaded = generateUnsettled(state.request, withSmallSketches(onProgress), shouldCheckLegacyFingerprint);
 
       restoreSavedWorld(loaded, state);
 

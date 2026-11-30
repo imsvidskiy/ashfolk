@@ -58,7 +58,7 @@ export const BUILDINGS: Readonly<Record<BuildingKind, BuildingDefinition>> = {
   forge: {
     burnTime: 30,
     capacity: 0,
-    cost: { bronze: 2, stone: 14, wood: 10 },
+    cost: { bronze: 2, clay: 14, wood: 10 },
     footprint: 4,
     health: 140,
     name: "Forge",
@@ -84,7 +84,7 @@ export const BUILDINGS: Readonly<Record<BuildingKind, BuildingDefinition>> = {
   hut: {
     burnTime: 45,
     capacity: 5,
-    cost: { stone: 4, wood: 12 },
+    cost: { wood: 16 },
     footprint: 4.3,
     health: 70,
     name: "Hut",
@@ -97,7 +97,7 @@ export const BUILDINGS: Readonly<Record<BuildingKind, BuildingDefinition>> = {
   kiln: {
     burnTime: 0,
     capacity: 0,
-    cost: { clay: 6, stone: 4 },
+    cost: { clay: 10 },
     footprint: 2.6,
     health: 90,
     name: "Kiln",
@@ -110,7 +110,7 @@ export const BUILDINGS: Readonly<Record<BuildingKind, BuildingDefinition>> = {
   longhouse: {
     burnTime: 60,
     capacity: 10,
-    cost: { stone: 6, wood: 30 },
+    cost: { wood: 36 },
     footprint: 7.6,
     health: 110,
     name: "Longhouse",
@@ -123,7 +123,7 @@ export const BUILDINGS: Readonly<Record<BuildingKind, BuildingDefinition>> = {
   mine: {
     burnTime: 50,
     capacity: 0,
-    cost: { stone: 4, wood: 14 },
+    cost: { wood: 18 },
     footprint: 6,
     health: 120,
     name: "Mine",
@@ -149,7 +149,7 @@ export const BUILDINGS: Readonly<Record<BuildingKind, BuildingDefinition>> = {
   smelter: {
     burnTime: 0,
     capacity: 0,
-    cost: { clay: 8, stone: 8 },
+    cost: { clay: 16 },
     footprint: 3,
     health: 100,
     name: "Smelter",
@@ -162,10 +162,10 @@ export const BUILDINGS: Readonly<Record<BuildingKind, BuildingDefinition>> = {
   stoneHouse: {
     burnTime: 30,
     capacity: 8,
-    cost: { stone: 24, wood: 10 },
+    cost: { clay: 24, wood: 10 },
     footprint: 5.2,
     health: 200,
-    name: "Stone house",
+    name: "Masonry house",
     role: "dwelling",
     steepestSlope: 0.4,
     storage: 0,
@@ -175,10 +175,10 @@ export const BUILDINGS: Readonly<Record<BuildingKind, BuildingDefinition>> = {
   stoneWall: {
     burnTime: 0,
     capacity: 0,
-    cost: { stone: 60 },
+    cost: { clay: 60 },
     footprint: 0,
     health: 400,
-    name: "Stone wall",
+    name: "Masonry wall",
     role: "enclosure",
     steepestSlope: 0.6,
     storage: 0,
@@ -214,7 +214,7 @@ export const BUILDINGS: Readonly<Record<BuildingKind, BuildingDefinition>> = {
   totem: {
     burnTime: 40,
     capacity: 0,
-    cost: { stone: 2, wood: 10 },
+    cost: { wood: 12 },
     footprint: 1.6,
     health: 60,
     name: "Totem",
@@ -227,7 +227,7 @@ export const BUILDINGS: Readonly<Record<BuildingKind, BuildingDefinition>> = {
   workshop: {
     burnTime: 45,
     capacity: 0,
-    cost: { bronze: 2, stone: 4, wood: 16 },
+    cost: { bronze: 2, wood: 20 },
     footprint: 3.8,
     health: 70,
     name: "Workshop",

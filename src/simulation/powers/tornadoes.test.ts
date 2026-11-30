@@ -71,7 +71,7 @@ describe("tornadoes", () => {
     const grove = cellsInArea(simulation.world, { radius: 20, x: 0, z: 0 });
 
     for (const { cell } of grove) {
-      simulation.world.clearPlants(cell, true);
+      simulation.world.clearPlants(cell);
       plantInCell(simulation.world, cell, PlantSpecies.Oak);
     }
 

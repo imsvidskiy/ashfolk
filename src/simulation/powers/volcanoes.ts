@@ -332,7 +332,7 @@ function cover(volcano: Volcano, cell: number, services: PowerServices): void {
   const x = grid.cellCenterX(cell);
   const z = grid.cellCenterZ(cell);
 
-  world.clearPlants(cell, false);
+  world.clearPlants(cell);
   world.setGround(cell, Ground.Basalt);
   fields.scorch[cell] = 0;
   fields.snow[cell] = 0;
@@ -440,7 +440,7 @@ function settleLava(volcano: Volcano, services: PowerServices): void {
     if (world.isWater(cell)) {
       volcano.lava.delete(cell);
     } else if (isHot(volcano, cell)) {
-      world.clearPlants(cell, false);
+      world.clearPlants(cell);
     }
   }
 }

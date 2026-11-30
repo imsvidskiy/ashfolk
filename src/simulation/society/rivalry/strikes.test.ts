@@ -7,7 +7,7 @@ import { personFoe } from "./foes.ts";
 import { sideOf } from "./relations.ts";
 import { strike } from "./strikes.ts";
 
-const SPEAR: CarriedWeapon = { kind: "spear", material: "stone" };
+const SPEAR: CarriedWeapon = { kind: "spear", material: "wood" };
 const SLAIN_STORY = /was slain by the/u;
 
 describe("combat", () => {

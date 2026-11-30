@@ -12,7 +12,6 @@ import { findBerries } from "./jobs/gather-job.ts";
 import { findGame } from "./jobs/hunt-job.ts";
 import type { Job, JobKind } from "./jobs/job.ts";
 import { PrayJob } from "./jobs/pray-job.ts";
-import { findStone } from "./jobs/quarry-job.ts";
 import { TendJob } from "./jobs/tend-job.ts";
 import { isElder } from "./person.ts";
 import type { PersonTick } from "./society-context.ts";
@@ -25,14 +24,11 @@ import { foodNeed, isWorthIt, type WorkOption } from "./work-needs.ts";
 const BUILD_WEIGHT = 6;
 const LOW_CAMPFIRE_FUEL = 0.45;
 const ELDER_HEAVY_WORK = 0.25;
-const HEAVY_WORK: ReadonlySet<JobKind> = new Set(["chop", "hunt", "mine", "quarry"]);
+const HEAVY_WORK: ReadonlySet<JobKind> = new Set(["chop", "hunt", "mine"]);
 const BASE_WOOD = 6;
 const CRAFTING_WOOD = 8;
 const SMALLEST_WOOD_NEED = 0.1;
 const FIELD_TASK_WEIGHTS: Readonly<Record<FieldTask, number>> = { harvest: 3.6, sow: 2.6, tend: 1 };
-const BASE_STONE = 4;
-const MASONRY_STONE = 24;
-const SPARE_STONE = 2;
 const FIRE_WOOD = 4;
 const LARGEST_BUILDING_PARTY = 4;
 const EXPEDITION_MEALS_PER_PERSON = 2;
@@ -163,19 +159,6 @@ const WORK_OPTIONS: readonly WorkOption[] = [
     },
   },
   {
-    kind: "quarry",
-    start: findStone,
-    weight: (tick, construction) => {
-      const wanted = stoneWanted(tick, construction);
-
-      if (!(knows(tick.tribe, "huts") && isWorthIt(tick, "stone")) || tick.tribe.stock.stone >= wanted) {
-        return 0;
-      }
-
-      return 2.2 * (1 - tick.tribe.stock.stone / wanted);
-    },
-  },
-  {
     kind: "pray",
     start: (tick) => {
       const totem = completedBuilding(tick.context.buildings, tick.tribe.buildings.totemId);
@@ -224,14 +207,6 @@ function woodNeed(tick: PersonTick, construction: ResourceAmounts): number {
   const wanted = BASE_WOOD + amountOf(construction, "wood") + fireWood + craftWood;
 
   return Math.max(SMALLEST_WOOD_NEED, 1 - tribe.stock.wood / wanted);
-}
-
-function stoneWanted(tick: PersonTick, construction: ResourceAmounts): number {
-  const { tribe } = tick;
-
-  const reserve = knows(tribe, "masonry") ? MASONRY_STONE : BASE_STONE;
-
-  return amountOf(construction, "stone") + reserve + SPARE_STONE;
 }
 
 function adjustedWeight(option: WorkOption, tick: PersonTick, construction: ResourceAmounts): number {

@@ -36,7 +36,7 @@ describe("earthquakes", () => {
     const clearing = world.grid.cellsInRadius(0, 0, 150);
 
     for (const cell of clearing) {
-      world.clearPlants(cell, true);
+      world.clearPlants(cell);
     }
 
     simulation.usePower("earthquake", 0, 0, { magnitude: 100, radius: 300 });

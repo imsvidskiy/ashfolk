@@ -68,6 +68,13 @@ The roadmap records progress through 0.10.0. Later edits corrected names and add
   weather palette, and world generation shows the island sketch against a solid pale blue-gray background.
   [Island base](src/rendering/terrain/island-base.ts) · [Sky](src/rendering/atmosphere/sky-dome.ts) ·
   [Loading screen](src/app/loading-screen.tsx)
+- **Stones and supplies.** The island no longer spawns loose stones. Clay and timber supply the building recipes,
+  and the first tools and weapons use wood. Loading an older island converts stored, carried and looted stone
+  to the same amount of wood. Ore deposits and monuments still belong to the island.
+  [Stock migration](src/simulation/saved-resources.ts) · [Recipes](src/content/recipes.ts)
+- **Water and crossings.** Depth sets the color of lakes and shallows. Painted strokes follow the river current,
+  and fine detail fades in distant views. People wade across sandy fords or use fallen logs.
+  [Water shading](src/rendering/water/water-paint.ts) · [Fords](src/rendering/structures/ford-layout.ts)
 - **What is still a proposal.** The module/reaction registry, per-system saved random streams, replay format,
   localization, scenarios and cloud saves remain roadmap items. The first-island guide is available in the sandbox.
   [Architecture migration](docs/plan.md#migration) · [Roadmap](docs/roadmap.md)

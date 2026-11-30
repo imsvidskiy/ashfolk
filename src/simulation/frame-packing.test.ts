@@ -165,7 +165,7 @@ describe("packed agents", () => {
     });
 
     expect(inTribe).toEqual({ gear: "copper", weapon: NO_WEAPON_CODE });
-    expect(withoutTribe).toEqual({ gear: "stone", weapon: NO_WEAPON_CODE });
+    expect(withoutTribe).toEqual({ gear: "wood", weapon: NO_WEAPON_CODE });
   });
 
   it("carry each field of an animal to the renderer", () => {

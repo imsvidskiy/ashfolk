@@ -34,8 +34,14 @@ describe("generation fingerprints", () => {
   }, 60_000);
 
   it("keeps the fingerprints of known islands until generation is meant to change", () => {
-    expect(generationFingerprint(world)).toBe(36_597_070);
-    expect(generationFingerprint(generateWorld(7, { ...OPTIONS, shape: "square" }))).toBe(1_737_157_781);
+    expect(generationFingerprint(world)).toBe(1_287_460_310);
+    expect(generationFingerprint(generateWorld(7, { ...OPTIONS, shape: "square" }))).toBe(179_318_417);
+  }, 60_000);
+
+  it("recognizes former fingerprints of round and square islands", () => {
+    expect(world.legacyFingerprint).toBeUndefined();
+    expect(generateWorld(7, OPTIONS, undefined, true).legacyFingerprint).toBe(36_597_070);
+    expect(generateWorld(7, { ...OPTIONS, shape: "square" }, undefined, true).legacyFingerprint).toBe(1_737_157_781);
   }, 60_000);
 
   it("changes when one river point moves", () => {

@@ -375,10 +375,10 @@ export class WaterRecomputation {
       const isWater = world.isWater(cell);
 
       if (isWater) {
-        world.clearPlants(cell, true);
+        world.clearPlants(cell);
         this.#calmCell(cell);
       } else if (world.vegetation.hasPlantsInCell(cell) && world.touchesWater(cell)) {
-        world.clearPlants(cell, false);
+        world.clearPlants(cell);
       }
     }
   }
@@ -394,7 +394,7 @@ export class WaterRecomputation {
         }
 
         this.#calmCell(cell);
-        world.clearPlants(cell, true);
+        world.clearPlants(cell);
 
         const column = grid.columnOf(cell);
         const row = grid.rowOf(cell);
@@ -403,7 +403,7 @@ export class WaterRecomputation {
           const neighbor = grid.neighborIndex(column, row, offset);
 
           if (neighbor >= 0) {
-            world.clearPlants(neighbor, false);
+            world.clearPlants(neighbor);
           }
         }
       }

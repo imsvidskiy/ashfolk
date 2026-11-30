@@ -2,8 +2,7 @@ import { clamp, lerp, smoothstep } from "../shared/math.ts";
 import { NO_WATER } from "./water.ts";
 import type { WorldGrid } from "./world-grid.ts";
 
-export const STONE_RISE = 0.18;
-export const STEPPING_STONE_VARIANTS = 4;
+export const FORD_DEPTH = 0.35;
 export const LOG_ROOT_BEHIND = 1.5;
 export const LOG_TIP_BEYOND = 0.9;
 export const LOG_TAPER = 0.72;
@@ -118,7 +117,7 @@ export function logDeckAt(log: LogBridge, along: number): number {
 
 export function footingOn(crossing: Crossing, x: number, z: number, ground: number, waterLevel: number): number {
   if (crossing.kind === "ford") {
-    return waterLevel === NO_WATER ? ground : Math.max(ground, waterLevel + STONE_RISE);
+    return waterLevel === NO_WATER ? ground : Math.max(ground, waterLevel - FORD_DEPTH);
   }
 
   const { across, along } = crossingPointOf(crossing, x, z);

@@ -168,7 +168,7 @@ export function addPlotIfNeeded(tribe: Tribe, context: SocietyContext): void {
 
 function openPlot(tribe: Tribe, kind: PlotKind, cells: number[], world: WorldState): void {
   for (const cell of cells) {
-    world.clearPlants(cell, false);
+    world.clearPlants(cell);
     world.occupancy[cell] = PLOT_GROUND;
   }
 

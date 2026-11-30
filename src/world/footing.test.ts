@@ -165,7 +165,6 @@ describe("wild growth", () => {
   it("lets wild plants into full woodland and keeps trees out of a bare glade", () => {
     expect(admittedCells(1, PlantSpecies.Spruce)).toBe(grid.cellCount);
     expect(admittedCells(0, PlantSpecies.Spruce)).toBe(0);
-    expect(admittedCells(0, PlantSpecies.Boulder)).toBe(grid.cellCount);
   });
 
   it("keeps more bushes than trees in a thin stand", () => {

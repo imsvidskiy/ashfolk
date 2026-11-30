@@ -125,7 +125,7 @@ describe("monument damage", () => {
     ).toBe(false);
   });
 
-  it("lays the stones down and leaves rubble where the blast was strongest", () => {
+  it("topples or breaks the original stones where the blast was strongest", () => {
     const simulation = new Simulation(raiseStoneCircles([{ x: 100, z: 0 }]));
 
     simulation.usePower("meteor", 0, 0, { craterRadius: 140, fallTime: 0.5 });
@@ -138,7 +138,7 @@ describe("monument damage", () => {
         return form === "upright";
       })
     ).toEqual([]);
-    expect(forms.length).toBeGreaterThan(STONES);
+    expect(forms).toHaveLength(STONES);
   });
 
   it("topples the stones away from the blast", () => {

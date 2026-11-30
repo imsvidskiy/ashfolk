@@ -6,28 +6,21 @@ import {
   PIECE_FORMS,
   type PieceForm,
   pieceFormIndex,
-  pieceSeed,
   seedOfForm,
 } from "../../content/monuments.ts";
 import { PlantSpecies } from "../../content/plants.ts";
-import { FULL_TURN, hashToUnit, lerp } from "../../shared/math.ts";
+import { hashToUnit } from "../../shared/math.ts";
 import { type Monument, MonumentDamage, type MonumentDamageLevel } from "../../world/monuments.ts";
 import { NO_PLANT } from "../../world/vegetation-store.ts";
-import { MONUMENT_GROUND, type WorldState } from "./world-state.ts";
+import type { WorldState } from "./world-state.ts";
 
 const RUBBLE_INTENSITY = 0.75;
 const FALLEN_INTENSITY = 0.45;
 const LEANING_INTENSITY = 0.2;
 const DROWNED_SHARE = 0.5;
-const FRAGMENTS_PER_PIECE = 2;
 const FALL_SWAY = 0.4;
 const BROKEN_TOP_TURN = 0.9;
-const FRAGMENT_SPREAD = 2.4;
-const NEAREST_FRAGMENT = 2.2;
-const FARTHEST_FRAGMENT = 5.5;
-const PILE_SHARE = 0.5;
 const ROLL_SALT = 41.3;
-const FRAGMENT_SALT = 7.7;
 
 export type Catastrophe = "earthquake" | "explosion" | "meteor" | "nuclear";
 
@@ -152,7 +145,7 @@ function damageFrom(shock: Shock, monument: Monument): HarmLevel | null {
   return intensity >= LEANING_INTENSITY ? MonumentDamage.Leaning : null;
 }
 
-export function shakeMonuments(world: WorldState, shock: Shock, day: number): MonumentHarm[] {
+export function shakeMonuments(world: WorldState, shock: Shock): MonumentHarm[] {
   const harms: MonumentHarm[] = [];
 
   for (const [position, monument] of world.monuments.entries()) {
@@ -165,27 +158,14 @@ export function shakeMonuments(world: WorldState, shock: Shock, day: number): Mo
     }
 
     condition.damage = damage;
-    layRuins(world, monument, damage, shock, day);
+    for (const piece of piecesOf(world, monument)) {
+      breakPiece(world, piece, damage, shock);
+    }
+
     harms.push({ damage, monument });
   }
 
   return harms;
-}
-
-function layRuins(world: WorldState, monument: Monument, damage: HarmLevel, shock: Shock, day: number): void {
-  const pieces = piecesOf(world, monument);
-
-  for (const piece of pieces) {
-    breakPiece(world, piece, damage, shock);
-  }
-
-  if (damage < MonumentDamage.Rubble) {
-    return;
-  }
-
-  for (const piece of pieces) {
-    scatterRubble(world, piece, shock, day);
-  }
 }
 
 function piecesOf(world: WorldState, monument: Monument): number[] {
@@ -282,43 +262,6 @@ function fallRotation(
   }
 
   return vegetation.rotation[plant];
-}
-
-function scatterRubble(world: WorldState, plant: number, shock: Shock, day: number): void {
-  const { grid, vegetation } = world;
-
-  const x = vegetation.x[plant];
-  const z = vegetation.z[plant];
-
-  const away = Math.atan2(z - shock.z, x - shock.x);
-
-  for (let fragment = 0; fragment < FRAGMENTS_PER_PIECE; fragment += 1) {
-    const salt = plant * FRAGMENTS_PER_PIECE + fragment;
-
-    const angle = away + (hashToUnit(salt, 1, FRAGMENT_SALT) - 0.5) * FRAGMENT_SPREAD;
-    const reach = lerp(NEAREST_FRAGMENT, FARTHEST_FRAGMENT, hashToUnit(salt, 2, FRAGMENT_SALT));
-
-    const fragmentX = x + Math.cos(angle) * reach;
-    const fragmentZ = z + Math.sin(angle) * reach;
-    const cell = grid.cellAt(fragmentX, fragmentZ);
-
-    if (cell < 0 || world.occupancy[cell] !== MONUMENT_GROUND || world.isWater(cell)) {
-      continue;
-    }
-
-    const isPile = hashToUnit(salt, 3, FRAGMENT_SALT) < PILE_SHARE;
-    const jitter = hashToUnit(salt, 4, FRAGMENT_SALT);
-
-    world.plant({
-      bornDay: day,
-      height: isPile ? lerp(0.9, 1.4, jitter) : lerp(1.2, 1.9, jitter),
-      rotation: hashToUnit(salt, 5, FRAGMENT_SALT) * FULL_TURN,
-      seed: isPile ? pieceSeed(PlantSpecies.Cairn, "low", jitter) : pieceSeed(PlantSpecies.Menhir, "fallen", jitter),
-      species: isPile ? PlantSpecies.Cairn : PlantSpecies.Menhir,
-      x: fragmentX,
-      z: fragmentZ,
-    });
-  }
 }
 
 export function drownMonuments(world: WorldState): Monument[] {

@@ -81,7 +81,7 @@ function widestRadius(species: PlantSpeciesIndex): number {
 function workingRadius(species: PlantSpeciesIndex): number {
   const { form } = plantSpeciesDefinition(species);
 
-  if (form === "shrub" || form === "stone" || form === "monument") {
+  if (form === "shrub" || form === "monument") {
     return widestRadius(species);
   }
 

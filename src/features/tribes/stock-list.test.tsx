@@ -5,7 +5,7 @@ import { StockList } from "./stock-list.tsx";
 
 describe("stock list", () => {
   it("totals a group from the amounts it shows", async () => {
-    const screen = await render(<StockList stock={createStock({ stone: 3.4, wood: 8.4 })} />);
+    const screen = await render(<StockList stock={createStock({ clay: 3.4, wood: 8.4 })} />);
 
     const materials = screen.getByRole("region", { name: "Materials" });
 

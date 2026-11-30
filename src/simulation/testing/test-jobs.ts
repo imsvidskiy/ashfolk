@@ -8,7 +8,7 @@ import type { PersonTick } from "../society/society-context.ts";
 import { MONUMENT_GROUND } from "../world/world-state.ts";
 import type { SocietyHarness } from "./test-society.ts";
 
-export const STONE_SPEAR: Weapon = { kind: "spear", material: "stone" };
+export const WOODEN_SPEAR: Weapon = { kind: "spear", material: "wood" };
 export const WORK_SPOT_TOLERANCE = 0.35;
 export const FACING_TOLERANCE = 0.05;
 

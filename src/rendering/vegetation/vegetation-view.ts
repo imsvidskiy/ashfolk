@@ -10,7 +10,7 @@ import {
   Vector2,
   Vector3,
 } from "three/webgpu";
-import { PLANT_SPECIES, PlantSpecies } from "../../content/plants.ts";
+import { mapPlantSpecies, PLANT_SPECIES, PlantSpecies } from "../../content/plants.ts";
 import type { WorldMirror } from "../../game/world-mirror.ts";
 import { MaterialSlot } from "../../models/materials.ts";
 import type { MeshData, VertexChannel } from "../../models/mesh/mesh-data.ts";
@@ -244,7 +244,7 @@ export class VegetationView {
 
   constructor(mirror: WorldMirror, textures: TerrainTextures, glow: FireGlow) {
     this.#mirror = mirror;
-    this.#looks = PLANT_SPECIES.map(() => {
+    this.#looks = mapPlantSpecies(() => {
       return new SpeciesLook();
     });
 
@@ -259,7 +259,7 @@ export class VegetationView {
       return { ...model, mesh: widened(model.mesh, SPARSE_WIDENING) };
     });
     const models = [...detailedModels, sparseModels];
-    const crowns = PLANT_SPECIES.map((_definition, species) => {
+    const crowns = mapPlantSpecies(({ index: species }) => {
       return speciesExtent(models[NEAREST_LEVEL], species);
     });
 
@@ -268,7 +268,7 @@ export class VegetationView {
     this.#chunkLevels = new Int8Array(this.chunks.chunks.length).fill(HIDDEN_LEVEL);
     this.#chunkShadows = new Uint8Array(this.chunks.chunks.length);
 
-    const materials = this.#looks.map((look, species) => {
+    const materials = mapPlantSpecies(({ canopyFuel, index: species }) => {
       const options = {
         crown: {
           hasTiers: species === PlantSpecies.Spruce,
@@ -278,8 +278,8 @@ export class VegetationView {
         glow,
         grid: mirror.grid,
         highlight: this.#highlight,
-        isFlammable: PLANT_SPECIES[species].canopyFuel > 0,
-        look,
+        isFlammable: canopyFuel > 0,
+        look: this.#looks[species],
         textures,
         weather: this.weather,
       };
@@ -487,8 +487,9 @@ export class VegetationView {
 
     this.#paintedSeason = season;
 
-    for (const [species, look] of this.#looks.entries()) {
-      const current = foliageLook(PLANT_SPECIES[species].index, season);
+    for (const { index } of PLANT_SPECIES) {
+      const look = this.#looks[index];
+      const current = foliageLook(index, season);
 
       look.foliageColor.value.setHex(current.color);
       look.foliageCoverage.value = current.coverage;

@@ -170,7 +170,7 @@ describe("land", () => {
     const area = cellsInArea(simulation.world, { radius: 120, x: 0, z: 0 });
 
     for (const { cell } of area) {
-      simulation.world.clearPlants(cell, true);
+      simulation.world.clearPlants(cell);
       terrain.coastDistance[cell] = 1;
     }
 

@@ -7,7 +7,6 @@ export const PlantSpecies = {
   Alder: 27,
   Arch: 20,
   Birch: 3,
-  Boulder: 8,
   Bush: 6,
   Cactus: 7,
   Cairn: 14,
@@ -22,7 +21,6 @@ export const PlantSpecies = {
   Pillar: 19,
   Pine: 1,
   Poplar: 11,
-  Sandstone: 15,
   Spruce: 0,
   Willow: 4,
   ...CultivatedSpecies,
@@ -35,7 +33,7 @@ export const TREE_SPACING = 5;
 const UNDERGROWTH_IN_CLEARINGS = 0.55;
 const WARM = 12;
 
-type PlantForm = "broadleaf" | "conifer" | "deadwood" | "monument" | "shrub" | "succulent" | "stone";
+type PlantForm = "broadleaf" | "conifer" | "deadwood" | "monument" | "shrub" | "succulent";
 
 export interface PlantSpeciesDefinition {
   canopyFuel: number;
@@ -139,17 +137,6 @@ export const PLANT_SPECIES: readonly PlantSpeciesDefinition[] = [
     wood: 0,
   },
   {
-    canopyFuel: 0,
-    form: "stone",
-    givesBerries: false,
-    heightRange: [1.2, 4],
-    index: PlantSpecies.Boulder,
-    name: "Boulder",
-    radiusPerMeter: 1,
-    steepestSlope: 1,
-    wood: 0,
-  },
-  {
     canopyFuel: 1.2,
     form: "broadleaf",
     givesBerries: false,
@@ -213,17 +200,6 @@ export const PLANT_SPECIES: readonly PlantSpeciesDefinition[] = [
     name: "Cairn",
     radiusPerMeter: 0.79,
     steepestSlope: 0.35,
-    wood: 0,
-  },
-  {
-    canopyFuel: 0,
-    form: "stone",
-    givesBerries: false,
-    heightRange: [2, 4],
-    index: PlantSpecies.Sandstone,
-    name: "Sandstone",
-    radiusPerMeter: 0.6,
-    steepestSlope: 0.95,
     wood: 0,
   },
   {
@@ -295,6 +271,10 @@ export const PLANT_SPECIES: readonly PlantSpeciesDefinition[] = [
   },
 ];
 
+const SPECIES_BY_INDEX = mapPlantSpecies((definition) => {
+  return definition;
+});
+
 export interface PlantingRule {
   chancePerCell: number;
   heightScale: number;
@@ -304,18 +284,15 @@ export interface PlantingRule {
 
 export const PLANTING_RULES: Readonly<Record<BiomeIndex, readonly PlantingRule[]>> = {
   [Biome.Alpine]: [
-    { chancePerCell: 0.045, heightScale: 1, species: PlantSpecies.Boulder },
     { chancePerCell: 0.02, heightScale: 0.45, species: PlantSpecies.Spruce },
     { chancePerCell: 0.004, heightScale: 0.7, species: PlantSpecies.DeadTree },
   ],
   [Biome.Beach]: [
-    { chancePerCell: 0.004, heightScale: 1, species: PlantSpecies.Boulder },
     { chancePerCell: 0.02, heightScale: 0.9, species: PlantSpecies.Willow },
     { chancePerCell: 0.04, heightScale: 1, minimumTemperature: WARM, species: PlantSpecies.Palm },
   ],
   [Biome.Desert]: [
     { chancePerCell: 0.015, heightScale: 1, species: PlantSpecies.Cactus },
-    { chancePerCell: 0.005, heightScale: 1, species: PlantSpecies.Boulder },
     { chancePerCell: 0.008, heightScale: 0.85, species: PlantSpecies.Acacia },
     { chancePerCell: 0.004, heightScale: 0.9, species: PlantSpecies.DeadTree },
     { chancePerCell: 0.003, heightScale: 0.9, minimumTemperature: WARM, species: PlantSpecies.Palm },
@@ -328,7 +305,7 @@ export const PLANTING_RULES: Readonly<Record<BiomeIndex, readonly PlantingRule[]
     { chancePerCell: 0.14, heightScale: 1, species: PlantSpecies.Bush },
     { chancePerCell: 0.12, heightScale: 0.8, species: PlantSpecies.Oak },
   ],
-  [Biome.Glacier]: [{ chancePerCell: 0.01, heightScale: 1, species: PlantSpecies.Boulder }],
+  [Biome.Glacier]: [],
   [Biome.Meadow]: [
     { chancePerCell: 0.03, heightScale: 1, species: PlantSpecies.Oak },
     { chancePerCell: 0.025, heightScale: 1, species: PlantSpecies.Birch },
@@ -338,7 +315,6 @@ export const PLANTING_RULES: Readonly<Record<BiomeIndex, readonly PlantingRule[]
     { chancePerCell: 0.012, heightScale: 1, species: PlantSpecies.Poplar },
   ],
   [Biome.Mesa]: [
-    { chancePerCell: 0.02, heightScale: 1.2, species: PlantSpecies.Boulder },
     { chancePerCell: 0.02, heightScale: 1, species: PlantSpecies.DesertShrub },
     { chancePerCell: 0.008, heightScale: 0.9, species: PlantSpecies.Cactus },
     { chancePerCell: 0.006, heightScale: 0.8, species: PlantSpecies.DeadTree },
@@ -376,30 +352,23 @@ export const PLANTING_RULES: Readonly<Record<BiomeIndex, readonly PlantingRule[]
   [Biome.Tundra]: [
     { chancePerCell: 0.06, heightScale: 0.35, species: PlantSpecies.Spruce },
     { chancePerCell: 0.04, heightScale: 0.8, species: PlantSpecies.Bush },
-    { chancePerCell: 0.025, heightScale: 1, species: PlantSpecies.Boulder },
     { chancePerCell: 0.012, heightScale: 0.6, species: PlantSpecies.DeadTree },
   ],
   [Biome.Water]: [],
 };
 
-export const ROCK_RULES: Readonly<Record<BiomeIndex, readonly PlantingRule[]>> = {
-  [Biome.Alpine]: [],
-  [Biome.Beach]: [],
-  [Biome.Desert]: [{ chancePerCell: 0.005, heightScale: 1, species: PlantSpecies.Sandstone }],
-  [Biome.Forest]: [],
-  [Biome.Glacier]: [],
-  [Biome.Meadow]: [],
-  [Biome.Mesa]: [{ chancePerCell: 0.025, heightScale: 1, species: PlantSpecies.Sandstone }],
-  [Biome.Scrub]: [],
-  [Biome.Steppe]: [],
-  [Biome.Swamp]: [],
-  [Biome.Taiga]: [],
-  [Biome.Tundra]: [],
-  [Biome.Water]: [],
-};
+export function mapPlantSpecies<Value>(valueFor: (definition: PlantSpeciesDefinition) => Value): Value[] {
+  const values: Value[] = [];
+
+  for (const definition of PLANT_SPECIES) {
+    values[definition.index] = valueFor(definition);
+  }
+
+  return values;
+}
 
 export function plantSpeciesDefinition(index: number): PlantSpeciesDefinition {
-  const definition = PLANT_SPECIES[index];
+  const definition = SPECIES_BY_INDEX[index];
 
   if (definition === undefined) {
     throw new RangeError(`Unknown plant species ${index}`);
@@ -422,10 +391,6 @@ export function isShrubSpecies(index: number): boolean {
   const { form } = plantSpeciesDefinition(index);
 
   return form === "shrub" || form === "succulent";
-}
-
-export function isRockSpecies(index: number): boolean {
-  return plantSpeciesDefinition(index).form === "stone";
 }
 
 export function isMonumentSpecies(index: number): boolean {

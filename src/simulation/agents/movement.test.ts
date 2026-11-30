@@ -529,14 +529,11 @@ describe("crossings", () => {
 });
 
 describe("obstacles", () => {
-  it.each([
-    ["a tree trunk", PlantSpecies.Oak, 20],
-    ["a boulder", PlantSpecies.Boulder, 3],
-  ])("walks around %s in the way instead of through it", (_name, species, height) => {
+  it("walks around a tree trunk in the way", () => {
     const world = createTestWorld();
     const navigation = new NavigationGrid(world);
 
-    const radius = radiusOf(world, plantAt(world, species, height));
+    const radius = radiusOf(world, plantAt(world, PlantSpecies.Oak, 20));
     const mover = createMover(-30, 0.1, 0);
 
     let closest = Number.POSITIVE_INFINITY;

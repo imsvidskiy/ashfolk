@@ -130,6 +130,25 @@ function incidentMessage(kind: BuildingIncidentKind, tribe: Tribe | null): strin
   return `The campfire of ${tribeName} spread to the grass`;
 }
 
+function societyToRestore({ society, rivalry }: SimulationSnapshot): SocietySnapshot {
+  const { raiders } = rivalry;
+
+  if (raiders === undefined || raiders.length === 0) {
+    return society;
+  }
+
+  const rejoining = new Set(
+    raiders.map((raider) => {
+      return raider.personId;
+    })
+  );
+  const people = society.people.map((person) => {
+    return rejoining.has(person.id) ? { ...person } : person;
+  });
+
+  return { ...society, people };
+}
+
 export class Simulation {
   readonly buildings: BuildingSystem;
   readonly calendar = new Calendar();
@@ -196,9 +215,10 @@ export class Simulation {
   static generate(
     seed: number,
     options: GenerationOptions,
-    onProgress: (progress: GenerationProgress) => void
+    onProgress: (progress: GenerationProgress) => void,
+    shouldCheckLegacyFingerprint = false
   ): Simulation {
-    return new Simulation(generateWorld(seed, options, onProgress));
+    return new Simulation(generateWorld(seed, options, onProgress, shouldCheckLegacyFingerprint));
   }
 
   get environment(): Environment {
@@ -333,7 +353,7 @@ export class Simulation {
     this.#surface.restore(snapshot.surfaceRow);
     this.#vegetationGrowth.restore(snapshot.vegetationGrowth);
     this.buildings.restore(snapshot.buildings);
-    this.society.restore(snapshot.society);
+    this.society.restore(societyToRestore(snapshot));
     this.fauna.restore(snapshot.fauna);
     this.rivalry.restore(snapshot.rivalry, this.society);
     this.volcanoes.restore(snapshot.volcanoes === undefined ? [] : snapshot.volcanoes);

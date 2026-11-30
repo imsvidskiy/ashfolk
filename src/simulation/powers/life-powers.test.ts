@@ -107,7 +107,7 @@ describe("life", () => {
     const [tribe] = simulation.society.tribes();
 
     for (const cell of simulation.world.grid.cellsInRadius(tribe.campX, tribe.campZ, 200)) {
-      simulation.world.vegetation.clearCell(cell, true);
+      simulation.world.vegetation.clearCell(cell);
     }
 
     const foodBefore = totalFood(tribe.stock);
@@ -122,7 +122,7 @@ describe("life", () => {
     const simulation = createPowerSimulation();
 
     for (const cell of simulation.world.grid.cellsInRadius(0, 0, 200)) {
-      simulation.world.vegetation.clearCell(cell, true);
+      simulation.world.vegetation.clearCell(cell);
     }
 
     simulation.usePower("abundance", 0, 0, { radius: 120 });

@@ -65,6 +65,10 @@ export const SCENES: readonly Scene[] = [
     query: "seed=7&shape=round&quality=high&paused=1&hours=11&camera=-427.5,1536.9,130,0.75,0.8",
   },
   {
+    name: "lake-shore",
+    query: "seed=7&shape=round&quality=high&paused=1&hours=11&camera=-320,-2212,375,0.74,0.52",
+  },
+  {
     name: "spring-lake",
     query: "seed=12&shape=square&quality=high&paused=1&hours=11&camera=-1340,-2877,300,0.7,0.5",
   },
@@ -87,10 +91,6 @@ export const SCENES: readonly Scene[] = [
   {
     name: "forest-floor",
     query: "seed=7&shape=round&quality=high&paused=1&hours=11&camera=772.84,226.97,20,0.08,0",
-  },
-  {
-    name: "boulder-edge",
-    query: "seed=7&shape=round&quality=high&paused=1&hours=11&camera=-768.8,-580,8,0.3,0",
   },
   {
     cast: { parameters: { intensity: 60, radius: 25 }, powerId: "fire", x: -1545, z: 1457 },

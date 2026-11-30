@@ -150,7 +150,7 @@ const PLAY_CROUCH: readonly Keyframe[] = [
   [0.76, 0.8],
 ];
 
-type HumanTool = "axe" | "basket" | "diggingStick" | "drawnBow" | "hammerStone" | "pickaxe" | "spear";
+type HumanTool = "axe" | "basket" | "diggingStick" | "drawnBow" | "mallet" | "pickaxe" | "spear";
 
 export interface HumanClipContext {
   readonly ageGroup: AgeGroup;
@@ -165,7 +165,7 @@ export interface HumanClip {
 }
 
 export const HUMAN_CLIPS: Readonly<Record<PersonPose, HumanClip>> = {
-  build: { apply: build, timing: seconds(0.9), tool: "hammerStone" },
+  build: { apply: build, timing: seconds(0.9), tool: "mallet" },
   carry: { apply: carry, timing: STRIDE_TIMING, tool: null },
   chop: { apply: chop, timing: seconds(1.45), tool: "axe" },
   dead: { apply: dead, timing: seconds(10), tool: null },
@@ -233,7 +233,6 @@ function carryingArms(pose: Pose, phase: number, context: HumanClipContext): voi
       return;
     }
 
-    case "stone":
     case "crops":
     case "ore":
     case "clay": {

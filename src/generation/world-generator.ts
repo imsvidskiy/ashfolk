@@ -15,6 +15,7 @@ import { buildClimate } from "./climate.ts";
 import { planCrossings } from "./crossings.ts";
 import { exposeDeposits, planDeposits } from "./deposits.ts";
 import { type ErosionPlan, type ErosionScale, erodeAcrossScales } from "./erosion.ts";
+import { generationFingerprint } from "./generation-fingerprint.ts";
 import {
   DEFAULT_GENERATION_OPTIONS,
   type GenerationOptions,
@@ -24,6 +25,7 @@ import {
 import { computeHydrology } from "./hydrology.ts";
 import { type Basin, basinShapeAt, type IslandLayout, planIslandLayout } from "./island-layout.ts";
 import { digRiverLakes, easeLakeShores, fillSinks } from "./lake-basins.ts";
+import { LegacyVegetation } from "./legacy-vegetation.ts";
 import { planMonuments } from "./monuments.ts";
 import { createRelief, islandPointAt, type Relief } from "./relief.ts";
 import { measureRockStrength } from "./rock-strength.ts";
@@ -55,6 +57,7 @@ export interface GeneratedWorld {
   crossings: readonly Crossing[];
   deposits: readonly Deposit[];
   dimensions: GridDimensions;
+  legacyFingerprint?: number;
   monuments: readonly Monument[];
   seed: number;
   shape: IslandShapeKind;
@@ -168,7 +171,8 @@ function bareOffIsland(ground: Uint8Array, coastDistance: Float32Array): void {
 export function generateWorld(
   seed: number,
   options: GenerationOptions = DEFAULT_GENERATION_OPTIONS,
-  onProgress: (progress: GenerationProgress) => void = ignore
+  onProgress: (progress: GenerationProgress) => void = ignore,
+  shouldCheckLegacyFingerprint = false
 ): GeneratedWorld {
   const grid = new WorldGrid(options.dimensions);
   const size = grid.cellsPerSide;
@@ -266,7 +270,9 @@ export function generateWorld(
 
   const reserved = cellMask(grid.cellCount, [...ruins.monuments, ...hydrology.features.springs]);
 
-  plantInitialVegetation(vegetation, grid, terrain, seed, reserved);
+  const legacy = shouldCheckLegacyFingerprint ? new LegacyVegetation(grid, terrain, seed, reserved) : undefined;
+
+  plantInitialVegetation(vegetation, grid, terrain, seed, reserved, legacy);
 
   for (const piece of ruins.pieces) {
     vegetation.add(piece);
@@ -277,7 +283,7 @@ export function generateWorld(
   exposeDeposits(terrain, vegetation, deposits);
   vegetation.discardChanges();
 
-  return {
+  const world: GeneratedWorld = {
     crossings,
     deposits,
     dimensions: options.dimensions,
@@ -288,4 +294,10 @@ export function generateWorld(
     vegetation,
     water: hydrology.features,
   };
+
+  if (legacy !== undefined) {
+    world.legacyFingerprint = generationFingerprint(world, legacy);
+  }
+
+  return world;
 }

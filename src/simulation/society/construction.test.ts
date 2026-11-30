@@ -28,7 +28,6 @@ function planUpgrade(): Upgrade {
   const tent = addShelter(harness, tribe, "tent", tribe.campX + 20, tribe.campZ);
 
   tent.progress = 1;
-  tribe.stock.stone = 10;
   tribe.stock.wood = 30;
   planConstruction(tribe, harness.context);
 
@@ -76,7 +75,6 @@ describe("construction planning", () => {
 
     teach(tribe, THROUGH_MINING, 2);
     tribe.stock.wood = 200;
-    tribe.stock.stone = 200;
     tribe.stock.clay = 200;
     tribe.stock.pottery = 20;
 

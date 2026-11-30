@@ -51,8 +51,6 @@ export class BlackHoleInflow {
       material = "wood";
     } else if (form === "conifer" || form === "broadleaf") {
       material = form;
-    } else if (form === "stone") {
-      material = "rock";
     }
 
     this.#keep(GROUND_SAMPLES, PLANT_SAMPLES, index, {
@@ -67,13 +65,13 @@ export class BlackHoleInflow {
 
   building(building: Building): void {
     const {
-      cost: { stone = 0, wood = 0 },
+      cost: { clay = 0, wood = 0 },
       footprint,
       role,
     } = BUILDINGS[building.kind];
     let material: InflowSource["material"] = "roof";
 
-    if (stone > wood) {
+    if (clay > wood) {
       material = "masonry";
     } else if (role === "shrine" || role === "enclosure" || role === "fire") {
       material = "wood";

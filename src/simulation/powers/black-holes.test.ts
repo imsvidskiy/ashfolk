@@ -153,7 +153,9 @@ describe("black-hole destruction", () => {
     expect(wave?.sources).toContainEqual(
       expect.objectContaining({ material: "roof", rotation: hut.rotation, x: -5, y: 100, z: 5 })
     );
-    expect(wave?.sources).not.toContainEqual(expect.objectContaining({ material: "rock", x: 15, z: 5 }));
+    expect(wave?.sources).not.toContainEqual(
+      expect.objectContaining({ size: world.vegetation.height[monument], x: 15, z: 5 })
+    );
     expect(world.vegetation.state[monument]).toBe(PlantState.Alive);
 
     simulation.runTicks(3);
@@ -202,13 +204,13 @@ describe("black-hole destruction", () => {
     expect(loaded.advance(0).effects).toEqual(original.advance(0).effects);
   });
 
-  it("lifts water from its sampled waterline and stone from the lakebed", () => {
+  it("lifts water from its waterline and submerged wood from the lakebed", () => {
     const simulation = createPowerSimulation();
     const { world } = simulation;
     const cell = world.grid.cellAt(5, 5);
 
     floodCells(world, [cell], 12);
-    plantInCell(world, cell, PlantSpecies.Boulder);
+    plantInCell(world, cell, PlantSpecies.DeadTree);
     simulation.usePower("black-hole", 5, 5, { duration: 5, radius: 10 });
 
     const wave = simulation.advance(0).effects.find((effect) => {
@@ -216,7 +218,7 @@ describe("black-hole destruction", () => {
     });
 
     expect(wave?.sources).toContainEqual(expect.objectContaining({ material: "water", x: 5, y: 112, z: 5 }));
-    expect(wave?.sources).toContainEqual(expect.objectContaining({ material: "rock", x: 5, y: 100, z: 5 }));
+    expect(wave?.sources).toContainEqual(expect.objectContaining({ material: "wood", x: 5, y: 100, z: 5 }));
   });
 
   it("captures animals across water and leaves no carcass", () => {

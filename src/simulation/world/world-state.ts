@@ -150,6 +150,7 @@ export class WorldState {
   readonly fields: SurfaceFields;
   readonly footingChanges = new RegionChangeTracker();
   readonly generationFingerprint: number;
+  readonly legacyFingerprint: number | undefined;
   readonly grid: WorldGrid;
   readonly groundChanges: RowChangeTracker;
   readonly heightChanges = new RegionChangeTracker();
@@ -177,6 +178,7 @@ export class WorldState {
 
   constructor(generated: GeneratedWorld) {
     this.generationFingerprint = generationFingerprint(generated);
+    this.legacyFingerprint = generated.legacyFingerprint;
     this.grid = new WorldGrid(generated.dimensions);
     this.seed = generated.seed;
     this.shape = generated.shape;
@@ -544,12 +546,12 @@ export class WorldState {
     this.refreshCanopy(cell);
   }
 
-  clearPlants(cell: number, includesStones: boolean): void {
+  clearPlants(cell: number): void {
     if (!this.vegetation.hasPlantsInCell(cell)) {
       return;
     }
 
-    this.vegetation.clearCell(cell, includesStones);
+    this.vegetation.clearCell(cell);
     this.refreshCanopy(cell);
   }
 
@@ -594,7 +596,7 @@ export class WorldState {
 
     for (const spring of water.springs) {
       for (const cell of spring.cells) {
-        this.clearPlants(cell, true);
+        this.clearPlants(cell);
       }
     }
   }

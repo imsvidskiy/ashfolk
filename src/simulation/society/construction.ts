@@ -253,7 +253,7 @@ function startBuilding(tribe: Tribe, plan: BuildingPlan, { pad, spot }: Lot, con
   tribe.buildings.constructionSiteId = site.id;
 
   for (const cell of footprintCells(context.world.grid, site.x, site.z, BUILDINGS[plan.kind].footprint + CLEARING)) {
-    context.world.clearPlants(cell, false);
+    context.world.clearPlants(cell);
   }
 
   if (pad !== null) {
@@ -326,7 +326,7 @@ function constructionMessage(tribe: Tribe, site: Building, context: SocietyConte
     case "palisade":
       return `${tribe.name} raised a palisade around the camp`;
     case "stoneWall":
-      return `${tribe.name} walled their village in stone`;
+      return `${tribe.name} enclosed their village with a masonry wall`;
     default:
       return `${tribe.name} built a ${BUILDINGS[site.kind].name.toLowerCase()}`;
   }

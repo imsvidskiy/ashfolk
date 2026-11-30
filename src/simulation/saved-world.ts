@@ -7,6 +7,7 @@ import { ISLAND_SHAPES } from "../world/island-shape.ts";
 import { INFLOW_MATERIALS } from "./effects.ts";
 import type { InitialWorld } from "./frame.ts";
 import { BOMB_FALL_TICKS, ORIGINAL_BOMB_FALL_TICKS } from "./powers/falling-bombs.ts";
+import { migrateSavedResources } from "./saved-resources.ts";
 import type { Simulation, SimulationSnapshot } from "./simulation.ts";
 import type { WorldState } from "./world/world-state.ts";
 
@@ -19,13 +20,7 @@ const FEWEST_TELLING_RIVER_POINTS = 50;
 const SHARE_OF_RIVER_ON_WATER = 0.9;
 const SPECIES_BY_NAME = new Map<string, number>(Object.entries(PlantSpecies));
 
-export const PLANT_SPECIES_NAMES: readonly string[] = [...SPECIES_BY_NAME]
-  .sort(([, first], [, second]) => {
-    return first - second;
-  })
-  .map(([name]) => {
-    return name;
-  });
+export const PLANT_SPECIES_NAMES = savedSpeciesNames();
 
 const OLDER_SAVE_PLANT_SPECIES = [
   "Spruce",
@@ -110,7 +105,7 @@ const snapshotShapeSchema = z.looseObject({
               .array(
                 z.object({
                   isFallen: z.boolean(),
-                  material: z.enum(INFLOW_MATERIALS),
+                  material: z.enum([...INFLOW_MATERIALS, "rock"]),
                   rotation: z.number(),
                   size: z.number().positive(),
                   x: z.number(),
@@ -228,14 +223,14 @@ export interface LoadedWorld {
   world: InitialWorld;
 }
 
-function speciesNamed(name: string): number {
-  const species = SPECIES_BY_NAME.get(name);
+function savedSpeciesNames(): readonly string[] {
+  const names = new Array<string>(Math.max(...SPECIES_BY_NAME.values()) + 1).fill("");
 
-  if (species === undefined) {
-    return MISSING_SPECIES;
+  for (const [name, index] of SPECIES_BY_NAME) {
+    names[index] = name;
   }
 
-  return species;
+  return names;
 }
 
 function doRiversFollowTerrain(world: WorldState): boolean {
@@ -265,56 +260,71 @@ function doRiversFollowTerrain(world: WorldState): boolean {
   return pointsOnWater >= SHARE_OF_RIVER_ON_WATER * pointCount;
 }
 
+function remapPlants<Plant extends { species: number }>(plants: readonly Plant[], indices: Int16Array): Plant[] {
+  return plants.flatMap((plant) => {
+    const species = indices[plant.species];
+
+    return species === MISSING_SPECIES ? [] : [{ ...plant, species }];
+  });
+}
+
 export function restoreSavedWorld(simulation: Simulation, state: SavedWorldState): void {
   const currentSpecies = new Int16Array(SPECIES_CODES).fill(MISSING_SPECIES);
 
   for (const [savedSpecies, name] of state.plantSpecies.entries()) {
-    currentSpecies[savedSpecies] = speciesNamed(name);
+    const index = SPECIES_BY_NAME.get(name);
+
+    if (index !== undefined) {
+      currentSpecies[savedSpecies] = index;
+    }
   }
 
   const { society, vegetationGrowth, world } = state.simulation;
-  const { species } = world.vegetation;
+  const species = world.vegetation.species.slice();
   const missing: number[] = [];
+  const hadLooseStones = state.plantSpecies.includes("Boulder");
 
   for (let plant = 0; plant < world.vegetation.count; plant += 1) {
-    if (currentSpecies[species[plant]] === MISSING_SPECIES) {
+    const index = currentSpecies[species[plant]];
+    const isBrokenPiece =
+      (index === PlantSpecies.Cairn || index === PlantSpecies.Menhir) && world.vegetation.bornDay[plant] >= 0;
+
+    if (index === MISSING_SPECIES || (hadLooseStones && isBrokenPiece)) {
       missing.push(plant);
-      species[plant] = PlantSpecies.Boulder;
+      species[plant] = PlantSpecies.Cairn;
     } else {
-      species[plant] = currentSpecies[species[plant]];
+      species[plant] = index;
     }
   }
 
-  vegetationGrowth.nursery.seedlings = vegetationGrowth.nursery.seedlings
-    .filter((seedling) => {
-      return currentSpecies[seedling.species] !== MISSING_SPECIES;
-    })
-    .map((seedling) => {
-      return { ...seedling, species: currentSpecies[seedling.species] };
+  const seedlings = remapPlants(vegetationGrowth.nursery.seedlings, currentSpecies);
+  const tribes = society.tribes.map((tribe) => {
+    const plots = tribe.plots.map((plot) => {
+      return { ...plot, spots: remapPlants(plot.spots, currentSpecies) };
     });
 
-  for (const tribe of society.tribes) {
-    for (const plot of tribe.plots) {
-      plot.spots = plot.spots.filter((spot) => {
-        return currentSpecies[spot.species] !== MISSING_SPECIES;
-      });
+    return { ...tribe, plots };
+  });
+  const snapshot: SimulationSnapshot = {
+    ...state.simulation,
+    society: { ...society, tribes },
+    vegetationGrowth: { ...vegetationGrowth, nursery: { ...vegetationGrowth.nursery, seedlings } },
+    world: { ...world, vegetation: { ...world.vegetation, species } },
+  };
 
-      for (const spot of plot.spots) {
-        spot.species = currentSpecies[spot.species];
-      }
-    }
-  }
-
-  simulation.restore(state.simulation);
+  simulation.restore(migrateSavedResources(snapshot));
 
   for (const plant of missing) {
-    simulation.world.removePlant(plant);
+    simulation.world.vegetation.remove(plant);
   }
 }
 
 export function hasLandChanged(simulation: Simulation, state: SavedWorldState): boolean {
   if (state.generationFingerprint !== null) {
-    return state.generationFingerprint !== simulation.world.generationFingerprint;
+    return (
+      state.generationFingerprint !== simulation.world.generationFingerprint &&
+      state.generationFingerprint !== simulation.world.legacyFingerprint
+    );
   }
 
   return !doRiversFollowTerrain(simulation.world);

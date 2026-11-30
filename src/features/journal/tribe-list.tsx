@@ -29,7 +29,6 @@ function highlights(tribe: TribeSummary): StockHighlight[] {
   const shown: StockHighlight[] = [
     { amount: food, icon: RESOURCE_ICONS.grain, name: "Food" },
     { amount: stock.wood, icon: RESOURCE_ICONS.wood, name: RESOURCES.wood.name },
-    { amount: stock.stone, icon: RESOURCE_ICONS.stone, name: RESOURCES.stone.name },
   ];
 
   if (metal !== undefined) {

@@ -8,7 +8,7 @@ const CLAIM_FRICTION_PER_DAY = 24;
 const RANGE_FRICTION_PER_DAY = 13;
 const TRESPASS_PER_DAY = 34;
 const POACHING_FACTOR = 2;
-const WORK_JOBS: ReadonlySet<JobKind> = new Set(["chop", "fish", "gather", "hunt", "quarry"]);
+const WORK_JOBS: ReadonlySet<JobKind> = new Set(["chop", "fish", "gather", "hunt"]);
 
 function trespass(
   person: Person,

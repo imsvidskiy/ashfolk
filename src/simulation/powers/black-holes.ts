@@ -3,7 +3,12 @@ import { isTreeSpecies } from "../../content/plants.ts";
 import { lerp } from "../../shared/math.ts";
 import { NO_PLANT } from "../../world/vegetation-store.ts";
 import type { Mover } from "../agents/movement.ts";
-import { BLACK_HOLE_CORE_SHARE, type BlackHoleEffect, type BlackHoleInflowEffect } from "../effects.ts";
+import {
+  BLACK_HOLE_CORE_SHARE,
+  type BlackHoleEffect,
+  type BlackHoleInflowEffect,
+  INFLOW_MATERIALS,
+} from "../effects.ts";
 import { shiftBlackHoleTerrain, visitBlackHoleFaults } from "./black-hole-faults.ts";
 import { BlackHoleInflow } from "./black-hole-inflow.ts";
 import type { PowerServices } from "./power-handler.ts";
@@ -77,7 +82,7 @@ function consumeCell(services: PowerServices, samples: BlackHoleInflow, cell: nu
     samples.plant(plant);
   }
 
-  world.clearPlants(cell, true);
+  world.clearPlants(cell);
   fire.douse(cell, 1);
 
   if (!(world.isWater(cell) || world.isPool(cell))) {
@@ -193,18 +198,23 @@ export class BlackHoleSystem {
       }
     }
 
-    for (const hole of holes) {
+    for (const saved of holes) {
+      const hole = structuredClone(saved);
       const { wellId = identifiers.next() } = hole;
 
       const elapsedSeconds = hole.effect.durationSeconds - hole.remaining;
 
-      this.#holes.push({ ...structuredClone(hole), wellId });
+      this.#holes.push({ ...hole, wellId });
       effects.add({ ...hole.effect, elapsedSeconds, wellId });
 
       if (hole.inflow !== undefined) {
+        hole.inflow.sources = hole.inflow.sources.filter((source) => {
+          return INFLOW_MATERIALS.includes(source.material);
+        });
+
         const age = elapsedSeconds - hole.inflow.startedAt;
 
-        if (age < hole.inflow.durationSeconds) {
+        if (age < hole.inflow.durationSeconds && hole.inflow.sources.length > 0) {
           effects.add({ ...hole.inflow, elapsedSeconds: age, wellId });
         }
       }

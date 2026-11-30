@@ -90,7 +90,7 @@ describe("effect view", () => {
       holeDuration: 6,
       kind: "black-hole-inflow",
       radius: 100,
-      sources: [{ isFallen: false, material: "rock", rotation: 1, size: 7, x: 15, y: 20, z: 5 }],
+      sources: [{ isFallen: false, material: "wood", rotation: 1, size: 7, x: 15, y: 20, z: 5 }],
       startedAt: 4.8,
       surfaceY: 20,
       wellId: 1,

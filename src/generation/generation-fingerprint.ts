@@ -1,4 +1,5 @@
 import { clamp } from "../shared/math.ts";
+import type { LegacyVegetation } from "./legacy-vegetation.ts";
 import type { GeneratedWorld } from "./world-generator.ts";
 
 const MULTIPLIER = 0x01_00_01_93;
@@ -41,7 +42,7 @@ function mixedAll(hash: number, values: ArrayLike<number>, count = values.length
   return next;
 }
 
-export function generationFingerprint(world: GeneratedWorld): number {
+export function generationFingerprint(world: GeneratedWorld, legacy?: LegacyVegetation): number {
   const { crossings, deposits, monuments, terrain, vegetation, water } = world;
 
   const features = [
@@ -83,7 +84,25 @@ export function generationFingerprint(world: GeneratedWorld): number {
   }
 
   for (const channel of FINGERPRINT_PLANT_CHANNELS) {
-    hash = mixedAll(hash, vegetation[channel], vegetation.count);
+    if (legacy === undefined) {
+      hash = mixedAll(hash, vegetation[channel], vegetation.count);
+      continue;
+    }
+
+    const count = Math.min(vegetation.count + legacy.placements.length, vegetation[channel].length);
+    hash = mixed(hash, count);
+    let stones = 0;
+
+    for (let index = 0; index < count; index += 1) {
+      const placement = legacy.placements[stones];
+
+      if (placement !== undefined && placement.index === index) {
+        hash = mixed(hash, placement[channel]);
+        stones += 1;
+      } else {
+        hash = mixed(hash, vegetation[channel][index - stones]);
+      }
+    }
   }
 
   const fingerprint = mixedAll(hash, features);

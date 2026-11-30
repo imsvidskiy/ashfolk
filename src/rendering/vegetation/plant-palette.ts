@@ -27,7 +27,6 @@ const FOLIAGE_KEYS: Readonly<Record<PlantSpeciesIndex, readonly FoliageKey[]>> =
   [PlantSpecies.Arch]: STONEWORK,
   [PlantSpecies.Birch]: deciduous(0x6f_a8_40, 0xe0_b0_36),
   [PlantSpecies.Blueberry]: berryBush(0x4c_7a_44, 0xb4_30_28),
-  [PlantSpecies.Boulder]: STONEWORK,
   [PlantSpecies.Bush]: deciduous(0x4f_86_34, 0xa8_52_2a),
   [PlantSpecies.Cactus]: evergreen(0x4f_8a_4a, 0x4a_7c_46),
   [PlantSpecies.Cairn]: STONEWORK,
@@ -46,7 +45,6 @@ const FOLIAGE_KEYS: Readonly<Record<PlantSpeciesIndex, readonly FoliageKey[]>> =
   [PlantSpecies.PlumTree]: fruitTree(0xf4_e2_e8, 0x55_80_3a, 0xa4_4c_38),
   [PlantSpecies.Poplar]: deciduous(0x5a_92_38, 0xe2_c0_38),
   [PlantSpecies.Raspberry]: berryBush(0x5c_8e_3a, 0xb0_8a_2e),
-  [PlantSpecies.Sandstone]: STONEWORK,
   [PlantSpecies.Spruce]: evergreen(0x2c_56_38, 0x27_48_3a),
   [PlantSpecies.Willow]: deciduous(0x82_a8_44, 0xbc_b0_46),
 };

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { PlantSpecies } from "../content/plants.ts";
 import { ignore } from "../shared/ignore.ts";
 import { PlantState } from "../world/vegetation-store.ts";
 import type { RiverPoint } from "../world/water.ts";
@@ -61,6 +62,111 @@ function warnsWithRiverPoints(wetPoints: number, dryPoints: number): boolean {
 
   return hasLandChanged(simulation, state);
 }
+
+describe("loading old tribe inventories", () => {
+  it("converts stored stone, deliveries and flint equipment to wood", () => {
+    const original = generateSimulation();
+
+    original.populate();
+
+    const state = savedState(original);
+    const { people, tribes } = state.simulation.society;
+    const [person] = people;
+    const [tribe] = tribes;
+
+    const legacy = savedWorldStateSchema.parse({
+      ...state,
+      simulation: {
+        ...state.simulation,
+        society: {
+          ...state.simulation.society,
+          people: [
+            {
+              ...person,
+              carrying: { amount: 5, item: "stone", resource: "stone" },
+              weapon: { kind: "spear", material: "stone" },
+            },
+            ...people.slice(1),
+          ],
+          tribes: [
+            {
+              ...tribe,
+              armory: "stone",
+              lastScarcity: { ...tribe.lastScarcity, stone: 8 },
+              stock: { ...tribe.stock, stone: 13 },
+              tools: "stone",
+            },
+            ...tribes.slice(1),
+          ],
+        },
+      },
+    });
+    const savedPerson = structuredClone(legacy.simulation.society.people[0]);
+    const savedTribe = structuredClone(legacy.simulation.society.tribes[0]);
+    const loaded = generateSimulation();
+
+    restoreSavedWorld(loaded, legacy);
+
+    expect(legacy.simulation.society.people[0]).toEqual(savedPerson);
+    expect(legacy.simulation.society.tribes[0]).toEqual(savedTribe);
+
+    const camp = loaded.society.findTribe(tribe.id);
+    const carrier = loaded.society.findPerson(person.id);
+
+    expect(camp?.stock).toEqual({ ...tribe.stock, wood: tribe.stock.wood + 13 });
+    expect(camp?.lastScarcity).toEqual(tribe.lastScarcity);
+    expect(camp?.tools).toBe("wood");
+    expect(camp?.armory).toBe("wood");
+    expect(carrier?.carrying).toEqual({ amount: 5, item: "wood", resource: "wood" });
+    expect(carrier?.weapon).toEqual({ kind: "spear", material: "wood" });
+  });
+
+  it("converts loot in an active raid and lets the same save be loaded twice", () => {
+    const original = generateSimulation();
+
+    original.populate();
+
+    const [attacker, defender] = original.society.tribes();
+
+    attacker.stock.meat = 200;
+    original.rivalry.campaigns.launch(attacker, defender, original.services);
+
+    const state = savedState(original);
+    const { rivalry } = state.simulation;
+    const [raid] = rivalry.raids;
+    const [raider, ...otherRaiders] = rivalry.raiders === undefined ? [] : rivalry.raiders;
+
+    if (raider === undefined || raid === undefined) {
+      throw new Error("Expected an active raid");
+    }
+
+    const legacy = savedWorldStateSchema.parse({
+      ...state,
+      simulation: {
+        ...state.simulation,
+        rivalry: {
+          ...rivalry,
+          raiders: [{ ...raider, loot: { ...raider.loot, stone: 3 } }, ...otherRaiders],
+          raids: [{ ...raid, loot: { ...raid.loot, stone: 2 } }],
+        },
+      },
+    });
+    const savedRaids = structuredClone(legacy.simulation.rivalry);
+    const savedPeople = structuredClone(legacy.simulation.society.people);
+    const loaded = generateSimulation();
+
+    for (let load = 0; load < 2; load += 1) {
+      restoreSavedWorld(loaded, legacy);
+
+      const restored = snapshotOf(loaded).rivalry;
+
+      expect(restored.raids[0].loot).toEqual({ ...raid.loot, wood: raid.loot.wood + 2 });
+      expect(restored.raiders?.[0].loot).toEqual({ ...raider.loot, wood: raider.loot.wood + 3 });
+      expect(legacy.simulation.rivalry).toEqual(savedRaids);
+      expect(legacy.simulation.society.people).toEqual(savedPeople);
+    }
+  });
+});
 
 describe("loading a world whose land grows differently now", () => {
   it("loads a save of the same generation without a warning", () => {
@@ -142,6 +248,31 @@ describe("saved worlds", () => {
     expect(loaded.advance(0).effects).toContainEqual(expect.objectContaining({ dropId: 9, kind: "nuclear-cloud" }));
   });
 
+  it("discards loose rock debris when restoring an active black hole", () => {
+    const original = generateSimulation();
+
+    original.usePower("black-hole", 0, 0, { duration: 6, radius: 100 });
+
+    const state = savedState(original);
+    const hole = state.simulation.blackHoles?.[0];
+    const inflow = hole?.inflow;
+
+    if (inflow === undefined || inflow.sources.length === 0) {
+      throw new Error("Expected a black hole with debris");
+    }
+
+    const sources = [...inflow.sources, { ...inflow.sources[0], material: "rock" }];
+    const legacy = savedWorldStateSchema.parse({
+      ...state,
+      simulation: { ...state.simulation, blackHoles: [{ ...hole, inflow: { ...inflow, sources } }] },
+    });
+    const loaded = generateSimulation();
+
+    restoreSavedWorld(loaded, legacy);
+
+    expect(snapshotOf(loaded).blackHoles?.[0]?.inflow?.sources).toEqual(inflow.sources);
+  });
+
   it("finds each plant species by name when the list order changes", () => {
     const original = generateSimulation();
     const state = savedState(original);
@@ -175,6 +306,47 @@ describe("saved worlds", () => {
 
     expect(loaded.world.vegetation.state[plant]).toBe(PlantState.Removed);
     expect(loaded.world.vegetation.aliveCount).toBe(original.world.vegetation.aliveCount - 1);
+  });
+
+  it.each(["named", "unnamed"])("removes retired stones in place from %s plant tables", (format) => {
+    const state = savedState(generateSimulation());
+    const lastNames = [...PLANT_SPECIES_NAMES];
+
+    lastNames[8] = "Boulder";
+    lastNames[15] = "Sandstone";
+
+    const legacy = savedWorldStateSchema.parse({ ...state, plantSpecies: format === "named" ? lastNames : undefined });
+    const { vegetation } = legacy.simulation.world;
+    const names = legacy.plantSpecies;
+
+    for (let plant = 0; plant < vegetation.count; plant += 1) {
+      vegetation.species[plant] = names.indexOf(PLANT_SPECIES_NAMES[vegetation.species[plant]]);
+    }
+
+    vegetation.species.set([
+      names.indexOf("Boulder"),
+      names.indexOf("Palm"),
+      names.indexOf("Sandstone"),
+      names.indexOf("Cairn"),
+      names.indexOf("Cairn"),
+    ]);
+    vegetation.bornDay[3] = -999;
+    vegetation.bornDay[4] = 3;
+
+    const loaded = generateSimulation();
+
+    for (let load = 0; load < 2; load += 1) {
+      restoreSavedWorld(loaded, legacy);
+
+      expect(loaded.world.vegetation.state.slice(0, 5)).toEqual(
+        Uint8Array.of(PlantState.Removed, PlantState.Alive, PlantState.Removed, PlantState.Alive, PlantState.Removed)
+      );
+      expect(loaded.world.vegetation.aliveCount).toBe(vegetation.aliveCount - 3);
+      expect(loaded.world.vegetation.species[3]).toBe(PlantSpecies.Cairn);
+      expect(loaded.world.vegetation.species[1]).toBe(PlantSpecies.Palm);
+      expect(loaded.world.vegetation.x[1]).toBe(vegetation.x[1]);
+      expect(loaded.world.vegetation.z[1]).toBe(vegetation.z[1]);
+    }
   });
 
   it("reads saves made before plant species were named", () => {

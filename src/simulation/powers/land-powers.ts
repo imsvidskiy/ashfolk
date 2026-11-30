@@ -204,7 +204,7 @@ function paintCell(world: WorldState, cell: number, ground: GroundIndex): void {
   world.setGround(cell, ground);
 
   if (groundDefinition(ground).fuel === 0) {
-    world.clearPlants(cell, false);
+    world.clearPlants(cell);
     world.fields.fire[cell] = 0;
   }
 
