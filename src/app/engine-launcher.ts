@@ -1,7 +1,6 @@
 import type { ComponentType } from "react";
 import { readSavedWorld } from "../features/saves/save-database.ts";
 import { useSavesStore } from "../features/saves/saves-store.ts";
-import type { EngineHandle } from "../game/engine-handle.ts";
 import { readFilming } from "../game/filming.ts";
 import type { GameEngine } from "../game/game-engine.ts";
 import type { GameSession } from "../game/game-session.ts";
@@ -9,25 +8,14 @@ import type { WorldSource } from "../game/open-session.ts";
 import {
   DEFAULT_GENERATION_OPTIONS,
   type GenerationProgress,
-  type GenerationStage,
   type IslandSketch,
 } from "../generation/generation-options.ts";
 import { toError } from "../shared/errors.ts";
 import { ignore } from "../shared/ignore.ts";
 import { islandDimensions, islandSizeOf } from "../world/island-size.ts";
+import { type EngineStatus, type LoadingStage, WAKING_STATUS } from "./engine-status.ts";
 import type { LaunchOptions } from "./launch-options.ts";
 import type { WorldChoice } from "./launch-store.ts";
-
-export type LoadingStage = GenerationStage | "lighting" | "waking";
-
-export type EngineStatus =
-  | { readonly engine: EngineHandle; readonly kind: "ready" }
-  | { readonly kind: "failed"; readonly message: string }
-  | { readonly kind: "graphicsLost"; readonly saved: Promise<unknown> }
-  | { readonly island: IslandSketch | null; readonly kind: "loading"; readonly stage: LoadingStage }
-  | { readonly kind: "stopped"; readonly message: string };
-
-export const WAKING_STATUS: EngineStatus = { island: null, kind: "loading", stage: "waking" };
 
 type EngineStatusListener = (status: EngineStatus) => void;
 

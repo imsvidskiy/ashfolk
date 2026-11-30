@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useSavesStore } from "../features/saves/saves-store.ts";
-import { type EngineStatus, reportGraphicsLost } from "./engine-launcher.ts";
+import { reportGraphicsLost } from "./engine-launcher.ts";
+import type { EngineStatus } from "./engine-status.ts";
 
 const initialSaves = useSavesStore.getState();
 

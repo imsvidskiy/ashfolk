@@ -6,7 +6,8 @@ import type { GameSession } from "../game/game-session.ts";
 import type { GenerationProgress } from "../generation/generation-options.ts";
 import { ignore } from "../shared/ignore.ts";
 import { islandSizeOf } from "../world/island-size.ts";
-import { EngineLauncher, type EngineStatus, worldSourceFor } from "./engine-launcher.ts";
+import { EngineLauncher, worldSourceFor } from "./engine-launcher.ts";
+import type { EngineStatus } from "./engine-status.ts";
 import { createWorldId, type LaunchOptions } from "./launch-options.ts";
 
 const { openSession, startEngine } = vi.hoisted(() => {

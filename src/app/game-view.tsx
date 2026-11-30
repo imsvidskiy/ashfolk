@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
-import { EngineLauncher, WAKING_STATUS } from "./engine-launcher.ts";
+import { EngineLauncher } from "./engine-launcher.ts";
+import { WAKING_STATUS } from "./engine-status.ts";
 import { useEngineStore } from "./engine-store.ts";
 import { useLaunchStore, type WorldLaunch } from "./launch-store.ts";
 

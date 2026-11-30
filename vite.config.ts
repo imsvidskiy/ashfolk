@@ -117,6 +117,7 @@ export default defineConfig({
             instances: [{ browser: "chromium" }],
             provider: playwright({ launchOptions: createChromiumLaunchOptions() }),
           },
+          fileParallelism: false,
           include: ["src/**/*.browser.test.ts", "src/**/*.test.tsx"],
           name: "browser",
           setupFiles: ["src/features/testing/browser-setup.ts"],
