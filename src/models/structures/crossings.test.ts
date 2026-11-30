@@ -1,26 +1,18 @@
-import { describe, expect, it, it as test } from "vitest";
+import { describe, expect, it } from "vitest";
 import { MaterialSlot } from "../materials.ts";
 import { type MeshData, triangleCount, vertexCount } from "../mesh/mesh-data.ts";
 import { highestOpenEdge, meshProblems } from "../testing/mesh-checks.ts";
 import { loosePieces } from "../testing/mesh-connectivity.ts";
 import {
   buildFallenLogs,
-  buildSteppingStones,
   CROSSING_DETAIL_LEVELS,
-  type CrossingDetailLevel,
   FALLEN_LOG_LENGTHS,
   FALLEN_LOG_ROOT_RADIUS,
   FALLEN_LOG_VARIANTS,
   fallenLogVariant,
-  STEPPING_STONE_HEIGHT,
 } from "./crossings.ts";
 
 const GROUND_LEVEL = 0.05;
-
-const MODELS: readonly (readonly [string, (level: CrossingDetailLevel) => MeshData[]])[] = [
-  ["stepping stones", buildSteppingStones],
-  ["fallen logs", buildFallenLogs],
-];
 
 function averageTriangles(meshes: readonly MeshData[]): number {
   return (
@@ -56,26 +48,26 @@ function shareOfSlot(mesh: MeshData, slot: number, beyond = Number.NEGATIVE_INFI
   return matching / count;
 }
 
-describe.each(MODELS)("%s", (_name, build) => {
-  test("builds clean variants at every level of detail", () => {
+describe("fallen logs", () => {
+  it("builds clean variants at every level of detail", () => {
     for (const level of CROSSING_DETAIL_LEVELS) {
-      for (const mesh of build(level)) {
+      for (const mesh of buildFallenLogs(level)) {
         expect(meshProblems(mesh)).toEqual([]);
       }
     }
   });
 
-  test("closes every variant everywhere above the ground", () => {
+  it("closes every variant everywhere above the ground", () => {
     for (const level of CROSSING_DETAIL_LEVELS) {
-      for (const [variant, mesh] of build(level).entries()) {
+      for (const [variant, mesh] of buildFallenLogs(level).entries()) {
         expect(highestOpenEdge(mesh), `${level} variant ${variant}`).toBeLessThan(GROUND_LEVEL);
       }
     }
   });
 
-  test("keeps every part of every variant attached to the ground", () => {
+  it("keeps every part of every variant attached to the ground", () => {
     for (const level of CROSSING_DETAIL_LEVELS) {
-      for (const [variant, mesh] of build(level).entries()) {
+      for (const [variant, mesh] of buildFallenLogs(level).entries()) {
         const detached = loosePieces(mesh);
 
         expect(detached, `${level} variant ${variant}`).toEqual([]);
@@ -83,34 +75,18 @@ describe.each(MODELS)("%s", (_name, build) => {
     }
   });
 
-  test("spends fewer triangles further away", () => {
-    expect(averageTriangles(build("medium"))).toBeLessThan(averageTriangles(build("high")));
-    expect(averageTriangles(build("low"))).toBeLessThan(averageTriangles(build("medium")));
+  it("spends fewer triangles further away", () => {
+    expect(averageTriangles(buildFallenLogs("medium"))).toBeLessThan(averageTriangles(buildFallenLogs("high")));
+    expect(averageTriangles(buildFallenLogs("low"))).toBeLessThan(averageTriangles(buildFallenLogs("medium")));
   });
 
-  test("gives the same model for the same variant", () => {
-    const [first] = build("medium");
-    const [again] = build("medium");
+  it("gives the same model for the same variant", () => {
+    const [first] = buildFallenLogs("medium");
+    const [again] = buildFallenLogs("medium");
 
     expect(again.positions).toEqual(first.positions);
   });
-});
 
-describe("stepping stones", () => {
-  it("stand on the riverbed and reach their full height with a flat, worn top", () => {
-    for (const stone of buildSteppingStones("high")) {
-      const width = stone.bounds.maximum[0] - stone.bounds.minimum[0];
-
-      expect(stone.bounds.minimum[1]).toBeCloseTo(0, 2);
-      expect(stone.bounds.maximum[1]).toBeCloseTo(STEPPING_STONE_HEIGHT, 1);
-      expect(width).toBeGreaterThan(0.7);
-      expect(width).toBeLessThan(1.4);
-      expect(shareOfSlot(stone, MaterialSlot.PaleStone)).toBeGreaterThan(0.05);
-    }
-  });
-});
-
-describe("fallen logs", () => {
   it("rest on the ground from the root to the broken tip", () => {
     for (const [variant, log] of buildFallenLogs("high").entries()) {
       const length = FALLEN_LOG_LENGTHS[variant % FALLEN_LOG_LENGTHS.length];

@@ -60,7 +60,6 @@ export interface VegetationSnapshot extends VegetationBuffers {
   cell: Int32Array;
   freeSlots: Int32Array;
   nextInCell: Int32Array;
-  wear: Uint8Array;
 }
 
 type DeadState = typeof PlantState.Burnt | typeof PlantState.Fallen;
@@ -101,7 +100,6 @@ export class VegetationStore implements VegetationChannels {
   readonly seed: Float32Array;
   readonly species: Uint8Array;
   readonly state: Uint8Array;
-  readonly wear: Uint8Array;
   readonly x: Float32Array;
   readonly z: Float32Array;
   #aliveCount = 0;
@@ -125,7 +123,6 @@ export class VegetationStore implements VegetationChannels {
     this.fruit = new Float32Array(capacity);
     this.species = new Uint8Array(capacity);
     this.state = new Uint8Array(capacity).fill(PlantState.Removed);
-    this.wear = new Uint8Array(capacity);
     this.cell = new Int32Array(capacity).fill(NO_PLANT);
     this.#nextInCell = new Int32Array(capacity).fill(NO_PLANT);
     this.#firstInCell = new Int32Array(grid.cellCount).fill(NO_PLANT);
@@ -154,7 +151,6 @@ export class VegetationStore implements VegetationChannels {
     this.bornDay[index] = placement.bornDay;
     this.species[index] = placement.species;
     this.state[index] = PlantState.Alive;
-    this.wear[index] = 0;
     this.fruit[index] = this.#givesBerries(index) ? 1 : 0;
     this.#linkToCell(index, this.#grid.cellAt(placement.x, placement.z));
     this.#aliveCount += 1;
@@ -283,16 +279,6 @@ export class VegetationStore implements VegetationChannels {
     return expired;
   }
 
-  wearDown(index: number): number {
-    if (this.state[index] !== PlantState.Alive) {
-      return 0;
-    }
-
-    this.wear[index] += 1;
-
-    return this.wear[index];
-  }
-
   isAlive(index: number): boolean {
     return this.state[index] === PlantState.Alive;
   }
@@ -344,11 +330,11 @@ export class VegetationStore implements VegetationChannels {
     return burnt;
   }
 
-  clearCell(cell: number, includesStones: boolean): void {
+  clearCell(cell: number): void {
     for (const index of this.plantsInCell(cell)) {
       const { form } = plantSpeciesDefinition(this.species[index]);
 
-      if (form !== "monument" && (includesStones || form !== "stone")) {
+      if (form !== "monument") {
         this.remove(index);
       }
     }
@@ -449,7 +435,6 @@ export class VegetationStore implements VegetationChannels {
       cell: this.cell.slice(0, count),
       freeSlots: Int32Array.from(this.#freeSlots),
       nextInCell: this.#nextInCell.slice(0, count),
-      wear: this.wear.slice(0, count),
     };
   }
 
@@ -468,8 +453,6 @@ export class VegetationStore implements VegetationChannels {
     this.state.fill(PlantState.Removed, count);
     this.#burntDay.fill(0);
     this.#burntDay.set(snapshot.burntDay);
-    this.wear.fill(0);
-    this.wear.set(snapshot.wear);
     this.cell.fill(NO_PLANT);
     this.cell.set(snapshot.cell);
     this.#nextInCell.fill(NO_PLANT);

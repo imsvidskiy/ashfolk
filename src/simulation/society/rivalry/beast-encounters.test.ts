@@ -13,7 +13,7 @@ import { animalFoe } from "./foes.ts";
 const NIGHT = 0.9;
 const NOON = 0.5;
 const BOLD = worldRulesSchema.parse({ nature: { beastBoldness: 3 } });
-const SPEAR: CarriedWeapon = { kind: "spear", material: "stone" };
+const SPEAR: CarriedWeapon = { kind: "spear", material: "wood" };
 const WOLF_ATTACK_STORY = /^beast: Wolves attacked .+ of the .+ Clan/u;
 const TRAMPLE_STORY = /^beast: A mammoth trampled .+ of the .+ Clan/u;
 const GORE_STORY = /^beast: A stag gored .+ to death/u;

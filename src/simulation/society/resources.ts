@@ -1,4 +1,3 @@
-import { Ground } from "../../content/grounds.ts";
 import { distanceSquared, FULL_TURN } from "../../shared/math.ts";
 import type { RandomSource } from "../../shared/random.ts";
 import { NO_PLANT } from "../../world/vegetation-store.ts";
@@ -7,8 +6,6 @@ import type { Waypoint } from "../agents/navigation.ts";
 import type { WorldState } from "../world/world-state.ts";
 
 export const HOT_GROUND = 0.03;
-const QUARRY_SLOPE = 0.9;
-const CLIFF_SLOPE = 1.1;
 const FISHING_DEPTH = 0.6;
 const SHORE_ATTEMPTS = 40;
 const CLOSEST_SHORE = 20;
@@ -89,54 +86,6 @@ function searchCell(world: WorldState, cell: number, search: PlantSearch, neares
       nearest.plant = plant;
     }
   }
-}
-
-export function nearestQuarry(world: WorldState, x: number, z: number, radius: number): Waypoint | null {
-  const { grid } = world;
-
-  const centerColumn = grid.columnAt(x);
-  const centerRow = grid.rowAt(z);
-
-  const ringCount = Math.ceil(radius / grid.cellSize);
-
-  for (let ring = 2; ring <= ringCount; ring += 2) {
-    for (let step = 0; step < ring * 4; step += 1) {
-      const angle = (step / (ring * 4)) * FULL_TURN;
-
-      const column = centerColumn + Math.round(Math.cos(angle) * ring);
-      const row = centerRow + Math.round(Math.sin(angle) * ring);
-
-      if (isQuarry(world, column, row)) {
-        return { x: grid.centerX(column), z: grid.centerZ(row) };
-      }
-    }
-  }
-
-  return null;
-}
-
-function isQuarry(world: WorldState, column: number, row: number): boolean {
-  const { grid } = world;
-
-  if (column < 1 || row < 1 || column >= grid.cellsPerSide - 1 || row >= grid.cellsPerSide - 1) {
-    return false;
-  }
-
-  const cell = grid.index(column, row);
-
-  if (world.isWater(cell) || world.slope(cell) > QUARRY_SLOPE) {
-    return false;
-  }
-
-  const ground = world.terrain.ground[cell];
-
-  if (ground === Ground.Rock || ground === Ground.RedRock) {
-    return true;
-  }
-
-  return ORTHOGONAL_STEPS.some(([columnStep, rowStep]) => {
-    return world.slope(grid.index(column + columnStep, row + rowStep)) > CLIFF_SLOPE;
-  });
 }
 
 export function nearestShore(

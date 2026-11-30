@@ -173,7 +173,7 @@ describe("tribe details", () => {
       children: 3,
       deaths: 1,
       population: 7,
-      stock: createStock({ berries: 12.4, grain: 20, stone: 3, wood: 8.6 }),
+      stock: createStock({ berries: 12.4, clay: 3, grain: 20, wood: 8.6 }),
     });
 
     const screen = await renderTribe(summary);

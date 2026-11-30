@@ -1,36 +1,23 @@
-import { Matrix4, Vector3 } from "three";
+import { Vector3 } from "three";
 import { FULL_TURN, HALF_TURN, lerp, smoothstep } from "../../shared/math.ts";
 import { createVolumeNoise } from "../../shared/noise.ts";
 import { createRandom, type RandomSource } from "../../shared/random.ts";
-import { LOG_TAPER, STEPPING_STONE_VARIANTS } from "../../world/crossings.ts";
+import { LOG_TAPER } from "../../world/crossings.ts";
 import { MaterialSlot, type MaterialSlotIndex } from "../materials.ts";
 import { MeshBuilder, type SurfacePoint } from "../mesh/mesh-builder.ts";
-import { boundsOf, type MeshData } from "../mesh/mesh-data.ts";
+import type { MeshData } from "../mesh/mesh-data.ts";
 import { deformShape, facetShape, type Shape } from "../mesh/shape.ts";
 import { cone, icosphere } from "../mesh/shapes.ts";
 import { segmentTransform, type Triple, transformOf } from "../mesh/transforms.ts";
 import { type TubePoint, tube } from "../mesh/tubes.ts";
-import { chiseledStone, groundShade, weatheredSlot } from "../stones.ts";
 
 export const CROSSING_DETAIL_LEVELS: readonly CrossingDetailLevel[] = ["high", "medium", "low"];
-export const STEPPING_STONE_HEIGHT = 1;
-export const STONE_WIDTH = 1.05;
 export const FALLEN_LOG_LENGTHS: readonly number[] = [20, 27];
 export const FALLEN_LOG_VARIANTS = 4;
 export const FALLEN_LOG_ROOT_RADIUS = 0.4;
 
 const WOOD_NOISE = createVolumeNoise(createRandom(7310));
 const SUBDIVISIONS: Readonly<Record<CrossingDetailLevel, number>> = { high: 2, low: 0, medium: 1 };
-const STONE_RADIUS = 0.6;
-
-const STONE_SHAPES: readonly (readonly [number, number])[] = [
-  [1.12, 0.86],
-  [0.96, 1],
-  [1.22, 0.8],
-  [0.9, 0.94],
-];
-
-const WORN_TOP = 0.82;
 
 const TRUNK_SEGMENTS: Readonly<Record<CrossingDetailLevel, number>> = { high: 28, low: 6, medium: 14 };
 const TRUNK_SIDES: Readonly<Record<CrossingDetailLevel, number>> = { high: 12, low: 5, medium: 8 };
@@ -51,55 +38,6 @@ interface LogShape {
   readonly bend: number;
   readonly length: number;
   readonly random: RandomSource;
-}
-
-function stoneSlot(seed: number): (point: SurfacePoint) => MaterialSlotIndex {
-  const weathered = weatheredSlot({ base: MaterialSlot.Stone, frost: 0, lichen: 0.26, moss: 0, seed });
-
-  return (point) => {
-    return point.normal.y > WORN_TOP ? MaterialSlot.PaleStone : weathered(point);
-  };
-}
-
-function steppingStone(variant: number, level: CrossingDetailLevel): MeshData {
-  const random = createRandom(9100 + variant * 31);
-  const [stretchX, stretchZ] = STONE_SHAPES[variant % STONE_SHAPES.length];
-
-  const shape = chiseledStone(
-    random,
-    {
-      cuts: 7,
-      depth: 0.3,
-      flats: [
-        { distance: 0.58, normal: [0, 1, 0] },
-        { distance: 0.62, normal: [0, -1, 0] },
-      ],
-      radius: STONE_RADIUS,
-      roughness: 0.05,
-    },
-    SUBDIVISIONS[level]
-  );
-
-  const { maximum, minimum } = boundsOf(shape.positions);
-  const height = maximum[1] - minimum[1];
-  const width = STONE_WIDTH / (STONE_RADIUS * 2);
-
-  const builder = new MeshBuilder();
-
-  builder.add(shape, {
-    style: { shade: groundShade(STEPPING_STONE_HEIGHT), slot: stoneSlot(random.next() * 40) },
-    transform: new Matrix4()
-      .makeTranslation(0, -minimum[1] * (STEPPING_STONE_HEIGHT / height), 0)
-      .multiply(transformOf({ scale: [width * stretchX, STEPPING_STONE_HEIGHT / height, width * stretchZ] })),
-  });
-
-  return builder.build();
-}
-
-export function buildSteppingStones(level: CrossingDetailLevel): MeshData[] {
-  return Array.from({ length: STEPPING_STONE_VARIANTS }, (_, variant) => {
-    return steppingStone(variant, level);
-  });
 }
 
 function taperedRadius(log: LogShape, along: number): number {

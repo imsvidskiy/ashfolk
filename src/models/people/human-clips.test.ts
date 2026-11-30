@@ -146,7 +146,7 @@ describe("human clips", () => {
     }
   });
 
-  it("kneels on one knee to build, with the hammer stone coming down to the ground", () => {
+  it("kneels on one knee to build, with the mallet coming down to the ground", () => {
     if (KNEE_CONTACT === undefined) {
       throw new Error("The skeleton needs a knee contact");
     }

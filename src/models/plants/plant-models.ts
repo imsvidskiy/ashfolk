@@ -1,5 +1,5 @@
 import { isMonumentPiece, PIECE_FORMS } from "../../content/monuments.ts";
-import { PLANT_SPECIES, PlantSpecies, type PlantSpeciesIndex } from "../../content/plants.ts";
+import { PlantSpecies, type PlantSpeciesIndex, plantSpeciesDefinition } from "../../content/plants.ts";
 import { MaterialSlot } from "../materials.ts";
 import { isClosed, shellsOf, withoutBuriedOverlaps, withoutBuriedTriangles } from "../mesh/buried-triangles.ts";
 import { type MeshData, mergeMeshes, vertexCount } from "../mesh/mesh-data.ts";
@@ -7,14 +7,12 @@ import { MONUMENT_HEIGHTS, meshMonument } from "../structures/monuments.ts";
 import { berryClusters } from "./berries.ts";
 import { CACTUS_FORMS, CACTUS_HEIGHT, meshCactus } from "./cacti.ts";
 import { isOrchardModel, meshOrchardPlant, ORCHARD_HEIGHTS, ORCHARD_VARIANT_COUNTS } from "./orchard-plants.ts";
-import { isRockModel, meshRock, ROCK_HEIGHTS, ROCK_VARIANT_COUNTS } from "./rocks.ts";
 import { BROADLEAF_LOOK, isDistantLevel, meshTree, type PlantDetailLevel, type TreeLook } from "./tree-mesher.ts";
 import { DESERT_SHRUB_FORM_COUNT, TREE_GENERATORS, TREE_HEIGHTS } from "./tree-species.ts";
 
 export const PLANT_DETAIL_LEVELS: readonly PlantDetailLevel[] = ["high", "medium", "low", "far"];
 
 const VARIANT_COUNTS: Readonly<Record<PlantSpeciesIndex, number>> = {
-  ...ROCK_VARIANT_COUNTS,
   ...ORCHARD_VARIANT_COUNTS,
   [PlantSpecies.Acacia]: 3,
   [PlantSpecies.Alder]: 4,
@@ -45,7 +43,6 @@ const SHAPE_SEEDS: Readonly<Record<PlantSpeciesIndex, number>> = {
   [PlantSpecies.Arch]: 24,
   [PlantSpecies.Birch]: 3,
   [PlantSpecies.Blueberry]: 29,
-  [PlantSpecies.Boulder]: 8,
   [PlantSpecies.Bush]: 6,
   [PlantSpecies.Cactus]: 7,
   [PlantSpecies.Cairn]: 15,
@@ -64,14 +61,12 @@ const SHAPE_SEEDS: Readonly<Record<PlantSpeciesIndex, number>> = {
   [PlantSpecies.PlumTree]: 27,
   [PlantSpecies.Poplar]: 11,
   [PlantSpecies.Raspberry]: 28,
-  [PlantSpecies.Sandstone]: 18,
   [PlantSpecies.Spruce]: 0,
   [PlantSpecies.Willow]: 4,
 };
 
 const CANONICAL_HEIGHTS: Readonly<Record<PlantSpeciesIndex, number>> = {
   ...TREE_HEIGHTS,
-  ...ROCK_HEIGHTS,
   ...MONUMENT_HEIGHTS,
   ...ORCHARD_HEIGHTS,
   [PlantSpecies.Cactus]: CACTUS_HEIGHT,
@@ -142,10 +137,6 @@ export function buildPlantVariant(species: PlantSpeciesIndex, variant: number, l
     return meshCactus(seed, level, CACTUS_FORMS[variant]);
   }
 
-  if (isRockModel(species)) {
-    return meshRock(species, seed, variant, level);
-  }
-
   if (isMonumentPiece(species)) {
     return meshMonument(species, seed, variant, level);
   }
@@ -158,7 +149,7 @@ export function buildPlantVariant(species: PlantSpeciesIndex, variant: number, l
   const look = TREE_LOOKS[species];
 
   if (generator === undefined || look === undefined) {
-    throw new RangeError(`No model for plant species ${PLANT_SPECIES[species].name}`);
+    throw new RangeError(`No model for plant species ${plantSpeciesDefinition(species).name}`);
   }
 
   const structure = generator(seed, variant);

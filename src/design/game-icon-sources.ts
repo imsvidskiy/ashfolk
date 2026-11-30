@@ -81,7 +81,6 @@ import snowfield from "./icons/snowfield.webp";
 import spears from "./icons/spears.webp";
 import split from "./icons/split.webp";
 import spruce from "./icons/spruce.webp";
-import stone from "./icons/stone.webp";
 import stoneHouse from "./icons/stone-house.webp";
 import stoneWall from "./icons/stone-wall.webp";
 import storehouse from "./icons/storehouse.webp";
@@ -186,7 +185,6 @@ export const GAME_ICON_SOURCES = {
   spears,
   split,
   spruce,
-  stone,
   "stone-house": stoneHouse,
   "stone-wall": stoneWall,
   storehouse,

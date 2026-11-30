@@ -165,7 +165,7 @@ function looseArrows(simulation: Simulation): void {
   });
 
   for (let arrow = 0; arrow < ARROWS_IN_FLIGHT; arrow += 1) {
-    simulation.rivalry.loose(shooter, { kind: "bow", material: "stone" }, personFoe(target));
+    simulation.rivalry.loose(shooter, { kind: "bow", material: "wood" }, personFoe(target));
   }
 }
 
@@ -431,7 +431,6 @@ describe("determinism", () => {
         }
 
         tribe.stock.wood = 80;
-        tribe.stock.stone = 40;
         tribe.stock.clay = 20;
       }
 

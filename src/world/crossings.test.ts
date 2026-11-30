@@ -4,6 +4,7 @@ import {
   crossingCells,
   crossingLength,
   crossingPointOf,
+  FORD_DEPTH,
   type Ford,
   fallenLog,
   footingOn,
@@ -13,7 +14,6 @@ import {
   type LogBridge,
   logDeckAt,
   logRadiusAt,
-  STONE_RISE,
 } from "./crossings.ts";
 import { NO_WATER } from "./water.ts";
 import { WorldGrid } from "./world-grid.ts";
@@ -44,8 +44,8 @@ describe("crossings", () => {
     expect(isOnCrossing(FORD, 31, 10, 1.5)).toBe(true);
   });
 
-  it("set walkers on the stones just above the water and on the ground at the banks", () => {
-    expect(footingOn(FORD, 0, 10, 97, 100)).toBeCloseTo(100 + STONE_RISE);
+  it("set walkers on the shallow riverbed and on the ground at the banks", () => {
+    expect(footingOn(FORD, 0, 10, 97, 100)).toBeCloseTo(100 - FORD_DEPTH);
     expect(footingOn(FORD, -29, 10, 100.6, 100)).toBeCloseTo(100.6);
     expect(footingOn(FORD, -29, 10, 100.6, NO_WATER)).toBeCloseTo(100.6);
   });

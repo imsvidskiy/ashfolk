@@ -42,7 +42,7 @@ describe("tribe list", () => {
     await expect.element(wolfClan.getByText("12", { exact: true })).toBeVisible();
   });
 
-  it("shows the stores of food, wood, stone and the best metal of each tribe", async () => {
+  it("shows the stores of food, wood and the best metal of each tribe", async () => {
     showWorld({
       tribes: [
         createTribe({ id: 1, name: "Bear Clan", stock: createStock({ bronze: 6, fish: 5, grain: 20, wood: 14 }) }),

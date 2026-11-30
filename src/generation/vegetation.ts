@@ -1,14 +1,12 @@
-import { type BiomeIndex, isBiomeIndex } from "../content/biomes.ts";
+import { BIOMES, Biome, type BiomeIndex, isBiomeIndex } from "../content/biomes.ts";
 import { WILD_BERRY_RULES } from "../content/cultivated-plants.ts";
 import { groundDefinition } from "../content/grounds.ts";
 import {
   canGrowAt,
-  isRockSpecies,
   isTreeSpecies,
   PLANTING_RULES,
   type PlantingRule,
   plantSpeciesDefinition,
-  ROCK_RULES,
   TREE_SPACING,
 } from "../content/plants.ts";
 import { FULL_TURN, hashToUnit } from "../shared/math.ts";
@@ -20,8 +18,37 @@ import { isWaterCell, touchesWaterCell } from "../world/terrain-sampling.ts";
 import type { PlantPlacement, VegetationStore } from "../world/vegetation-store.ts";
 import type { WorldGrid } from "../world/world-grid.ts";
 
+import type { LegacyVegetation } from "./legacy-vegetation.ts";
+
 export const INITIAL_PLANT_DAY = -999;
 const BIOME_BLEND_CELLS = 8;
+const DRAWS_PER_PLACEMENT = 5;
+
+const RETIRED_PLACEMENTS: Partial<Record<BiomeIndex, { chance: number; slot: number }>> = {
+  [Biome.Alpine]: { chance: 0.045, slot: 0 },
+  [Biome.Beach]: { chance: 0.004, slot: 0 },
+  [Biome.Desert]: { chance: 0.005, slot: 1 },
+  [Biome.Glacier]: { chance: 0.01, slot: 0 },
+  [Biome.Mesa]: { chance: 0.02, slot: 0 },
+  [Biome.Tundra]: { chance: 0.025, slot: 2 },
+};
+
+export const PLANTING_SLOTS = BIOMES.map(({ index }) => {
+  const slots: (PlantingRule | number)[] = [...PLANTING_RULES[index]];
+  const retired = RETIRED_PLACEMENTS[index];
+
+  if (retired !== undefined) {
+    slots.splice(retired.slot, 0, retired.chance);
+  }
+
+  return slots;
+});
+
+function skipPlacement(random: RandomSource): void {
+  for (let draw = 0; draw < DRAWS_PER_PLACEMENT; draw += 1) {
+    random.next();
+  }
+}
 
 export function plantHeight(species: number, random: RandomSource, heightScale: number): number {
   const [shortest, tallest] = plantSpeciesDefinition(species).heightRange;
@@ -65,10 +92,6 @@ export function clearingAt(terrain: TerrainData, cell: number): number {
 }
 
 export function plantingChance(rule: PlantingRule, clearing: number, holdsTrees: boolean): number {
-  if (isRockSpecies(rule.species)) {
-    return rule.chancePerCell;
-  }
-
   if (!holdsTrees && isTreeSpecies(rule.species)) {
     return 0;
   }
@@ -129,10 +152,22 @@ export function plantInitialVegetation(
   grid: WorldGrid,
   terrain: TerrainData,
   seed: number,
-  reserved: Uint8Array = new Uint8Array(grid.cellCount)
+  reserved: Uint8Array = new Uint8Array(grid.cellCount),
+  legacy?: LegacyVegetation
 ): void {
   const random = createRandom(seed * 3 + 1);
-  const rocks = createRandom(seed * 3 + 2);
+
+  function retirePlacement(rule: number, biome: BiomeIndex, cell: number): void {
+    if (!random.chance(rule)) {
+      return;
+    }
+
+    if (legacy === undefined) {
+      skipPlacement(random);
+    } else {
+      legacy.recordBoulder(random, biome, cell, store.count);
+    }
+  }
 
   function plantWhereRoom(plant: PlantPlacement, cell: number): void {
     if (reserved[cell] !== 0 || !hasRoomToGrow(terrain, grid, plant.x, plant.z, plant.species)) {
@@ -156,17 +191,19 @@ export function plantInitialVegetation(
     const temperature = terrain.baseTemperature[cell];
     const clearing = clearingAt(terrain, cell);
 
-    for (const rule of PLANTING_RULES[biome]) {
+    for (const rule of PLANTING_SLOTS[biome]) {
+      if (typeof rule === "number") {
+        retirePlacement(rule, biome, cell);
+
+        continue;
+      }
+
       if (canGrowAt(rule, temperature) && random.chance(plantingChance(rule, clearing, holdsTrees))) {
         plantWhereRoom(sow(rule, random, grid, cell), cell);
       }
     }
 
-    for (const rule of ROCK_RULES[biome]) {
-      if (canGrowAt(rule, temperature) && rocks.chance(rule.chancePerCell)) {
-        plantWhereRoom(sow(rule, rocks, grid, cell), cell);
-      }
-    }
+    legacy?.recordSandstone(biome, cell, store.count);
   }
 
   plantWildBerries(store, grid, terrain, seed, reserved);

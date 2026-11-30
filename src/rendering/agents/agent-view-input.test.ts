@@ -11,7 +11,7 @@ import {
   type TestWorldOptions,
 } from "../../simulation/testing/test-world.ts";
 import { BROOK_STRENGTH } from "../../world/brooks.ts";
-import { type Crossing, STONE_RISE } from "../../world/crossings.ts";
+import { type Crossing, FORD_DEPTH } from "../../world/crossings.ts";
 import { standingHeight } from "./agent-view-input.ts";
 
 const WADING_DEPTH = 1.1;
@@ -87,10 +87,10 @@ describe("standing on crossings", () => {
     return new WorldMirror(simulation.initialWorld(), 0);
   }
 
-  it("steps on the stones of a ford just above the water", () => {
+  it("wades along the submerged ford", () => {
     const mirror = mirrorWithRiver(fordAcross(-24, 24, 0));
 
-    expect(standingHeight(mirror, 0, 0.2, WADING_DEPTH)).toBeCloseTo(101.5 + STONE_RISE, 3);
+    expect(standingHeight(mirror, 0, 0.2, WADING_DEPTH)).toBeCloseTo(101.5 - FORD_DEPTH, 3);
     expect(standingHeight(mirror, 0, 6, WADING_DEPTH)).toBeCloseTo(101.5 - WADING_DEPTH, 3);
     expect(standingHeight(mirror, -60, 0, WADING_DEPTH)).toBeCloseTo(100, 3);
   });

@@ -132,7 +132,7 @@ function openField(tribe: Tribe, cell: number, world: WorldState): void {
     tending: 0,
   };
 
-  world.clearPlants(cell, false);
+  world.clearPlants(cell);
   world.setGround(cell, Ground.Farm);
   world.occupancy[cell] = PLOT_GROUND;
   tribe.fields.push(field);

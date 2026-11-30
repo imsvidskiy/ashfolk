@@ -236,7 +236,7 @@ export function exposeDeposits(terrain: TerrainData, vegetation: VegetationStore
 
     for (const cell of deposit.cells) {
       terrain.ground[cell] = ground;
-      vegetation.clearCell(cell, false);
+      vegetation.clearCell(cell);
     }
   }
 }

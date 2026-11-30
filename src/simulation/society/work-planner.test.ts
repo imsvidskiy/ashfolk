@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PlantSpecies } from "../../content/plants.ts";
-import { firstMemberTick, SocietyHarness, settle, teach } from "../testing/test-society.ts";
+import { firstMemberTick, runToCompletion, SocietyHarness, settle, teach } from "../testing/test-society.ts";
 import { plantInCell } from "../testing/test-world.ts";
 import { planConstruction } from "./construction.ts";
 import { chooseWork } from "./work-planner.ts";
@@ -22,32 +22,31 @@ describe("work planning", () => {
     }
   });
 
-  it("quarries the stone for a hut it plans but cannot afford yet", () => {
+  it("collects the timber for a hut it plans but cannot afford yet", () => {
     const harness = new SocietyHarness({ day: 0.4 });
 
     const tribe = settle(harness, TRIBE_SIZE);
 
     const tick = firstMemberTick(harness, tribe);
 
-    const campfire = harness.buildings.add(
-      { kind: "campfire", rotation: 0, tribeId: tribe.id, x: tribe.campX + 2, z: tribe.campZ },
-      harness.random
-    );
-
-    campfire.progress = 1;
-    tribe.buildings.campfireId = campfire.id;
-
-    teach(tribe, ["fire", "shelter", "storage", "huts"]);
-    tribe.stock.stone = 3;
-    tribe.stock.wood = 40;
-    plantInCell(harness.world, harness.world.grid.cellAt(tribe.campX + 30, tribe.campZ), PlantSpecies.Boulder);
+    teach(tribe, ["shelter", "huts"]);
+    tribe.stock.wood = 15;
+    tribe.lastScarcity.berries = harness.context.environment.day;
+    plantInCell(harness.world, harness.world.grid.cellAt(tribe.campX + 30, tribe.campZ), PlantSpecies.Oak);
     planConstruction(tribe, harness.context);
 
-    const chosen = Array.from({ length: 40 }, () => {
-      return chooseWork(tick)?.kind;
-    });
+    expect(tribe.stall.kind).toBe("hut");
+    expect(tribe.buildings.constructionSiteId).toBeNull();
 
-    expect(harness.buildings.find(tribe.buildings.constructionSiteId)?.kind).not.toBe("hut");
-    expect(chosen).toContain("quarry");
+    const job = chooseWork(tick);
+
+    if (job?.kind !== "chop") {
+      throw new Error("Expected a villager to gather wood");
+    }
+
+    expect(runToCompletion(job, tick, 120)).toBe(true);
+    planConstruction(tribe, harness.context);
+
+    expect(harness.buildings.find(tribe.buildings.constructionSiteId)?.kind).toBe("hut");
   });
 });

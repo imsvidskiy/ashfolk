@@ -1,5 +1,4 @@
 import {
-  abs,
   attribute,
   cos,
   Fn,
@@ -10,7 +9,6 @@ import {
   normalLocal,
   normalWorld,
   positionLocal,
-  positionWorld,
   sin,
   smoothstep,
   textureLoad,
@@ -25,86 +23,45 @@ import {
   MeshStandardNodeMaterial,
   type Node,
   type PerspectiveCamera,
-  PlaneGeometry,
   Sphere,
   Vector3,
 } from "three/webgpu";
 import type { WorldMirror } from "../../game/world-mirror.ts";
-import type { MeshData } from "../../models/mesh/mesh-data.ts";
 import {
   buildFallenLogs,
-  buildSteppingStones,
   CROSSING_DETAIL_LEVELS,
   FALLEN_LOG_LENGTHS,
   FALLEN_LOG_ROOT_RADIUS,
-  FALLEN_LOG_VARIANTS,
   fallenLogVariant,
-  STEPPING_STONE_HEIGHT,
-  STONE_WIDTH,
 } from "../../models/structures/crossings.ts";
-import { fractionalPart, smoothstep as smoothstepNumber } from "../../shared/math.ts";
-import {
-  type Crossing,
-  crossingLength,
-  crossingMiddle,
-  type Ford,
-  fallenLog,
-  type LogBridge,
-  pointOnCrossing,
-  STEPPING_STONE_VARIANTS,
-} from "../../world/crossings.ts";
-import { NO_WATER } from "../../world/water.ts";
+import { crossingLength, crossingMiddle, type Ford, fallenLog, type LogBridge } from "../../world/crossings.ts";
 import type { WorldGrid } from "../../world/world-grid.ts";
-import { geometryFromMeshData, InstanceBatch, toInstancedGeometry } from "../instancing.ts";
+import { geometryFromMeshData, InstanceBatch } from "../instancing.ts";
 import { rotateAroundUp, SNOW_COLOR, slotColorTable, snowCoverNode } from "../node-helpers.ts";
 import { markOutlined } from "../outlines.ts";
-import { cellAtNode, coarseGroundOffsetNode } from "../terrain/height-sampling.ts";
+import { cellAtNode } from "../terrain/height-sampling.ts";
 import type { TerrainTextures } from "../terrain/terrain-textures.ts";
 import { assignSphereLevels, HIDDEN_LEVEL } from "../view-input.ts";
 import { sampleWaterSurface } from "../water/water-surface.ts";
-import { type BarPoint, type FordStone, layFord } from "./ford-layout.ts";
-import { createBarGeometry, createBarMaterial, createFoamMaterial, FOAM_FIELDS } from "./ford-materials.ts";
+import { type BarPoint, layFordBed } from "./ford-layout.ts";
+import { createBarGeometry, createBarMaterial } from "./ford-materials.ts";
 
 const LEVEL_DISTANCES: readonly number[] = [150, 650, 3600];
 const SHADOW_LEVEL_COUNT = 2;
-const FINE_LEVEL_COUNT = 2;
-const PEBBLE_BATCH = STEPPING_STONE_VARIANTS + FALLEN_LOG_VARIANTS;
-const FOAM_BATCH = -1;
-const FOAM_WAKE = 3.2;
-const FOAM_ABOVE = 0.15;
-const FLOW_PROBE = 8;
 const BOUNDS_MARGIN = 4;
-const WET_STONE = vec3(0.55, 0.58, 0.52);
-const RIVERBED = vec3(0.07, 0.17, 0.19);
-const MURKIEST = 0.85;
-const DROWNED_SHADE = 0.55;
-const MURK_DEPTH = 2.2;
-const WATERLINE_FOAM = vec3(0.84, 0.89, 0.9);
 
-const CROSSING_CHANNELS = ["shade", "slot"] as const;
-
-const CROSSING_FIELDS = [
+const LOG_CHANNELS = ["shade", "slot"] as const;
+const LOG_FIELDS = [
   { name: "crossingPlacement", size: 4 },
   { name: "crossingShape", size: 4 },
-  { name: "crossingLook", size: 4 },
+  { name: "crossingShade", size: 1 },
 ] as const;
 
-interface PlacedPiece {
-  readonly batch: number;
-  readonly data: readonly number[];
-  readonly isFine: boolean;
-}
-
-interface FordFlow {
-  readonly angle: number;
-  readonly strength: number;
-}
-
-interface PlacedCrossing {
-  readonly bar: readonly (readonly BarPoint[])[];
+interface PlacedLog {
   readonly bounds: Sphere;
+  readonly data: readonly number[];
   level: number;
-  readonly pieces: readonly PlacedPiece[];
+  readonly variant: number;
 }
 
 function pitched(vector: Node<"vec3">, angle: Node<"float">): Node<"vec3"> {
@@ -114,68 +71,44 @@ function pitched(vector: Node<"vec3">, angle: Node<"float">): Node<"vec3"> {
   return vec3(vector.x.mul(cosine).sub(vector.y.mul(sine)), vector.x.mul(sine).add(vector.y.mul(cosine)), vector.z);
 }
 
-function createCrossingMaterial(textures: TerrainTextures, grid: WorldGrid): MeshStandardNodeMaterial {
+function createLogMaterial(textures: TerrainTextures, grid: WorldGrid): MeshStandardNodeMaterial {
   const material = new MeshStandardNodeMaterial();
   const placement = attribute("crossingPlacement", "vec4");
   const shape = attribute("crossingShape", "vec4");
-  const look = attribute("crossingLook", "vec4");
   const slot = int(attribute("slot", "float").add(0.5));
-  const shade = attribute("shade", "float");
-
-  const ground = vec3(0, coarseGroundOffsetNode(textures, grid, placement.xz).mul(look.z), 0);
+  const shade = attribute("shade", "float").mul(attribute("crossingShade", "float"));
 
   material.positionNode = Fn(() => {
     normalLocal.assign(normalize(rotateAroundUp(pitched(normalLocal.div(shape.xyz), shape.w), placement.w)));
 
-    return rotateAroundUp(pitched(positionLocal.mul(shape.xyz), shape.w), placement.w)
-      .add(placement.xyz)
-      .add(ground);
+    return rotateAroundUp(pitched(positionLocal.mul(shape.xyz), shape.w), placement.w).add(placement.xyz);
   })();
 
   const cell = cellAtNode(grid, placement.xz);
+  const snow = varying(snowCoverNode(textureLoad(textures.surface, cell)), "logSnow");
+  const bark = varying(slotColorTable().element(slot).mul(shade), "logColor");
 
-  const snow = varying(snowCoverNode(textureLoad(textures.surface, cell)), "crossingSnow");
-  const base = varying(slotColorTable().element(slot).mul(shade).mul(look.y), "crossingColor");
-
-  const belowWater = look.x.sub(positionWorld.y);
-  const wetness = smoothstep(-0.08, 0.2, belowWater);
-  const murk = smoothstep(0, MURK_DEPTH, belowWater).mul(MURKIEST);
-  const snowOnTop = snow.mul(smoothstep(0.3, 0.8, normalWorld.y)).mul(float(1).sub(wetness));
-  const drowned = mix(float(1), float(DROWNED_SHADE), smoothstep(0.05, 0.7, belowWater));
-
-  const wet = mix(mix(base, base.mul(WET_STONE), wetness).mul(drowned), RIVERBED, murk);
-  const waterline = smoothstep(0.1, 0.02, abs(positionWorld.y.sub(look.x))).mul(0.5);
-
-  material.colorNode = mix(mix(wet, WATERLINE_FOAM, waterline), SNOW_COLOR, snowOnTop);
-  material.roughnessNode = mix(float(0.88), float(0.55), wetness);
+  material.colorNode = mix(bark, SNOW_COLOR, snow.mul(smoothstep(0.3, 0.8, normalWorld.y)));
+  material.roughnessNode = float(0.88);
 
   markOutlined(material);
 
   return material;
 }
 
-function fordFlowOf(mirror: WorldMirror, ford: Ford): FordFlow {
-  const middle = crossingLength(ford) / 2;
-  const upstream = pointOnCrossing(ford, middle, -FLOW_PROBE);
-  const downstream = pointOnCrossing(ford, middle, FLOW_PROBE);
-
-  const fall = mirror.waterLevelAt(upstream.x, upstream.z) - mirror.waterLevelAt(downstream.x, downstream.z);
-  const sign = fall < 0 ? -1 : 1;
-  const directionX = (downstream.x - upstream.x) * sign;
-  const directionZ = (downstream.z - upstream.z) * sign;
-
-  return { angle: Math.atan2(directionX, directionZ), strength: Math.min(1, 0.35 + Math.abs(fall) * 4) };
-}
-
-function logPiece(bridge: LogBridge): PlacedPiece {
+function placeLog(mirror: WorldMirror, bridge: LogBridge): PlacedLog {
   const log = fallenLog(bridge);
   const horizontal = Math.hypot(log.tipX - log.rootX, log.tipZ - log.rootZ);
   const rise = log.tipBottom - log.rootBottom;
   const variant = fallenLogVariant(horizontal, bridge.seed);
   const radius = log.rootRadius / FALLEN_LOG_ROOT_RADIUS;
+  const middle = crossingMiddle(bridge);
 
   return {
-    batch: STEPPING_STONE_VARIANTS + variant,
+    bounds: new Sphere(
+      new Vector3(middle.x, mirror.heightAt(middle.x, middle.z), middle.z),
+      crossingLength(bridge) / 2 + BOUNDS_MARGIN
+    ),
     data: [
       log.rootX,
       log.rootBottom,
@@ -185,55 +118,10 @@ function logPiece(bridge: LogBridge): PlacedPiece {
       radius,
       radius,
       Math.atan2(rise, horizontal),
-      NO_WATER,
       0.92 + 0.16 * bridge.seed,
-      0,
-      0,
     ],
-    isFine: false,
-  };
-}
-
-function stonePiece(stone: FordStone): PlacedPiece {
-  const width = (stone.radius * 2) / STONE_WIDTH;
-  const isPebble = stone.kind === "pebble";
-
-  return {
-    batch: isPebble ? PEBBLE_BATCH + stone.variant : stone.variant,
-    data: [
-      stone.x,
-      stone.bottom,
-      stone.z,
-      stone.rotation,
-      width,
-      (stone.top - stone.bottom) / STEPPING_STONE_HEIGHT,
-      width,
-      0,
-      stone.waterLevel,
-      0.86 + 0.28 * fractionalPart(stone.rotation * 7.3),
-      stone.isGrounded ? 1 : 0,
-      0,
-    ],
-    isFine: isPebble,
-  };
-}
-
-function foamPiece(stone: FordStone, flow: FordFlow): PlacedPiece {
-  const above = smoothstepNumber(-FOAM_ABOVE, 0.05, stone.top - stone.waterLevel);
-
-  return {
-    batch: FOAM_BATCH,
-    data: [
-      stone.x,
-      stone.waterLevel,
-      stone.z,
-      flow.angle,
-      stone.radius,
-      stone.radius * FOAM_WAKE * flow.strength,
-      fractionalPart(stone.rotation * 3.1) * 40,
-      0.35 + 0.65 * above,
-    ],
-    isFine: true,
+    level: HIDDEN_LEVEL,
+    variant,
   };
 }
 
@@ -242,103 +130,74 @@ export class CrossingView {
   readonly #all: readonly InstanceBatch[];
   readonly #batches: readonly (readonly InstanceBatch[])[];
   readonly #bar: Mesh<BufferGeometry, MeshStandardNodeMaterial>;
-  readonly #foam: InstanceBatch;
+  readonly #logMaterial: MeshStandardNodeMaterial;
   readonly #mirror: WorldMirror;
   readonly #textures: TerrainTextures;
   #isDirty = true;
-  #placed: PlacedCrossing[] = [];
+  #logs: PlacedLog[] = [];
 
   constructor(mirror: WorldMirror, textures: TerrainTextures) {
     this.#mirror = mirror;
     this.#textures = textures;
-
-    const material = createCrossingMaterial(textures, mirror.grid);
+    this.#logMaterial = createLogMaterial(textures, mirror.grid);
 
     this.#batches = CROSSING_DETAIL_LEVELS.map((level, levelIndex) => {
-      return [...buildSteppingStones(level), ...buildFallenLogs(level), ...buildSteppingStones("low")].map(
-        (model, index) => {
-          return this.#createBatch(model, material, index < PEBBLE_BATCH && levelIndex < SHADOW_LEVEL_COUNT);
-        }
-      );
-    });
+      return buildFallenLogs(level).map((model) => {
+        const batch = new InstanceBatch(geometryFromMeshData(model, LOG_CHANNELS), this.#logMaterial, LOG_FIELDS, 16);
 
-    this.#foam = new InstanceBatch(
-      toInstancedGeometry(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2)),
-      createFoamMaterial(),
-      FOAM_FIELDS,
-      64
-    );
-    this.#foam.mesh.renderOrder = 3;
-    this.#all = [...this.#batches.flat(), this.#foam];
+        batch.mesh.castShadow = levelIndex < SHADOW_LEVEL_COUNT;
+        batch.mesh.receiveShadow = true;
+        this.group.add(batch.mesh);
+
+        return batch;
+      });
+    });
+    this.#all = this.#batches.flat();
+
     this.#bar = new Mesh(new BufferGeometry(), createBarMaterial(textures, mirror.grid));
     this.#bar.receiveShadow = true;
-    this.group.add(this.#foam.mesh, this.#bar);
+    this.group.add(this.#bar);
 
     this.rebuild();
   }
 
   rebuild(): void {
-    this.#placed = this.#mirror.crossings
-      .map((crossing) => {
-        return this.#place(crossing);
-      })
-      .filter((placed) => {
-        return placed.pieces.length > 0;
-      });
-    this.#isDirty = true;
+    const bars: BarPoint[][][] = [];
+
+    this.#logs = [];
+    for (const crossing of this.#mirror.crossings) {
+      if (crossing.kind === "log") {
+        this.#logs.push(placeLog(this.#mirror, crossing));
+      } else {
+        const bed = this.#fordBed(crossing);
+
+        if (bed.length > 0) {
+          bars.push(bed);
+        }
+      }
+    }
 
     this.#bar.geometry.dispose();
-    this.#bar.geometry = createBarGeometry(
-      this.#placed
-        .map((placed) => {
-          return placed.bar;
-        })
-        .filter((bar) => {
-          return bar.length > 1;
-        })
-    );
+    this.#bar.geometry = createBarGeometry(bars);
+    this.#bar.visible = bars.length > 0;
+    this.#isDirty = true;
   }
 
   update(camera: PerspectiveCamera, frustum: Frustum, detail: number): void {
-    const hasNewLevels = assignSphereLevels(this.#placed, camera, frustum, LEVEL_DISTANCES, detail);
+    const hasNewLevels = assignSphereLevels(this.#logs, camera, frustum, LEVEL_DISTANCES, detail);
 
     if (!(hasNewLevels || this.#isDirty)) {
       return;
     }
 
     this.#isDirty = false;
-    this.#refill();
-  }
-
-  dispose(): void {
-    for (const batch of this.#all) {
-      batch.dispose();
-    }
-
-    this.#bar.geometry.dispose();
-    this.#bar.material.dispose();
-  }
-
-  #refill(): void {
     for (const batch of this.#all) {
       batch.begin();
     }
 
-    for (const crossing of this.#placed) {
-      if (crossing.level === HIDDEN_LEVEL) {
-        continue;
-      }
-
-      const isNear = crossing.level < FINE_LEVEL_COUNT;
-
-      for (const piece of crossing.pieces) {
-        if (piece.isFine && !isNear) {
-          continue;
-        }
-
-        const batch = piece.batch === FOAM_BATCH ? this.#foam : this.#batches[crossing.level][piece.batch];
-
-        batch.add(piece.data);
+    for (const log of this.#logs) {
+      if (log.level !== HIDDEN_LEVEL) {
+        this.#batches[log.level][log.variant].add(log.data);
       }
     }
 
@@ -347,40 +206,25 @@ export class CrossingView {
     }
   }
 
-  #createBatch(model: MeshData, material: MeshStandardNodeMaterial, shouldCastShadow: boolean): InstanceBatch {
-    const batch = new InstanceBatch(geometryFromMeshData(model, CROSSING_CHANNELS), material, CROSSING_FIELDS, 16);
+  dispose(): void {
+    for (const batch of this.#all) {
+      batch.dispose();
+    }
 
-    batch.mesh.castShadow = shouldCastShadow;
-    batch.mesh.receiveShadow = true;
-    this.group.add(batch.mesh);
-
-    return batch;
+    this.#logMaterial.dispose();
+    this.#bar.geometry.dispose();
+    this.#bar.material.dispose();
   }
 
-  #place(crossing: Crossing): PlacedCrossing {
-    const { bar, pieces } =
-      crossing.kind === "ford" ? this.#fordOf(crossing) : { bar: [], pieces: [logPiece(crossing)] };
-
-    const middle = crossingMiddle(crossing);
-    const bounds = new Sphere(
-      new Vector3(middle.x, this.#mirror.heightAt(middle.x, middle.z), middle.z),
-      crossingLength(crossing) / 2 + BOUNDS_MARGIN
-    );
-
-    return { bar, bounds, level: HIDDEN_LEVEL, pieces };
-  }
-
-  #fordOf(ford: Ford): { bar: readonly (readonly BarPoint[])[]; pieces: PlacedPiece[] } {
+  #fordBed(ford: Ford): BarPoint[][] {
     const mirror = this.#mirror;
-    const textures = this.#textures;
-    const flow = fordFlowOf(mirror, ford);
 
-    const { bar, stones } = layFord(ford, {
+    return layFordBed(ford, {
       heightAt: (x, z) => {
         return mirror.heightAt(x, z);
       },
       shoreDepthAt: (x, z) => {
-        return textures.shoreDepthAt(x, z);
+        return this.#textures.shoreDepthAt(x, z);
       },
       waterLevelAt: (x, z) => {
         return mirror.waterLevelAt(x, z);
@@ -389,15 +233,5 @@ export class CrossingView {
         return sampleWaterSurface(mirror.terrain, mirror.grid, x, z);
       },
     });
-
-    const foam = stones
-      .filter((stone) => {
-        return (stone.kind === "step" || stone.kind === "boulder") && stone.top > stone.waterLevel - FOAM_ABOVE;
-      })
-      .map((stone) => {
-        return foamPiece(stone, flow);
-      });
-
-    return { bar, pieces: [...stones.map(stonePiece), ...foam] };
   }
 }

@@ -14,7 +14,7 @@ const NEVER = Number.NEGATIVE_INFINITY;
 const FOUNDING_BERRIES = 10;
 const FOUNDING_WOOD = 4;
 
-export type ScarceResource = "berries" | "clay" | "fish" | "game" | "stone" | "wood";
+export type ScarceResource = "berries" | "clay" | "fish" | "game" | "wood";
 
 export interface Field {
   cell: number;
@@ -138,7 +138,7 @@ export function createTribe(founding: TribeFounding): Tribe {
     id: founding.id,
     isMigrating: false,
     knowledge: 0,
-    lastScarcity: { berries: NEVER, clay: NEVER, fish: NEVER, game: NEVER, stone: NEVER, wood: NEVER },
+    lastScarcity: { berries: NEVER, clay: NEVER, fish: NEVER, game: NEVER, wood: NEVER },
     memberCount: 0,
     migrationStartDay: founding.day,
     name: founding.identity.name,
@@ -150,7 +150,7 @@ export function createTribe(founding: TribeFounding): Tribe {
     stock: foundingStock(),
     technologies: new Set(),
     timers: { birthDays: 0, cropDays: 0, dailyDays: 0, fieldSeason: -1, planningSeconds: 1, plotDays: 0 },
-    tools: "stone",
+    tools: "wood",
   };
 }
 

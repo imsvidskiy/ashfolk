@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PLANT_SPECIES, PlantSpecies } from "../../content/plants.ts";
+import { mapPlantSpecies, PlantSpecies } from "../../content/plants.ts";
 import type { WorldMirror } from "../../game/world-mirror.ts";
 import { canonicalHeight } from "../../models/plants/plant-models.ts";
 import { NO_PLANT, PlantState } from "../../world/vegetation-store.ts";
@@ -175,7 +175,7 @@ describe("vegetation chunks", () => {
 
   it("widens a chunk's bounds to the crowns of its plants", () => {
     const mirror = createVegetatedMirror();
-    const crowns = PLANT_SPECIES.map((definition) => {
+    const crowns = mapPlantSpecies((definition) => {
       return { height: 0, radius: canonicalHeight(definition.index) * 100 };
     });
     const chunks = new VegetationChunks(mirror, crowns);

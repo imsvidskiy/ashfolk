@@ -97,13 +97,21 @@ export function addDiggingStick(builder: MeshBuilder, detail: HumanDetail): void
   });
 }
 
-export function addHammerStone(builder: MeshBuilder, detail: HumanDetail): void {
+export function addMallet(builder: MeshBuilder, detail: HumanDetail): void {
   const [x, y, z] = RIGHT_FIST;
 
-  builder.add(lump(detail, [3, 1, 2], 0.05, 0.2), {
-    style: inRightHand(MaterialSlot.Stone),
-    transform: transformOf({ position: [x, y - 0.02, z + 0.06], scale: [0.9, 1, 1.15] }),
-  });
+  addRod(
+    builder,
+    detail,
+    { end: [x, y, z + 0.18], radius: 0.015, start: [x, y, z - 0.05] },
+    inRightHand(MaterialSlot.Wood)
+  );
+  addRod(
+    builder,
+    detail,
+    { end: [x, y + 0.07, z + 0.16], radius: 0.045, start: [x, y - 0.07, z + 0.16] },
+    inRightHand(MaterialSlot.Bark)
+  );
 }
 
 export function addToolBasket(builder: MeshBuilder, detail: HumanDetail): void {
@@ -159,15 +167,6 @@ export function addCarriedWood(builder: MeshBuilder, detail: HumanDetail): void 
       }
     );
   }
-}
-
-export function addCarriedStone(builder: MeshBuilder, detail: HumanDetail): void {
-  const [x, y, z] = CRADLE;
-
-  builder.add(lump(detail, [7, 2, 1], 0.13, 0.25), {
-    style: onChest(MaterialSlot.Stone),
-    transform: transformOf({ position: [x, y - 0.04, z], scale: [1.3, 0.9, 1] }),
-  });
 }
 
 export function addCarriedMeat(builder: MeshBuilder, detail: HumanDetail): void {

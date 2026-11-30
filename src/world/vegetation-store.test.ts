@@ -88,40 +88,13 @@ describe("tree spacing", () => {
     expect(store.hasTreeWithin(14.3, 3, 2)).toBe(false);
   });
 
-  it("ignores rocks and dead trees", () => {
+  it("ignores shrubs and burnt trees", () => {
     const store = new VegetationStore(new WorldGrid({ cellSize: 10, cellsPerSide: 8 }), 16);
 
-    plantAt(store, PlantSpecies.Boulder, 3);
+    plantAt(store, PlantSpecies.Bush, 3);
     store.burn(plantAt(store, PlantSpecies.Oak, 5), 1);
 
     expect(store.hasTreeWithin(4, 3, 4)).toBe(false);
-  });
-});
-
-describe("wear", () => {
-  it("starts again for a plant that takes a freed slot", () => {
-    const store = new VegetationStore(new WorldGrid({ cellSize: 10, cellsPerSide: 8 }), 16);
-
-    const boulder = plantAt(store, PlantSpecies.Boulder, 3);
-
-    store.wearDown(boulder);
-    store.wearDown(boulder);
-    store.remove(boulder);
-
-    const nextBoulder = plantAt(store, PlantSpecies.Boulder, 5);
-
-    expect(nextBoulder).toBe(boulder);
-    expect(store.wearDown(nextBoulder)).toBe(1);
-  });
-
-  it("leaves removed plants alone", () => {
-    const store = new VegetationStore(new WorldGrid({ cellSize: 10, cellsPerSide: 8 }), 16);
-
-    const boulder = plantAt(store, PlantSpecies.Boulder, 3);
-
-    store.remove(boulder);
-
-    expect(store.wearDown(boulder)).toBe(0);
   });
 });
 
@@ -218,7 +191,7 @@ describe("vegetation snapshots", () => {
     expect(restored.plantsInCell(cell)).toEqual(store.plantsInCell(cell));
     expect(restored.plantsInCell(cell)).not.toContain(carried);
     expect(restored.takeBurntBefore(5)).toEqual([oak]);
-    expect(plantAt(restored, PlantSpecies.Boulder, 23)).toBe(pine);
+    expect(plantAt(restored, PlantSpecies.Bush, 23)).toBe(pine);
 
     restored.changeBerryFruit(-0.5);
 

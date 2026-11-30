@@ -27,18 +27,7 @@ export const PERSON_POSES = [
 
 export const ANIMAL_POSES = ["graze", "walk", "run", "dead", ...ANIMAL_FIGHT_POSES] as const;
 
-export const CARRIED_ITEMS = [
-  "nothing",
-  "berries",
-  "meat",
-  "fish",
-  "crops",
-  "wood",
-  "stone",
-  "ore",
-  "clay",
-  "fruit",
-] as const;
+export const CARRIED_ITEMS = ["nothing", "berries", "meat", "fish", "crops", "wood", "ore", "clay", "fruit"] as const;
 
 export type FightPose = (typeof FIGHT_POSES)[number];
 

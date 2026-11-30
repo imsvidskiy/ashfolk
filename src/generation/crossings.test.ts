@@ -226,7 +226,7 @@ describe.each([
     }
   });
 
-  test("lay fallen logs over narrow water and stepping stones over wider, shallow water", () => {
+  test("lay fallen logs over narrow water and fords across wider, shallow water", () => {
     const { crossings, dimensions, terrain } = generated;
     const grid = new WorldGrid(dimensions);
 

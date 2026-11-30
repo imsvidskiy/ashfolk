@@ -1,5 +1,4 @@
 import {
-  abs,
   attribute,
   cameraPosition,
   clamp,
@@ -7,7 +6,6 @@ import {
   dot,
   Fn,
   float,
-  fract,
   fwidth,
   If,
   ivec2,
@@ -23,7 +21,6 @@ import {
   smoothstep,
   texture,
   textureLoad,
-  time,
   transformNormalToView,
   uniform,
   vec2,
@@ -31,12 +28,11 @@ import {
 } from "three/tsl";
 import { Color, MeshPhysicalNodeMaterial, type MeshStandardNodeMaterial, type Node, Vector2 } from "three/webgpu";
 import type { WorldGrid } from "../../world/world-grid.ts";
-import { unitNoise3 } from "../node-helpers.ts";
 import { mapCoordinatesNode, sampleCellsNode } from "../terrain/height-sampling.ts";
 import type { TerrainTextures } from "../terrain/terrain-textures.ts";
 import { rainDimples } from "./rain-dimples.ts";
 import { BANK_SINK, BANK_STEP, PRESENT_LEVEL } from "./shore-field.ts";
-import { perlinWithSteps } from "./wave-noise.ts";
+import { rippleAt, surfaceWash } from "./water-paint.ts";
 
 const HIDDEN_DEPTH = 40;
 const SHORE_FADE = 0.2;
@@ -45,27 +41,26 @@ const FINE_WOBBLE_NEAR = 500;
 const FINE_WOBBLE_FAR = 1500;
 const STILL_DEPTH = 9;
 const STILL_DEPTH_PER_SLOPE = 3;
-const WAVE_SAMPLE_STEP = 0.35;
 const COARSE_LIFT = 0.4;
 const COARSE_REACH_MARGIN = 2;
-const FOAM_FAR = 900;
-const FOAM_NEAR = 250;
+const RIPPLE_NEAR = 200;
+const RIPPLE_FAR = 650;
 const SHORE_FOAM_DEPTH = 0.45;
 const SHORE_FOAM_FAR = 1300;
 const SHORE_FOAM_NEAR = 500;
-const RAPIDS_START = 0.1;
-const STEEP_RUN = 0.5;
-const FASTEST_FLOW = 1.2;
-const RAPIDS_CALMING = 0.6;
+const RAPIDS_START = 0.07;
+const SHALLOWS = vec3(0.14, 0.37, 0.31);
+const CHANNEL = vec3(0.05, 0.235, 0.255);
+const DEEP_WATER = vec3(0.031, 0.127, 0.175);
+const FOAM = vec3(0.63, 0.77, 0.69);
 const ICE_COLOR = vec3(0.78, 0.86, 0.9);
 const THIN_ICE = 0.15;
 const SOLID_ICE = 0.5;
-const RAIN_ROUGHNESS = 0.45;
+const RAIN_ROUGHNESS = 0.76;
 const RAIN_SKY_DAMPING = 0.35;
 const RAIN_SUN_DAMPING = 0.88;
 const FORD_WATER_DEPTH = 0.45;
 const FORD_SHALLOWING = 0.92;
-const FORD_RIPPLES = 0.45;
 const OUTLET_FLOW = 0.02;
 const CAVE_DARKNESS = 0.85;
 const NO_LOWER_WATER = 1e6;
@@ -74,7 +69,9 @@ const DIAGONAL_OFFSETS = [vec2(1, 1), vec2(-1, -1), vec2(1, -1), vec2(-1, 1)];
 
 function shoreWobble(depth: Node<"float">, viewDistance: Node<"float">): Node<"float"> {
   const point = positionWorld.xz;
-  const fineWobble = smoothstep(FINE_WOBBLE_FAR, FINE_WOBBLE_NEAR, viewDistance).mul(0.35);
+  const fineWobble = float(1)
+    .sub(smoothstep(FINE_WOBBLE_NEAR, FINE_WOBBLE_FAR, viewDistance))
+    .mul(0.35);
 
   const isStill = depth.greaterThan(fwidth(depth).mul(STILL_DEPTH_PER_SLOPE).add(STILL_DEPTH));
 
@@ -91,63 +88,6 @@ function shoreWobble(depth: Node<"float">, viewDistance: Node<"float">): Node<"f
 
     return wobble.mul(SHORE_WOBBLE);
   })();
-}
-
-function steadyFoamAt(hasFoam: Node<"bool">, detail: Node<"float">): Node<"float"> {
-  return Fn(() => {
-    const foam = float(0.5).toVar();
-
-    If(hasFoam, () => {
-      const noise = unitNoise3(vec3(positionWorld.xz.mul(0.7), time.mul(0.4)));
-
-      foam.assign(mix(float(0.5), noise, detail));
-    });
-
-    return foam;
-  })();
-}
-
-function waveNormal(point: Node<"vec2">, strength: Node<"float">): Node<"vec3"> {
-  const broad = perlinWithSteps(point, WAVE_SAMPLE_STEP, 0.16, time.mul(0.32));
-  const fine = perlinWithSteps(point, WAVE_SAMPLE_STEP, 0.53, time.mul(0.61));
-
-  const heights = broad.add(fine.mul(0.42));
-
-  return normalize(
-    vec3(heights.x.sub(heights.y).mul(strength), WAVE_SAMPLE_STEP, heights.x.sub(heights.z).mul(strength))
-  );
-}
-
-function surfaceNormal(
-  flow: Node<"vec2">,
-  slope: Node<"float">,
-  viewDistance: Node<"float">,
-  look: WaterLook
-): Node<"vec3"> {
-  const speed = clamp(slope.mul(55), 0, FASTEST_FLOW);
-  const direction = select(slope.greaterThan(0.0001), normalize(flow), vec2(0, 0));
-
-  const cycle = time.mul(0.22);
-  const calming = smoothstep(1800, 150, viewDistance).mul(0.85).add(0.15);
-  const rapids = smoothstep(RAPIDS_START, STEEP_RUN, slope);
-
-  const phase = fract(cycle);
-  const otherPhase = fract(cycle.add(0.5));
-
-  const drift = look.windTravel;
-  const travel = direction.mul(speed).mul(7);
-  const blend = abs(phase.mul(2).sub(1));
-  const strength = float(1.1)
-    .add(speed.mul(0.6))
-    .mul(calming)
-    .mul(float(1).sub(rapids.mul(RAPIDS_CALMING)));
-
-  const pointA = positionWorld.xz.sub(drift).sub(travel.mul(phase));
-  const pointB = positionWorld.xz.sub(drift).sub(travel.mul(otherPhase)).add(vec2(13.7, 4.1));
-
-  const waves = normalize(mix(waveNormal(pointA, strength), waveNormal(pointB, strength), blend));
-
-  return normalize(waves.add(vec3(flow.x, 0, flow.y)));
 }
 
 function waterPosition(textures: TerrainTextures, grid: WorldGrid): Node<"vec3"> {
@@ -258,11 +198,7 @@ export function createWaterMaterial(
   const flowSpeed = length(flow);
 
   const normal = normalize(
-    mix(
-      surfaceNormal(flow, flowSpeed, viewDistance, look).add(rainDimples(viewDistance, look.rainfall)),
-      vec3(0, 1, 0),
-      ice.mul(0.85)
-    )
+    mix(vec3(flow.x, 1, flow.y).add(rainDimples(viewDistance, look.rainfall)), vec3(0, 1, 0), ice)
   );
 
   material.maskNode =
@@ -270,39 +206,35 @@ export function createWaterMaterial(
   material.normalNode = transformNormalToView(normal);
 
   const fresnel = pow(float(1).sub(max(dot(normal, viewDirection), 0)), 4);
-  const foamDetail = smoothstep(FOAM_FAR, FOAM_NEAR, viewDistance);
+  const surface = positionWorld.xz.sub(look.windTravel);
+  const wash = surfaceWash(surface);
+  const rippleDetail = float(1).sub(smoothstep(RIPPLE_NEAR, RIPPLE_FAR, viewDistance));
+  const ripple = rippleAt(surface, flow, flowSpeed, rippleDetail);
+  const rapids = smoothstep(RAPIDS_START, 0.3, flowSpeed);
+  const shoreFoam = float(1)
+    .sub(smoothstep(0, SHORE_FOAM_DEPTH, depth))
+    .mul(float(1).sub(smoothstep(SHORE_FOAM_NEAR, SHORE_FOAM_FAR, viewDistance)))
+    .mul(wash.mul(0.35).add(0.08));
+  const current = smoothstep(0.002, RAPIDS_START, flowSpeed);
+  const whiteWater = max(fordBed, rapids);
+  const glint = mix(wash.mul(0.16).add(0.08), float(0.47), current);
+  const foam = max(shoreFoam, ripple.mul(whiteWater.mul(0.37).add(glint)));
 
-  const canFoam = depth
-    .lessThan(SHORE_FOAM_DEPTH)
-    .or(flowSpeed.greaterThan(RAPIDS_START))
-    .or(fordBed.greaterThan(0.05));
-  const steadyFoam = steadyFoamAt(isWet.and(foamDetail.greaterThan(0)).and(canFoam), foamDetail);
-
-  const shoreFoam = smoothstep(SHORE_FOAM_DEPTH, 0, depth)
-    .mul(smoothstep(SHORE_FOAM_FAR, SHORE_FOAM_NEAR, viewDistance))
-    .mul(smoothstep(0.25, 0.75, steadyFoam));
-  const rapidsFoam = smoothstep(RAPIDS_START, 0.3, flowSpeed).mul(smoothstep(0.45, 0.85, steadyFoam));
-  const fordRipples = fordBed
-    .mul(FORD_RIPPLES)
-    .mul(smoothstep(0.55, 0.9, steadyFoam))
-    .mul(foamDetail);
-
-  const foam = clamp(shoreFoam.add(rapidsFoam).add(fordRipples), 0, 1).mul(float(1).sub(ice));
-
-  const body = mix(vec3(0.16, 0.42, 0.42), vec3(0.03, 0.13, 0.2), smoothstep(0.2, 6, depth));
+  const channel = mix(SHALLOWS, CHANNEL, smoothstep(0.25, 1.45, depth));
+  const body = mix(channel, DEEP_WATER, smoothstep(2, 7, depth)).mul(wash.mul(0.31).add(0.86));
   const sky = mix(look.horizonColor, look.zenithColor, 0.35);
   const caveShade = float(1).sub(outlet.shelter.mul(CAVE_DARKNESS));
 
-  material.colorNode = mix(mix(body, vec3(0.93, 0.96, 0.97), foam), ICE_COLOR, ice).mul(caveShade);
+  material.colorNode = mix(mix(body, FOAM, foam), ICE_COLOR, ice).mul(caveShade);
   material.emissiveNode = sky
     .mul(fresnel)
-    .mul(look.daylight.mul(0.75).add(0.1))
+    .mul(look.daylight.mul(0.42).add(0.04))
     .mul(float(1).sub(foam))
     .mul(float(1).sub(ice.mul(0.7)))
     .mul(float(1).sub(look.precipitation.mul(RAIN_SKY_DAMPING)))
     .mul(caveShade);
   material.opacityNode = clamp(
-    mix(float(0.42), float(0.94), smoothstep(0, 3.5, depth))
+    mix(float(0.48), float(0.95), smoothstep(0.1, 1.65, depth))
       .add(foam.mul(0.5))
       .add(fresnel.mul(0.3))
       .add(ice),
@@ -310,11 +242,11 @@ export function createWaterMaterial(
     1
   ).mul(smoothstep(0, shoreEdge, shoreDepth));
   material.roughnessNode = mix(
-    mix(mix(float(0.06), float(RAIN_ROUGHNESS), look.precipitation), float(0.5), foam),
-    float(0.35),
+    mix(mix(float(0.58), float(RAIN_ROUGHNESS), look.precipitation), float(0.8), foam),
+    float(0.42),
     ice
   );
-  material.specularIntensityNode = float(1).sub(look.precipitation.mul(RAIN_SUN_DAMPING)).mul(caveShade);
+  material.specularIntensityNode = float(1).sub(look.precipitation.mul(RAIN_SUN_DAMPING)).mul(0.34).mul(caveShade);
 
   return material;
 }

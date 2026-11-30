@@ -131,7 +131,7 @@ describe("water recomputation", () => {
     );
   });
 
-  it("clears rocks from the cells the water covers and leaves them on its dry banks", () => {
+  it("clears flooded shrubs after water settles", () => {
     const recomputation = new WaterRecomputation(world);
     const { grid } = world;
 
@@ -147,7 +147,7 @@ describe("water recomputation", () => {
         height: 1.5,
         rotation: 0,
         seed: 0.5,
-        species: PlantSpecies.Boulder,
+        species: PlantSpecies.Bush,
         x: grid.cellCenterX(cell),
         z: grid.cellCenterZ(cell),
       });
@@ -155,18 +155,18 @@ describe("water recomputation", () => {
 
     recomputation.recompute();
 
-    const wetBoulders = Array.from({ length: world.vegetation.count }, (_, plant) => {
+    const wetShrubs = Array.from({ length: world.vegetation.count }, (_, plant) => {
       return plant;
     }).filter((plant) => {
       return (
-        world.vegetation.species[plant] === PlantSpecies.Boulder &&
+        world.vegetation.species[plant] === PlantSpecies.Bush &&
         world.vegetation.state[plant] === PlantState.Alive &&
         world.isWater(world.vegetation.cell[plant])
       );
     });
 
     expect(wetCells.length).toBeGreaterThan(40);
-    expect(wetBoulders).toEqual([]);
+    expect(wetShrubs).toEqual([]);
   });
 
   it("keeps carving depths positive after an edit", () => {

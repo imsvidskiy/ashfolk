@@ -391,8 +391,8 @@ describe("entity picker", () => {
     expect(grabOver(wallHeight, camera, vegetation, screenOf(camera, 0, 9, 2))).toBeNull();
   });
 
-  it("leaves stones and faraway trees alone", () => {
-    expect(grabAt(plantAt(PlantSpecies.Boulder, 0, 0))).toBeNull();
+  it("leaves monuments and faraway trees alone", () => {
+    expect(grabAt(plantAt(PlantSpecies.Menhir, 0, 0))).toBeNull();
     expect(grabAt(plantAt(PlantSpecies.Oak, 300, 0))).toBeNull();
   });
 

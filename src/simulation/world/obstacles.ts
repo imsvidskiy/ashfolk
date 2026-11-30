@@ -1,4 +1,4 @@
-import { isRockSpecies, isTreeSpecies, PLANT_SPECIES } from "../../content/plants.ts";
+import { isTreeSpecies, mapPlantSpecies } from "../../content/plants.ts";
 import { distanceSquared } from "../../shared/math.ts";
 import { NO_PLANT, PlantState, type VegetationStore } from "../../world/vegetation-store.ts";
 import type { WorldGrid } from "../../world/world-grid.ts";
@@ -6,8 +6,8 @@ import type { WorldGrid } from "../../world/world-grid.ts";
 const LARGEST_PLANT_RADIUS = 5;
 const SMALLEST_OBSTACLE = 0.15;
 
-const BLOCKING_RADIUS_PER_METER = PLANT_SPECIES.map((species) => {
-  if (isTreeSpecies(species.index) || isRockSpecies(species.index)) {
+const BLOCKING_RADIUS_PER_METER = mapPlantSpecies((species) => {
+  if (isTreeSpecies(species.index)) {
     return species.radiusPerMeter;
   }
 
