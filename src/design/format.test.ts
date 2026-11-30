@@ -27,6 +27,7 @@ describe("formatting", () => {
 
   it("formats the time of day", () => {
     expect(formatClock(0)).toBe("00:00");
+    expect(formatClock(123 / 60)).toBe("02:03");
     expect(formatClock(9.5)).toBe("09:30");
     expect(formatClock(23.999)).toBe("23:59");
   });

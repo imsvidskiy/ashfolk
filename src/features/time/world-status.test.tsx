@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
+import { startTestEngine } from "../testing/engine-fixtures.ts";
 import { createCalendar, createTribe, createWeather, showWorld } from "../testing/world-fixtures.ts";
 import { CompactClock, WorldStatus } from "./world-status.tsx";
 
@@ -26,6 +28,34 @@ describe("world status", () => {
     await expect.element(screen.getByText("23")).toBeVisible();
     await expect.element(screen.getByText("1 tribe")).toBeInTheDocument();
   });
+
+  it("scrubs relative to the time on press and wraps through midnight", async () => {
+    const { send } = await startTestEngine();
+
+    showWorld({ calendar: createCalendar({ hours: 0.25 }), isPaused: true });
+
+    const screen = await render(<WorldStatus />);
+    const clock = screen.getByRole("slider", { name: "Island clock" });
+    const { left, top } = clock.element().getBoundingClientRect();
+    const x = Math.round(left + 38);
+    const y = Math.round(top + 10);
+
+    await userEvent.pointer([{ coords: { x, y }, keys: "[MouseLeft]" }]);
+
+    expect(send).not.toHaveBeenCalled();
+
+    await userEvent.pointer([
+      { coords: { x, y }, keys: "[MouseLeft>]" },
+      { coords: { x: x - 10, y } },
+      { coords: { x: x + 15, y } },
+      "[/MouseLeft]",
+      { coords: { x: x + 20, y } },
+    ]);
+
+    expect(send).toHaveBeenCalledWith({ hours: 1435 / 60, type: "setHours" });
+    expect(send).toHaveBeenLastCalledWith({ hours: 0.75, type: "setHours" });
+    await expect.element(clock).toHaveAttribute("aria-valuetext", "00:45");
+  });
 });
 
 describe("compact clock", () => {
@@ -37,5 +67,20 @@ describe("compact clock", () => {
     await expect.element(screen.getByText("06:15")).toBeVisible();
     await expect.element(screen.getByText("Winter ·")).toBeVisible();
     await expect.element(screen.getByText("Day 3", { exact: false })).toBeVisible();
+  });
+
+  it("adjusts the time by a minute with the arrow keys", async () => {
+    const { send } = await startTestEngine();
+
+    showWorld({ calendar: createCalendar({ hours: 6.25 }) });
+
+    const screen = await render(<CompactClock />);
+    const clock = screen.getByRole("slider", { name: "Island clock" });
+
+    clock.element().focus();
+    await userEvent.keyboard("{ArrowRight}");
+
+    expect(send).toHaveBeenCalledExactlyOnceWith({ hours: 376 / 60, type: "setHours" });
+    await expect.element(clock).toHaveAttribute("aria-valuetext", "06:16");
   });
 });

@@ -43,8 +43,12 @@ export function formatParameterValue(value: number, unit: ParameterUnit, step = 
   }
 }
 
+export function clockMinutes(hours: number): number {
+  return Math.floor(hours * 60 + 1e-7) % (24 * 60);
+}
+
 export function formatClock(hours: number): string {
-  const wholeMinutes = Math.floor(hours * 60) % (24 * 60);
+  const wholeMinutes = clockMinutes(hours);
   const hour = Math.floor(wholeMinutes / 60);
   const minute = wholeMinutes % 60;
 

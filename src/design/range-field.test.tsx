@@ -53,6 +53,27 @@ describe("range field", () => {
     await expect.element(screen.getByText("20 m")).toBeVisible();
   });
 
+  it.each(["{Home}", "{End}"])("keeps the entire thumb inside the field after pressing %s", async (key) => {
+    const screen = await render(<RadiusField />);
+    const input = screen.getByRole("slider", { name: "Radius" }).element();
+    const thumb = input.parentElement;
+    const field = screen.container.getBoundingClientRect();
+
+    if (thumb === null) {
+      throw new Error("Missing slider thumb");
+    }
+
+    input.focus();
+
+    await userEvent.keyboard(key);
+
+    const bounds = thumb.getBoundingClientRect();
+
+    expect(bounds.width).toBeGreaterThan(0);
+    expect(bounds.left).toBeGreaterThanOrEqual(field.left - 0.5);
+    expect(bounds.right).toBeLessThanOrEqual(field.right + 0.5);
+  });
+
   it("reports each new value to its owner", async () => {
     const handleChange = vi.fn();
 
