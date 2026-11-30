@@ -83,4 +83,9 @@ describe("powers", () => {
     expect(readPowerParameters("fire", { intensity: 400, radius: 30 })).toEqual({ intensity: 60, radius: 25 });
     expect(readPowerParameters("fire", { intensity: 40, radius: 30 })).toEqual({ intensity: 40, radius: 30 });
   });
+
+  it("raises saved gravity settings below the new minimum and keeps their lifetime", () => {
+    expect(readPowerParameters("black-hole", { duration: 17, radius: 5 })).toEqual({ duration: 17, radius: 240 });
+    expect(POWERS["black-hole"].parameters.safeParse({ radius: 4 }).success).toBe(false);
+  });
 });

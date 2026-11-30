@@ -191,7 +191,9 @@ export class EffectView {
     for (let index = this.#active.length - 1; index >= 0; index -= 1) {
       const active = this.#active[index];
 
-      if ((active instanceof BlackHoleLens || active instanceof BlackHoleDebris) && active.wellId === id) {
+      if (active instanceof BlackHoleLens && active.wellId === id) {
+        active.collapse();
+      } else if (active instanceof BlackHoleDebris && active.wellId === id) {
         this.#finish(index, active);
       }
     }

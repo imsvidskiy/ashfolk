@@ -74,13 +74,16 @@ declare module "zod" {
   }
 }
 
-export function rangeParameter(specification: RangeParameterSpecification) {
-  return z
-    .number()
-    .min(specification.minimum)
-    .max(specification.maximum)
-    .default(specification.defaultValue)
-    .meta({ parameter: { kind: "range", ...specification } });
+export function rangeParameter(specification: RangeParameterSpecification, previousMinimum = specification.minimum) {
+  let range = z.number().min(previousMinimum).max(specification.maximum);
+
+  if (previousMinimum < specification.minimum) {
+    range = range.overwrite((value) => {
+      return Math.max(specification.minimum, value);
+    });
+  }
+
+  return range.default(specification.defaultValue).meta({ parameter: { kind: "range", ...specification } });
 }
 
 export function toggleParameter(specification: ToggleParameterSpecification) {

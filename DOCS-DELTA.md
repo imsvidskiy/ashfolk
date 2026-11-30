@@ -31,10 +31,11 @@ The roadmap records progress through 0.10.0. Later edits corrected names and add
   older save. [Save schema](src/simulation/saved-world.ts)
 - **Catastrophes.** New bombs drop for 4.4 simulation seconds. Saved drops from 0.12.1 retain their
   2.8-second flight. The approach builds into the worker-confirmed impact, and a separate rolling tail follows it.
-  The cloud feeds smoke into a rising crown, cools and drifts apart. The gravity radius now defaults to 500 m and
-  reaches 1,100 m. Faults open before collapse and the exposed terraces remain in the saved terrain.
-  Black holes bend the scene and draw fragments
-  from the objects removed at each stage. Their opening, sustained pull and collapse have separate recordings.
+  The cloud feeds smoke into a rising crown, cools and drifts apart. Black holes have a gravity radius of
+  240–1,400 m and default to 750 m. The ground starts sinking at the centre, then the surrounding slopes tilt
+  and subside on each simulation tick. Trees and buildings break up as the affected area widens. Dust, spray and
+  fragments spiral into the core. Water finds its new course after collapse, and the basin persists in saves.
+  Opening, sustained pull and collapse have separate recordings.
   [Effects](src/simulation/effects.ts) · [Catastrophe audio](src/audio/disaster-sounds.ts)
 - **Sound playback.** Sound unlocks on a player gesture, including on the title screen. A switch, disclosure or
   tab gets one response. Waterfalls use the nearest river mouth with a visible drop. The meteor shower chooses
@@ -73,7 +74,8 @@ The roadmap records progress through 0.10.0. Later edits corrected names and add
   to the same amount of wood. Ore deposits and monuments still belong to the island.
   [Stock migration](src/simulation/saved-resources.ts) · [Recipes](src/content/recipes.ts)
 - **Water and crossings.** Shallows are turquoise and deeper water darkens with the distance to the bed. Short
-  highlights follow the river current. Marshes show open water and reeds. Every river crossing uses a timber
+  highlights follow the river current. Broken crests wash against lake and river banks and fade as the water freezes.
+  Marshes show open water and reeds. Every river crossing uses a timber
   footbridge. Loading an older island replaces its fords and fallen logs at the same locations. Object outlines are
   off by default.
   [Water shading](src/rendering/water/water-material.ts) · [Footbridges](src/models/structures/footbridge.ts)

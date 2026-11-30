@@ -193,7 +193,7 @@ describe("navigation grid", () => {
     expect(navigation.rebuildIfChanged()).toBe(false);
   });
 
-  it("rebuilds when an edit makes the ground beside it too steep to walk", () => {
+  it("rebuilds while moving terrain makes the neighboring ground too steep to walk", () => {
     const world = createTestWorld(RIVER_WORLD);
 
     const navigation = new NavigationGrid(world);
@@ -205,7 +205,7 @@ describe("navigation grid", () => {
     expect(world.isWalkable(cell + 1)).toBe(true);
 
     world.setHeight(cell, 130);
-    world.finishHeightEdit({ firstColumn: column, firstRow: row, lastColumn: column, lastRow: row });
+    world.markHeightChanges({ firstColumn: column, firstRow: row, lastColumn: column, lastRow: row });
 
     expect(world.isWalkable(cell)).toBe(true);
     expect(world.isWalkable(cell + 1)).toBe(false);

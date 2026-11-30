@@ -35,6 +35,7 @@ import type { TerrainTextures } from "../terrain/terrain-textures.ts";
 import { rippleAt } from "./current-ripples.ts";
 import { rainDimples } from "./rain-dimples.ts";
 import { BANK_STEP } from "./shore-field.ts";
+import { shoreSwash } from "./shore-swash.ts";
 
 const HIDDEN_DEPTH = 40;
 const SHORE_FADE = 0.2;
@@ -47,9 +48,6 @@ const COARSE_LIFT = 0.4;
 const COARSE_REACH_MARGIN = 2;
 const RIPPLE_NEAR = 200;
 const RIPPLE_FAR = 650;
-const SHORE_FOAM_DEPTH = 0.45;
-const SHORE_FOAM_FAR = 1300;
-const SHORE_FOAM_NEAR = 500;
 const RAPIDS_START = 0.07;
 const SHALLOWS = vec3(0.11, 0.55, 0.46);
 const CHANNEL = vec3(0.038, 0.29, 0.32);
@@ -212,11 +210,13 @@ export function createWaterMaterial(
   const ripple = rippleAt(positionWorld.xz, flow, flowSpeed, rippleDetail);
   const rapids = smoothstep(RAPIDS_START, 0.3, flowSpeed);
   const current = smoothstep(0.002, RAPIDS_START, flowSpeed);
-  const shoreFoam = float(1)
-    .sub(smoothstep(0, SHORE_FOAM_DEPTH, depth))
-    .mul(float(1).sub(smoothstep(SHORE_FOAM_NEAR, SHORE_FOAM_FAR, viewDistance)))
-    .mul(current)
-    .mul(0.22);
+  const shoreFoam = shoreSwash(
+    positionWorld.xz,
+    shoreDepth,
+    shore.w,
+    ice.oneMinus().mul(outlet.share.oneMinus()),
+    viewDistance
+  );
   const foam = max(shoreFoam, ripple.mul(rapids.mul(0.37).add(0.47)).mul(current));
 
   const shelfLight = exp2(depth.div(-SHELF_HALF_DEPTH));

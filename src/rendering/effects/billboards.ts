@@ -39,12 +39,25 @@ export function distanceFromBillboardCenter(corner: Node<"vec2">): Node<"float">
   return length(vec2(corner.x, corner.y.sub(0.5)));
 }
 
-export function createQuadGeometry(): InstancedBufferGeometry {
+export function createQuadGeometry(sections = 1): InstancedBufferGeometry {
   const geometry = new InstancedBufferGeometry();
+  const corners: number[] = [];
+  const indices: number[] = [];
 
-  geometry.setAttribute("position", new Float32BufferAttribute(new Float32Array(12), 3));
-  geometry.setAttribute(CORNER_ATTRIBUTE, new Float32BufferAttribute([-0.5, 0, 0.5, 0, 0.5, 1, -0.5, 1], 2));
-  geometry.setIndex(new Uint16BufferAttribute([0, 1, 2, 0, 2, 3], 1));
+  for (let section = 0; section <= sections; section += 1) {
+    const along = section / sections - 0.5;
+    const start = section * 2;
+    corners.push(along, 0, along, 1);
+
+    if (section < sections) {
+      indices.push(start, start + 2, start + 1, start + 2, start + 3, start + 1);
+    }
+  }
+
+  geometry.setAttribute("position", new Float32BufferAttribute(new Float32Array((corners.length / 2) * 3), 3));
+  geometry.setAttribute(CORNER_ATTRIBUTE, new Float32BufferAttribute(corners, 2));
+  geometry.setIndex(new Uint16BufferAttribute(indices, 1));
+
   geometry.instanceCount = 0;
 
   return geometry;

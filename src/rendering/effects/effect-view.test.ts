@@ -104,14 +104,22 @@ describe("effect view", () => {
     ]);
     view.update(9, 9);
     view.add([inflow, { ...inflow, wellId: 2 }]);
-    const secondLens = view.group.children[before + 2];
-    const secondDust = view.group.children[before + 3];
-    const secondDebris = view.group.children[before + 5];
+    const [firstLens, , , secondLens] = view.group.children.slice(before);
+    const secondDebris = view.group.children.at(-1);
 
-    expect(view.group.children).toHaveLength(before + 6);
+    expect(view.group.children).toHaveLength(before + 8);
     view.add([{ kind: "black-hole-collapse", wellId: 1 }]);
-    expect(view.group.children.slice(before)).toEqual([secondLens, secondDust, secondDebris]);
+    expect(firstLens.visible).toBe(false);
+    expect(secondLens.visible).toBe(true);
+    expect(view.group.children).toContain(secondDebris);
+    view.update(1.5, 0);
+    expect(view.group.children).toHaveLength(before + 7);
+    view.update(1.5, 1.5);
+    expect(view.group.children).not.toContain(firstLens);
+    expect(view.group.children).toContain(secondLens);
+
     view.add([{ kind: "black-hole-collapse", wellId: 2 }]);
+    view.update(1.5, 1.5);
     expect(view.group.children).toHaveLength(before);
 
     view.dispose();

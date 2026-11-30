@@ -38,7 +38,7 @@ const DEFAULT_TEST_WORLD: TestWorldOptions = {
   monuments: [],
 };
 
-function createTestGeneratedWorld(overrides: Partial<TestWorldOptions>): GeneratedWorld {
+export function createTestGeneratedWorld(overrides: Partial<TestWorldOptions>): GeneratedWorld {
   const options: TestWorldOptions = { ...DEFAULT_TEST_WORLD, ...overrides };
 
   const grid = new WorldGrid(options.dimensions);

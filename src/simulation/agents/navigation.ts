@@ -51,12 +51,15 @@ export class NavigationGrid {
 
   rebuildIfChanged(): boolean {
     const world = this.#world;
+    const region = world.footingChanges.takeRegion();
 
-    if (world.heightVersion === this.#builtHeightVersion && world.waterVersion === this.#builtWaterVersion) {
+    if (
+      region === null &&
+      world.heightVersion === this.#builtHeightVersion &&
+      world.waterVersion === this.#builtWaterVersion
+    ) {
       return false;
     }
-
-    const region = world.footingChanges.takeRegion();
 
     if (world.waterVersion === this.#builtWaterVersion && region !== null && this.#keepsFooting(region)) {
       this.#builtHeightVersion = world.heightVersion;

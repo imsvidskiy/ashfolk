@@ -122,6 +122,8 @@ const snapshotShapeSchema = z.looseObject({
           })
           .optional(),
         remaining: z.number().positive(),
+        strippedShare: z.number().min(0).max(1).optional(),
+        terrainDuration: z.number().positive().optional(),
         wellId: z.number().int().positive().optional(),
       })
     )

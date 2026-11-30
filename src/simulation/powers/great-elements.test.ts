@@ -95,12 +95,12 @@ describe("greater elements", () => {
     const x = startX + 48;
 
     simulation.execute({ isPaused: true, type: "setPaused" });
-    simulation.usePower("black-hole", x, z, { duration: 5, radius: 100 });
+    simulation.usePower("black-hole", x, z, { duration: 5, radius: 240 });
 
     expect(simulation.advance(1).effects).toContainEqual({
       durationSeconds: 5,
       kind: "black-hole",
-      radius: 100,
+      radius: 240,
       surfaceY: simulation.world.surfaceAt(x, z),
       wellId: expect.any(Number),
       x,
