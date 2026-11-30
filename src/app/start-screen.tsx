@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { Island } from "../design/island.tsx";
-import { ProjectLinks } from "../features/project/project-links.tsx";
+import { GitHubLink } from "../features/project/github-link.tsx";
 import { preloadGame } from "./engine-launcher.ts";
 import { StartBackdrop } from "./start-backdrop.tsx";
 import { WorldMenu } from "./world-menu.tsx";
@@ -40,7 +40,7 @@ export function StartScreen() {
           </section>
 
           <footer className="border-line mx-5 flex shrink-0 justify-center border-t py-1.5 sm:mx-6">
-            <ProjectLinks className="flex-nowrap gap-0 [&_a]:h-11 [&_a]:px-2.5" />
+            <GitHubLink className="h-11 px-2.5 pointer-coarse:h-11" />
           </footer>
         </Island>
       </div>
