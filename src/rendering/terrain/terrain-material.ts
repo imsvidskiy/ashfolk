@@ -42,6 +42,7 @@ import type { TerrainTextures } from "./terrain-textures.ts";
 
 const SKIRT_DROP_PER_STEP = 25;
 const EDGE_SKIRT_INSET = 3;
+const MINIMUM_NORMAL_REACH = 2;
 const CHARCOAL = vec3(0.012, 0.011, 0.01);
 const ASH = vec3(0.13, 0.12, 0.11);
 const EMBER_DEEP = vec3(1.2, 0.24, 0.03);
@@ -153,16 +154,20 @@ function terrainPosition(textures: TerrainTextures, grid: WorldGrid, plinth: num
   const skirt = attribute("skirt", "float");
   const skirtAxis = attribute("skirtAxis", "float");
 
-  function heightAt(cell: Node<"vec2">, column: number, row: number): Node<"float"> {
-    return textureLoad(textures.height, ivec2(clamp(cell.add(vec2(column, row)), vec2(0, 0), vec2(lastCell, lastCell))))
-      .x;
+  function heightAt(cell: Node<"vec2">): Node<"float"> {
+    return textureLoad(textures.height, ivec2(clamp(cell, vec2(0, 0), vec2(lastCell, lastCell)))).x;
   }
 
   function slopeAt(cell: Node<"vec2">): Node<"vec3"> {
-    const slopeX = heightAt(cell, -1, 0).sub(heightAt(cell, 1, 0));
-    const slopeZ = heightAt(cell, 0, -1).sub(heightAt(cell, 0, 1));
+    const reach = max(step, MINIMUM_NORMAL_REACH);
+    const northwest = heightAt(cell.add(vec2(-1, -1).mul(reach)));
+    const northeast = heightAt(cell.add(vec2(1, -1).mul(reach)));
+    const southwest = heightAt(cell.add(vec2(-1, 1).mul(reach)));
+    const southeast = heightAt(cell.add(vec2(1, 1).mul(reach)));
+    const slopeX = northwest.sub(northeast).add(southwest.sub(southeast));
+    const slopeZ = northwest.sub(southwest).add(northeast.sub(southeast));
 
-    return normalize(vec3(slopeX, cellSize.mul(2), slopeZ));
+    return normalize(vec3(slopeX, cellSize.mul(reach).mul(4), slopeZ));
   }
 
   function cornerOf(cell: Node<"vec2">, column: number, row: number): Node<"vec2"> {
@@ -182,17 +187,11 @@ function terrainPosition(textures: TerrainTextures, grid: WorldGrid, plinth: num
         cornerOf(cell, 1, 1),
       ];
 
-      height.assign(
-        heightAt(first, 0, 0)
-          .add(heightAt(right, 0, 0))
-          .add(heightAt(below, 0, 0))
-          .add(heightAt(diagonal, 0, 0))
-          .mul(0.25)
-      );
+      height.assign(heightAt(first).add(heightAt(right)).add(heightAt(below)).add(heightAt(diagonal)).mul(0.25));
       normal.assign(slopeAt(first).add(slopeAt(right)).add(slopeAt(below)).add(slopeAt(diagonal)));
       cell.assign(first.add(diagonal).mul(0.5));
     }).Else(() => {
-      height.assign(heightAt(cell, 0, 0));
+      height.assign(heightAt(cell));
       normal.assign(slopeAt(cell));
     });
 
@@ -295,7 +294,7 @@ export function createTerrainMaterial({
 
   const vegetated = smoothstep(0.08, 0.3, groundSample.a.add(patches.mul(0.1)).add(fine.mul(0.05)));
   const rockStart = mix(float(0.24), float(0.16), snowCover).add(vegetated.mul(VEGETATED_ROCK_LIFT));
-  const rockBand = mix(float(0.07), float(0.14), snowCover);
+  const rockBand = mix(float(0.13), float(0.17), snowCover);
   const edgeGrain = fine.mul(float(0.025).mul(float(1).sub(snowCover)));
   const rock = smoothstep(rockStart, rockStart.add(rockBand), steepness.add(broad.mul(0.07)).add(edgeGrain));
   const rockColor = mix(STONE, albedo.mul(0.85), max(redStone, darkStone))

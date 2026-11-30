@@ -115,17 +115,24 @@ describe("saving the world", () => {
     expect([...world.vegetation.species]).toEqual(savedSpecies);
   });
 
-  it("saves the request the world was made from, again after loading it", () => {
-    const request: WorldRequest = { options: { ...DEFAULT_WORLD_REQUEST.options, shape: "square" }, seed: 9 };
-    const saved = savedWorld(request);
+  it("regenerates a new island with the same terrain settings and fingerprint after loading", () => {
+    const api = createSimulationWorkerApi();
+    const request: WorldRequest = {
+      options: { ...DEFAULT_WORLD_REQUEST.options, dimensions: { cellSize: 20, cellsPerSide: 128 }, shape: "square" },
+      seed: 9,
+    };
+
+    api.createWorld(request, ignore);
+
+    const saved = saveOf(api);
 
     expect(saved.request).toEqual(request);
+    expect(api.loadWorld(saved, ignore).hasLandChanged).toBe(false);
 
-    const api = createApi();
+    const restored = saveOf(api);
 
-    api.loadWorld(saved, ignore);
-
-    expect(saveOf(api).request).toEqual(request);
+    expect(restored.request).toEqual(request);
+    expect(restored.generationFingerprint).toBe(saved.generationFingerprint);
   });
 
   it("saves the fingerprint of the generated land", () => {
@@ -144,8 +151,8 @@ describe("saving the world", () => {
 
   it("recognizes a save made with boulders and sandstone only when its island still matches", () => {
     const api = createSimulationWorkerApi();
-    const request = {
-      options: { ...DEFAULT_WORLD_REQUEST.options, dimensions: { cellSize: 20, cellsPerSide: 128 } },
+    const request: WorldRequest = {
+      options: { dimensions: { cellSize: 20, cellsPerSide: 128 }, erosionStrength: 1, shape: "round" },
       seed: 11,
     };
 

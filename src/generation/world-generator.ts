@@ -11,9 +11,11 @@ import type { TerrainData } from "../world/terrain-data.ts";
 import { VegetationStore } from "../world/vegetation-store.ts";
 import type { WaterFeatures } from "../world/water.ts";
 import { type GridDimensions, WorldGrid } from "../world/world-grid.ts";
+import { distancesFromCells } from "./cell-distances.ts";
 import { buildClimate } from "./climate.ts";
 import { planCrossings } from "./crossings.ts";
 import { exposeDeposits, planDeposits } from "./deposits.ts";
+import { NO_CELL } from "./drainage.ts";
 import { type ErosionPlan, type ErosionScale, erodeAcrossScales } from "./erosion.ts";
 import { generationFingerprint } from "./generation-fingerprint.ts";
 import {
@@ -29,7 +31,7 @@ import { LegacyVegetation } from "./legacy-vegetation.ts";
 import { planMonuments } from "./monuments.ts";
 import { createRelief, islandPointAt, type Relief } from "./relief.ts";
 import { measureRockStrength } from "./rock-strength.ts";
-import { limitSlopes, relaxSlopes, smoothHeights } from "./terrain-slopes.ts";
+import { limitSlopes, relaxSlopes, roundHillsides, smoothHeights } from "./terrain-slopes.ts";
 import { carveValleys } from "./valleys.ts";
 import { plantInitialVegetation } from "./vegetation.ts";
 import { openWoodland } from "./woodland.ts";
@@ -41,6 +43,7 @@ const CAPROCK_TALUS = 1.15;
 const BEDROCK_HEIGHT = 650;
 const SUMMIT_HEIGHT = 950;
 const STEEPEST_SLOPE = 1.25;
+const PROTECTED_CATCHMENT_SHARE = 0.25;
 const TALUS_VARIATION = 0.18;
 const BASIN_LEVEL_EDGE = 0.1;
 const BASIN_LEVEL_CORE = 0.5;
@@ -201,6 +204,7 @@ export function generateWorld(
     createRandom(seed * 7 + 3),
     erosionPlan(grid, heights, dryness, options.erosionStrength)
   );
+
   digLakeBasins(heights, grid, layout.basins);
   digRiverLakes(heights, {
     boundaryDistance: boundaryDistances(grid, relief),
@@ -213,7 +217,20 @@ export function generateWorld(
   relaxSlopes(heights, size, grid.cellSize, talusSlopes(heights, dryness, rockStrength), FINAL_RELAXATION_ITERATIONS);
   limitSlopes(heights, size, grid.cellSize, STEEPEST_SLOPE);
   smoothHeights(heights, size);
-  easeLakeShores(heights, grid, coastDistance, fillSinks(heights, grid, dryness, coastDistance));
+  const basins = fillSinks(heights, grid, dryness, coastDistance);
+
+  if (options.slopeRounding !== undefined && options.slopeRounding > 0) {
+    const bankClearance = distancesFromCells(grid, (cell) => {
+      return (
+        basins.lakeIds[cell] !== NO_CELL ||
+        basins.network.accumulation[cell] >= basins.riverThreshold * PROTECTED_CATCHMENT_SHARE
+      );
+    });
+
+    roundHillsides(heights, grid, coastDistance, bankClearance, options.slopeRounding);
+  }
+
+  easeLakeShores(heights, grid, coastDistance, basins);
   onProgress({ island: sketch, stage: "water" });
 
   const hydrology = computeHydrology(heights, grid, dryness, coastDistance);

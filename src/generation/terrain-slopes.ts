@@ -1,8 +1,13 @@
-import { lerp } from "../shared/math.ts";
+import { clamp, lerp, smoothstep } from "../shared/math.ts";
 import { CellSet } from "../world/cell-set.ts";
+import { slopeAt } from "../world/footing.ts";
+import type { WorldGrid } from "../world/world-grid.ts";
+import { boxBlur } from "./box-blur.ts";
 
 const SETTLED_EXCESS = 0.02;
 const SMOOTHING = 0.2;
+const SHOULDER_REACH = 60;
+const MAXIMUM_SHOULDER_SHIFT = 6;
 
 interface Neighborhood {
   columns: Int32Array;
@@ -253,4 +258,33 @@ export function smoothHeights(heights: Float32Array, size: number): void {
   }
 
   heights.set(smoothed);
+}
+
+export function roundHillsides(
+  heights: Float32Array,
+  grid: WorldGrid,
+  coastDistance: Float32Array,
+  bankClearance: Float32Array,
+  strength: number
+): void {
+  const reach = Math.max(1, Math.round(SHOULDER_REACH / grid.cellSize));
+  const shoulders = boxBlur(grid, heights, reach);
+
+  for (let cell = 0; cell < grid.cellCount; cell += 1) {
+    const inland = smoothstep(
+      SHOULDER_REACH * 2,
+      SHOULDER_REACH * 3,
+      Math.min(coastDistance[cell], bankClearance[cell])
+    );
+
+    if (inland === 0) {
+      continue;
+    }
+
+    const grade = slopeAt(shoulders, grid, cell);
+    const hillside = smoothstep(0.05, 0.25, grade) * (1 - smoothstep(0.95, 1.25, grade));
+    const shift = clamp((shoulders[cell] - heights[cell]) * strength, -MAXIMUM_SHOULDER_SHIFT, MAXIMUM_SHOULDER_SHIFT);
+
+    heights[cell] += shift * inland * hillside;
+  }
 }

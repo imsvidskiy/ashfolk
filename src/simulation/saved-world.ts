@@ -65,6 +65,7 @@ const worldRequestSchema = z.object({
     }),
     erosionStrength: z.number().nonnegative(),
     shape: z.enum(ISLAND_SHAPES),
+    slopeRounding: z.number().min(0).max(1).optional(),
   }),
   seed: z.number().int(),
 });

@@ -21,12 +21,14 @@ export interface GenerationOptions {
   dimensions: GridDimensions;
   erosionStrength: number;
   shape: IslandShapeKind;
+  slopeRounding?: number | undefined;
 }
 
 export const DEFAULT_GENERATION_OPTIONS: GenerationOptions = {
   dimensions: DEFAULT_GRID_DIMENSIONS,
   erosionStrength: 1,
   shape: "round",
+  slopeRounding: 0.55,
 };
 
 export interface WorldRequest {

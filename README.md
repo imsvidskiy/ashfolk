@@ -41,6 +41,7 @@ Ashfolk is a free god simulator in your browser. Shape a floating island, call r
 ## Features
 
 - **Island.** Generated from a seed, with rivers, lakes, waterfalls, swamps, biomes, seasons and snow.
+  New islands have gentler grassy hills and red mountain slopes. Saved islands keep their original terrain.
 - **Tribes.** People gather, hunt, farm and build, and grow from the Stone Age to the Iron Age.
 - **Feuds.** Tribes raid each other over land and later make peace.
 - **Wildlife.** Herds of deer, mammoths and ibex, hares, and wolf packs that hunt them.

@@ -19,7 +19,7 @@ describe("world generation", () => {
   beforeAll(() => {
     world = generateWorld(
       7,
-      { dimensions: COARSE_DIMENSIONS, erosionStrength: 1, shape: "round" },
+      { ...DEFAULT_GENERATION_OPTIONS, dimensions: COARSE_DIMENSIONS },
       (progress: GenerationProgress) => {
         stages.add(progress.stage);
         sketches.set(progress.stage, progress.island);
@@ -53,7 +53,7 @@ describe("world generation", () => {
 
 describe.each(ISLAND_SHAPES)("a %s world generated twice from one seed", (shape) => {
   test("comes out the same in every stage", () => {
-    const options = { dimensions: DETERMINISM_DIMENSIONS, erosionStrength: 1, shape };
+    const options = { ...DEFAULT_GENERATION_OPTIONS, dimensions: DETERMINISM_DIMENSIONS, shape };
 
     const firsts = DETERMINISM_SEEDS.map((seed) => {
       return generateWorld(seed, options);
