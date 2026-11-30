@@ -1,16 +1,14 @@
-import { describe, expect, it, onTestFinished } from "vitest";
+import { describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
-import { connectInstall } from "../install/install-store.ts";
 import { startTestEngine } from "../testing/engine-fixtures.ts";
-import { offerInstall } from "../testing/install-fixtures.ts";
 import { createAnimalInspection, showWorld } from "../testing/world-fixtures.ts";
 import { useInterfaceStore } from "./interface-store.ts";
-import { MenuButtons } from "./menu-buttons.tsx";
+import { PanelBar } from "./panel-bar.tsx";
 
-describe("menu buttons", () => {
+describe("panel bar", () => {
   it("opens and closes the journal", async () => {
-    const screen = await render(<MenuButtons />);
+    const screen = await render(<PanelBar />);
 
     const journal = screen.getByRole("button", { name: "Journal" });
 
@@ -32,7 +30,7 @@ describe("menu buttons", () => {
 
     showWorld({ inspection: createAnimalInspection() });
 
-    const screen = await render(<MenuButtons />);
+    const screen = await render(<PanelBar />);
 
     await screen.getByRole("button", { name: "Journal" }).click();
 
@@ -43,7 +41,7 @@ describe("menu buttons", () => {
   it("shows and hides the map", async () => {
     useInterfaceStore.setState({ isMapOpen: false });
 
-    const screen = await render(<MenuButtons />);
+    const screen = await render(<PanelBar />);
 
     const map = screen.getByRole("button", { name: "Map" });
 
@@ -53,45 +51,39 @@ describe("menu buttons", () => {
     expect(useInterfaceStore.getState().isMapOpen).toBe(true);
   });
 
+  it("keeps the world views directly accessible and the secondary actions in the menu", async () => {
+    const screen = await render(<PanelBar />);
+
+    const panels = screen.getByRole("navigation", { name: "Panels" });
+    const views = panels.getByRole("group", { name: "World views" });
+    const more = panels.getByRole("button", { name: "More options" });
+
+    await expect.element(views.getByRole("button", { name: "Journal" })).toBeVisible();
+    await expect.element(views.getByRole("button", { name: "Map" })).toBeVisible();
+    await expect.element(screen.getByRole("menu")).not.toBeInTheDocument();
+
+    more.element().focus();
+    await userEvent.keyboard("{ArrowDown}");
+    await expect.element(screen.getByRole("menuitem", { name: "Settings" })).toHaveFocus();
+    await expect.element(screen.getByRole("menuitem", { name: "Journal" })).not.toBeInTheDocument();
+    await expect.element(screen.getByRole("menuitemcheckbox", { name: "Map" })).not.toBeInTheDocument();
+
+    await userEvent.keyboard("{Escape}");
+    await expect.element(screen.getByRole("menu")).not.toBeInTheDocument();
+    await expect.element(more).toHaveFocus();
+  });
+
   it("reopens the last settings section", async () => {
     useInterfaceStore.setState({ settingsTab: "island" });
 
-    const screen = await render(<MenuButtons />);
+    const screen = await render(<PanelBar />);
 
-    await screen.getByRole("button", { name: "Settings" }).click();
+    await screen.getByRole("button", { name: "More options" }).click();
+    await screen.getByRole("menuitem", { name: "Settings" }).click();
 
     const state = useInterfaceStore.getState();
 
     expect(state.isSettingsOpen).toBe(true);
     expect(state.settingsTab).toBe("island");
-  });
-
-  it("keeps the install button hidden until the browser offers it", async () => {
-    const screen = await render(<MenuButtons />);
-
-    await expect.element(screen.getByRole("button", { name: "Settings" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Install the app" }).elements()).toHaveLength(0);
-  });
-
-  it("gives installation its own labelled island and opens the prompt from the keyboard", async () => {
-    onTestFinished(connectInstall(window));
-
-    const screen = await render(<MenuButtons />);
-
-    const { event, prompt } = offerInstall();
-
-    expect(event.defaultPrevented).toBe(true);
-
-    const install = screen.getByRole("button", { name: "Install the app" });
-
-    await expect.element(install.getByText("Install", { exact: true })).toBeVisible();
-    expect(install.element().closest(".island")).not.toBeNull();
-    expect(screen.getByRole("navigation", { name: "Panels" }).element().contains(install.element())).toBe(false);
-    install.element().focus();
-
-    await userEvent.keyboard("{Enter}");
-
-    expect(prompt).toHaveBeenCalledOnce();
-    await expect.element(screen.getByRole("button", { name: "Install the app" })).not.toBeInTheDocument();
   });
 });
