@@ -4,7 +4,7 @@ export default defineConfig({
   accountId: "1d1a3bd27899eba23e92aa6099285634",
   worker: {
     assets: {
-      runWorkerFirst: ["/", "/media/*", "/privacy/*"],
+      runWorkerFirst: ["/", "/media/*"],
     },
     compatibilityDate: "2026-10-18",
     domains: ["ashfolk.com", "www.ashfolk.com"],

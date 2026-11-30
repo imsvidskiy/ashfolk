@@ -16,21 +16,22 @@ describe("settings dialog", () => {
     await page.viewport(1280, 800);
   });
 
-  it("keeps project links and the installed version visible when a long section scrolls", async () => {
+  it("keeps the repository link and the installed version visible when a long section scrolls", async () => {
     showWorld();
     await startTestEngine();
     useInterfaceStore.setState({ isSettingsOpen: true, settingsTab: "photo" });
     const screen = await render(<SettingsDialog />);
 
-    const project = screen.getByRole("navigation", { name: "Project" }).element();
+    const link = screen.getByRole("link", { name: "Ashfolk on GitHub" });
     const panel = screen.getByRole("tabpanel").element();
-    const { top } = project.getBoundingClientRect();
+    const { top } = link.element().getBoundingClientRect();
 
     panel.scrollTop = panel.scrollHeight;
     expect(panel.scrollTop).toBeGreaterThan(0);
-    expect(project.getBoundingClientRect().top).toBe(top);
+    expect(link.element().getBoundingClientRect().top).toBe(top);
+    await expect.element(link).toBeVisible();
+    await expect.element(link).toHaveAttribute("href", "https://github.com/imsvidskiy/ashfolk");
     await expect.element(screen.getByText(`v${version}`)).toBeVisible();
-    await expect.element(screen.getByRole("link", { name: "Privacy" })).toBeVisible();
   });
 
   it("stays closed until the settings are opened", async () => {

@@ -7,7 +7,7 @@ import { cn } from "../../design/cn.ts";
 import { Island } from "../../design/island.tsx";
 import { DIALOG_BACKDROP, DIALOG_POPUP, DIALOG_VIEWPORT } from "../../design/styles.ts";
 import { useInterfaceStore } from "../interface/interface-store.ts";
-import { ProjectLinks } from "../project/project-links.tsx";
+import { GitHubLink } from "../project/github-link.tsx";
 import { useSavesStore } from "../saves/saves-store.ts";
 import { SettingsSections } from "./settings-sections.tsx";
 
@@ -78,7 +78,7 @@ export function SettingsDialog() {
               <SettingsSections />
 
               <footer className="border-line bg-paper flex shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t px-3 py-2 sm:px-5">
-                <ProjectLinks className="justify-start max-sm:gap-0 max-sm:[&_a]:gap-1 max-sm:[&_a]:px-1.5" />
+                <GitHubLink className="max-sm:gap-1 max-sm:px-1.5" />
 
                 <span className="text-ink-muted ml-auto text-xs font-semibold tabular-nums">v{version}</span>
               </footer>

@@ -1,4 +1,3 @@
-import { fileURLToPath } from "node:url";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import babel from "@rolldown/plugin-babel";
 import tailwindcss from "@tailwindcss/vite";
@@ -45,10 +44,6 @@ export default defineConfig({
     client: {
       build: {
         rollupOptions: {
-          input: {
-            main: fileURLToPath(new URL("index.html", import.meta.url)),
-            privacy: fileURLToPath(new URL("privacy/index.html", import.meta.url)),
-          },
           output: {
             assetFileNames: assetFileName,
           },
@@ -74,16 +69,9 @@ export default defineConfig({
         runtimeCaching: [
           {
             handler: "NetworkOnly",
-            options: { precacheFallback: { fallbackURL: "privacy/index.html" } },
-            urlPattern: ({ request, url }) => {
-              return request.mode === "navigate" && url.pathname.startsWith("/privacy/");
-            },
-          },
-          {
-            handler: "NetworkOnly",
             options: { precacheFallback: { fallbackURL: "index.html" } },
-            urlPattern: ({ request }) => {
-              return request.mode === "navigate";
+            urlPattern: ({ request, url }) => {
+              return request.mode === "navigate" && (url.pathname === "/" || url.pathname === "/index.html");
             },
           },
           {

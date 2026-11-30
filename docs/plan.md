@@ -1,6 +1,6 @@
 # Architecture plan
 
-This plan restructures Ashfolk so that a new power, hazard, grabbable kind or page is one folder and a few typed
+This plan restructures Ashfolk so that a new power, hazard or grabbable kind is one folder and a few typed
 registry entries, and so that elements meet through declared properties instead of hand-written calls between
 features. It keeps the rules in [AGENTS.md](../AGENTS.md#rules-that-are-easy-to-miss): the engine never imports
 React, the simulation never imports rendering, generation and the simulation stay deterministic, commands are
@@ -19,7 +19,7 @@ The detail is in [Migration](#migration).
 - [Modules and registries](#modules-and-registries)
 - [Properties and reactions](#properties-and-reactions)
 - [Sound](#sound)
-- [Pages, tests and limits](#pages-tests-and-limits)
+- [Tests and limits](#tests-and-limits)
 - [Migration](#migration)
 - [Checklists](#checklists)
 - [What we deliberately don't do](#what-we-deliberately-dont-do)
@@ -68,8 +68,7 @@ The source is 469 files and about 81 000 lines, with 249 test files next to them
    `frameBuffers` in the worker API lists every buffer to transfer: three edits per frame field.
 5. **Layers leak.** `rendering` imports `game/world-mirror.ts` 33 times while `game` imports `rendering`.
    `features` imports `app` about 20 times and other features about 60 times.
-6. **Odd places.** The privacy page is split over `privacy/index.html`, `src/privacy.tsx` and
-   `src/features/privacy`. The root `worker/` is the Cloudflare Worker while `src/workers/` is the simulation
+6. **Odd places.** The root `worker/` is the Cloudflare Worker while `src/workers/` is the simulation
    worker. `tests/` mixes Playwright specs, the screenshot script and the Chromium helper `vite.config.ts` imports.
 7. **Large files.** 43 source files are over 400 lines, led by `generation/hydrology.ts` (1304),
    `simulation/fauna/fauna.ts` (1081), `models/mesh/shapes.ts` (1018) and
@@ -199,10 +198,9 @@ src/
   rendering/     renderer, terrain and water layers, vegetation, agents, atmosphere, effects
   audio/         audio context, buses, voices, cues, ambience
   game/          session, camera, input, tools
-  stores/        Zustand stores that app, pages and features share (moved out of app)
+  stores/        Zustand stores that app and features share (moved out of app)
   design/        design system, with game-aware pieces in design/game
   features/      HUD panels; never import each other
-  pages/         game and privacy pages, and the page list
   app/           shell, providers, launch
 ```
 
@@ -211,7 +209,7 @@ everything else reacts to them. Modules are the optional powers and hazards on t
 
 | Layer | May import |
 | --- | --- |
-| `app`, `pages` | everything below |
+| `app` | everything below |
 | `features` | `stores`, `design`, `mirror`, module `module.ts`, `content` |
 | `stores`, `design` | `mirror`, `content`, `shared` |
 | `game`, `rendering`, `audio`, `models` | module `engine/` parts, `mirror`, `world`, `content`, `shared` |
@@ -569,24 +567,7 @@ placed. Variations are picked with `Math.random`, which effects may use.
 Not three.js `PositionalAudio`: it ties sounds to scene-graph objects. Not Howler.js: its unlock and HTML5 fallback
 are not needed for short buffers, and it has no voice cap. Not Tone.js: it is for synthesized music.
 
-## Pages, tests and limits
-
-### Pages
-
-Vite stays multi-page. `src/pages/pages.ts` lists the pages, and `vite.config.ts` builds
-`rollupOptions.input` from that list:
-
-```ts
-export const PAGES = [
-  { html: "index.html", name: "main" },
-  { html: "privacy/index.html", name: "privacy" },
-] as const;
-```
-
-`src/privacy.tsx` and `src/features/privacy` move to `src/pages/privacy/`. The HTML shell stays at
-`privacy/index.html`, because Vite writes each page at its source path and the URL is `/privacy/`. `base: "./"`
-has been there since the first commit (`a0cb83b`) and stays; it only matters if we ever turn into a single-page
-app, which we don't.
+## Tests and limits
 
 ### Tests
 
@@ -662,7 +643,7 @@ out differently from the same seed.
 13. **The `mirror` layer.** M. Frame payload types, then `world-mirror.ts`; Biome rules for the new table.
 14. **Stores out of `app`, features apart.** M. Shared stores to `stores`; game-aware pieces such as `tribe-dot`
     and `stock-list` to `design/game`.
-15. **Pages list.** S. Verify: `/` and `/privacy/` on `bun run preview`; privacy screenshots at the three sizes.
+15. **Web entry.** Done. Vite builds the game from the root `index.html`.
 16. **Sound, first version.** Done in 0.9: core, buses, settings, unlock, cues, beds and music. Verify: no
     `AudioContext` before a gesture (a browser test); each cue in Chrome, Safari and Firefox; first-load size
     unchanged.
@@ -694,11 +675,6 @@ out differently from the same seed.
 3. Give it `ThingProperties`, so wind, fire and water affect it.
 4. Write a grab test like those in `grab-handlers.test.ts`.
 
-### A new page
-
-1. Make `src/pages/<name>/` with the page and its entry, and the HTML shell at the URL path.
-2. Add it to `PAGES` and to `public/sitemap.xml`.
-
 ### A change to generation
 
 1. The hash test fails; update it on purpose.
@@ -712,7 +688,6 @@ out differently from the same seed.
 - **No registration by file glob, no topological rule order.** The order is in lists people read.
 - **No per-version save migrations.** Saves keep names, new state has a default, and generation changes are
   refused by the fingerprint instead of patched.
-- **No single-page app and no router.** Two pages don't need one.
 - **No module commands yet.** Powers use the existing commands.
 - **No big-bang moves.** Old powers move into modules when they are next touched; folder renames are optional.
 - **No Howler, no Tone, no AAC until someone needs it.**
@@ -744,8 +719,6 @@ out differently from the same seed.
 - [Biome: noExcessiveLinesPerFunction](https://biomejs.dev/linter/rules/no-excessive-lines-per-function/)
 - [dependency-cruiser: Rules reference](https://github.com/sverweij/dependency-cruiser/blob/main/doc/rules-reference.md)
 - [Knip: Configuration](https://knip.dev/reference/configuration)
-- [Vite: Multi-page app](https://vite.dev/guide/build#multi-page-app)
-- [Cloudflare Workers: Single-page application routing](https://developers.cloudflare.com/workers/static-assets/routing/single-page-application/)
 - [React: title](https://react.dev/reference/react-dom/components/title)
 - [MDN: Web Audio API best practices](https://developer.mozilla.org/en-US/docs/Web/API/Web_Audio_API/Best_practices)
 - [MDN: Web audio codec guide](https://developer.mozilla.org/en-US/docs/Web/Media/Guides/Formats/Audio_codecs)
