@@ -1,5 +1,5 @@
 import { brookBankMask, hopTargets, Passage } from "../world/brooks.ts";
-import type { Crossing } from "../world/crossings.ts";
+import type { CrossingSpan } from "../world/crossings.ts";
 import type { WorldGrid } from "../world/world-grid.ts";
 
 const SMALLEST_LINKED_REGION = 30;
@@ -10,7 +10,7 @@ export class BankRegions {
   readonly #parent: Int32Array;
   readonly #size: Int32Array;
 
-  constructor(grid: WorldGrid, passages: readonly Passage[], crossings: readonly Crossing[]) {
+  constructor(grid: WorldGrid, passages: readonly Passage[], crossings: readonly CrossingSpan[]) {
     function passageOf(cell: number): Passage {
       return passages[cell];
     }
@@ -63,14 +63,14 @@ export class BankRegions {
     return Math.min(this.#size[firstRoot], this.#size[secondRoot]) >= SMALLEST_LINKED_REGION;
   }
 
-  wouldJoin(crossing: Crossing): boolean {
+  wouldJoin(crossing: CrossingSpan): boolean {
     const start = this.#grid.cellAt(crossing.startX, crossing.startZ);
     const end = this.#grid.cellAt(crossing.endX, crossing.endZ);
 
     return this.isGround(start) && this.isGround(end) && this.separates(start, end);
   }
 
-  join(crossing: Crossing): void {
+  join(crossing: CrossingSpan): void {
     const start = this.#grid.cellAt(crossing.startX, crossing.startZ);
     const end = this.#grid.cellAt(crossing.endX, crossing.endZ);
 

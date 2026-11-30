@@ -84,34 +84,6 @@ export function isWaterAtPoint(terrain: SampledTerrain, grid: WorldGrid, x: numb
   return isWaterCell(terrain, cell);
 }
 
-export function sampleWaterLevel(terrain: SampledTerrain, grid: WorldGrid, x: number, z: number): number {
-  if (!isWaterAtPoint(terrain, grid, x, z)) {
-    return NO_WATER;
-  }
-
-  const { amountX, amountZ, column, row } = lookUpCell(grid, x, z);
-
-  const cell = grid.index(column, row);
-  const below = cell + grid.cellsPerSide;
-
-  let level = 0;
-  let weight = 0;
-
-  function addCorner(corner: number, cornerWeight: number): void {
-    if (isWaterCell(terrain, corner)) {
-      level += terrain.waterSurface[corner] * cornerWeight;
-      weight += cornerWeight;
-    }
-  }
-
-  addCorner(cell, (1 - amountX) * (1 - amountZ));
-  addCorner(cell + 1, amountX * (1 - amountZ));
-  addCorner(below, (1 - amountX) * amountZ);
-  addCorner(below + 1, amountX * amountZ);
-
-  return weight > 0 ? level / weight : NO_WATER;
-}
-
 export function touchesWaterCell(terrain: SampledTerrain, grid: WorldGrid, cell: number): boolean {
   if (isWaterCell(terrain, cell)) {
     return true;

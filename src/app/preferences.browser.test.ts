@@ -40,7 +40,14 @@ describe("saved preferences", () => {
     expect(storedShown("labels")).toBe(true);
   });
 
-  it("keeps outlines apart from labels", () => {
+  it("shows outlines only after they are enabled", () => {
+    expect(storedShown("outlines")).toBe(false);
+
+    storeShown("outlines", true);
+
+    expect(storedShown("outlines")).toBe(true);
+    expect(localStorage.getItem(OUTLINES_KEY)).toBe("shown");
+
     storeShown("outlines", false);
 
     expect(storedShown("outlines")).toBe(false);

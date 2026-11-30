@@ -1,5 +1,7 @@
 import {
+  Fn,
   float,
+  If,
   ivec2,
   max,
   mix,
@@ -38,8 +40,8 @@ const NEIGHBORS: readonly (readonly [number, number])[] = [
 ];
 
 export interface OutlineControls {
+  readonly areShown: UniformNode<"bool", boolean>;
   readonly pixelRatio: UniformNode<"float", number>;
-  readonly strength: UniformNode<"float", number>;
 }
 
 function surfaceOf(outlining: Node<"float">): Node<"vec4"> {
@@ -54,21 +56,9 @@ function facingOf(surface: Node<"vec4">): Node<"float"> {
   return sqrt(max(float(1).sub(surface.x.mul(surface.x)).sub(surface.y.mul(surface.y)), 0));
 }
 
-export function createOutlineControls(): OutlineControls {
-  return { pixelRatio: uniform(1), strength: uniform(1) };
-}
-
-export function sceneTargets(): MRTNode {
-  return mrt({ [OUTLINE_TARGET]: surfaceOf(float(0)), output });
-}
-
-export function markOutlined(material: MeshStandardNodeMaterial, outlining: Node<"float"> = float(1)): void {
-  material.mrtNode = mrt({ [OUTLINE_TARGET]: surfaceOf(outlining) });
-}
-
-export function outlinedColor(color: TextureNode, surfaces: TextureNode, controls: OutlineControls): Node<"vec3"> {
+function outlineOpacity(surfaces: TextureNode, pixelRatio: Node<"float">): Node<"float"> {
   const pixel = ivec2(screenCoordinate.xy);
-  const width = max(round(controls.pixelRatio.mul(LINE_WIDTH)), 1).toInt();
+  const width = max(round(pixelRatio.mul(LINE_WIDTH)), 1).toInt();
   const center = surfaces.load(pixel);
   const distance = max(center.z, NEAREST_DISTANCE);
   const gapLimit = float(1)
@@ -86,5 +76,29 @@ export function outlinedColor(color: TextureNode, surfaces: TextureNode, control
 
   const fade = float(1).sub(smoothstep(FADE_START, FADE_END, distance));
 
-  return mix(color.rgb, LINE_COLOR, edge.mul(center.w).mul(fade).mul(controls.strength));
+  return edge.mul(center.w).mul(fade);
+}
+
+export function createOutlineControls(): OutlineControls {
+  return { areShown: uniform(false), pixelRatio: uniform(1) };
+}
+
+export function sceneTargets(): MRTNode {
+  return mrt({ [OUTLINE_TARGET]: surfaceOf(float(0)), output });
+}
+
+export function markOutlined(material: MeshStandardNodeMaterial, outlining: Node<"float"> = float(1)): void {
+  material.mrtNode = mrt({ [OUTLINE_TARGET]: surfaceOf(outlining) });
+}
+
+export function outlinedColor(color: TextureNode, surfaces: TextureNode, controls: OutlineControls): Node<"vec3"> {
+  return Fn(() => {
+    const result = color.rgb.toVar();
+
+    If(controls.areShown, () => {
+      result.assign(mix(result, LINE_COLOR, outlineOpacity(surfaces, controls.pixelRatio)));
+    });
+
+    return result;
+  })();
 }

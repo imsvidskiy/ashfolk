@@ -97,7 +97,7 @@ export function createRenderOutput(
     },
     sceneColor: solidPass.getTexture("output"),
     setOutlinesShown: (areShown) => {
-      outlines.strength.value = areShown ? 1 : 0;
+      outlines.areShown.value = areShown;
     },
   };
 }

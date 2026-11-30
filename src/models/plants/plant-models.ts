@@ -1,5 +1,6 @@
 import { isMonumentPiece, PIECE_FORMS } from "../../content/monuments.ts";
 import { PlantSpecies, type PlantSpeciesIndex, plantSpeciesDefinition } from "../../content/plants.ts";
+import type { VegetationChannels } from "../../world/vegetation-store.ts";
 import { MaterialSlot } from "../materials.ts";
 import { isClosed, shellsOf, withoutBuriedOverlaps, withoutBuriedTriangles } from "../mesh/buried-triangles.ts";
 import { type MeshData, mergeMeshes, vertexCount } from "../mesh/mesh-data.ts";
@@ -18,7 +19,7 @@ const VARIANT_COUNTS: Readonly<Record<PlantSpeciesIndex, number>> = {
   [PlantSpecies.Alder]: 4,
   [PlantSpecies.Arch]: PIECE_FORMS[PlantSpecies.Arch].length,
   [PlantSpecies.Birch]: 4,
-  [PlantSpecies.Bush]: 4,
+  [PlantSpecies.Bush]: 2,
   [PlantSpecies.Cairn]: PIECE_FORMS[PlantSpecies.Cairn].length,
   [PlantSpecies.Cactus]: CACTUS_FORMS.length,
   [PlantSpecies.DeadTree]: 3,
@@ -85,6 +86,9 @@ const CROWNS_WITHOUT_BURIED_FOLIAGE: ReadonlySet<PlantSpeciesIndex> = new Set([
 
 const FORM_PER_VARIANT: ReadonlySet<PlantSpeciesIndex> = new Set([PlantSpecies.Cactus, PlantSpecies.DesertShrub]);
 const FOOTPRINT_HEIGHT = 0.3;
+const MEDIUM_SHRUB_HEIGHT = 2.2;
+const LARGE_SHRUB_HEIGHT = 3.6;
+const SMALLEST_MATURE_SHRUB_SHARE = 0.8;
 
 const CONIFER: TreeLook = { bark: MaterialSlot.Bark, foliage: MaterialSlot.Needle, hasBarkMarks: false };
 const BIRCH: TreeLook = { bark: MaterialSlot.BirchBark, foliage: MaterialSlot.Leaf, hasBarkMarks: true };
@@ -182,6 +186,23 @@ export function buildPlantVariants(species: PlantSpeciesIndex, level: PlantDetai
 
 export function canonicalHeight(species: PlantSpeciesIndex): number {
   return CANONICAL_HEIGHTS[species];
+}
+
+export function plantModelHeight(
+  vegetation: Pick<VegetationChannels, "height" | "seed" | "species">,
+  plant: number
+): number {
+  const height = vegetation.height[plant];
+  const species = plantSpeciesDefinition(vegetation.species[plant]);
+
+  if (species.form !== "shrub") {
+    return height;
+  }
+
+  const matureHeight = vegetation.seed[plant] < 0.5 ? MEDIUM_SHRUB_HEIGHT : LARGE_SHRUB_HEIGHT;
+  const growth = Math.min(1, height / (species.heightRange[0] * SMALLEST_MATURE_SHRUB_SHARE));
+
+  return matureHeight * growth;
 }
 
 function baseRadius(mesh: MeshData): number {

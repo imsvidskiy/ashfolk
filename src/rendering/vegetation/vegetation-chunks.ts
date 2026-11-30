@@ -8,7 +8,13 @@ import {
 } from "../../content/plants.ts";
 import type { GroundPoint } from "../../game/camera/god-camera.ts";
 import type { WorldMirror } from "../../game/world-mirror.ts";
-import { canonicalHeight, farVariantOf, footprintRadius, plantVariantCount } from "../../models/plants/plant-models.ts";
+import {
+  canonicalHeight,
+  farVariantOf,
+  footprintRadius,
+  plantModelHeight,
+  plantVariantCount,
+} from "../../models/plants/plant-models.ts";
 import { isDistantLevel, type PlantDetailLevel } from "../../models/plants/tree-mesher.ts";
 import { grownIndexArray } from "../../shared/growth.ts";
 import { clamp, hashToUnit } from "../../shared/math.ts";
@@ -94,7 +100,7 @@ export function writePlantLook(
 ): void {
   const species = vegetation.species[plant];
 
-  target[offset] = vegetation.height[plant] / canonicalHeight(plantSpeciesDefinition(species).index);
+  target[offset] = plantModelHeight(vegetation, plant) / canonicalHeight(plantSpeciesDefinition(species).index);
   target[offset + 1] = (vegetation.seed[plant] * 7.31) % 1;
   target[offset + 2] = vegetation.state[plant];
   target[offset + 3] = vegetation.fruit[plant];
@@ -322,8 +328,11 @@ export class VegetationChunks {
     const x = vegetation.x[plant];
     const z = vegetation.z[plant];
     const species = vegetation.species[plant];
-    const height = vegetation.height[plant];
-    const scale = height / canonicalHeight(plantSpeciesDefinition(species).index);
+
+    writePlantLook(vegetation, plant, target, offset + 4);
+
+    const scale = target[offset + 4];
+    const height = scale * canonicalHeight(plantSpeciesDefinition(species).index);
     const footprint = this.#footprints[species] * scale;
     const y = isMonumentSpecies(species) ? this.#groundAround(x, z, footprint) : this.#groundUnder(x, z, footprint);
 
@@ -331,7 +340,6 @@ export class VegetationChunks {
     target[offset + 1] = y - PLANT_SINKING;
     target[offset + 2] = z;
     target[offset + 3] = vegetation.rotation[plant];
-    writePlantLook(vegetation, plant, target, offset + 4);
 
     const crown = this.#crowns[species];
     const isFallen = vegetation.state[plant] === PlantState.Fallen;

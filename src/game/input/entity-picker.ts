@@ -1,4 +1,5 @@
 import { type PerspectiveCamera, type Ray, Raycaster, Vector3 } from "three/webgpu";
+import { plantModelHeight } from "../../models/plants/plant-models.ts";
 import { distanceToSegment } from "../../shared/math.ts";
 import type { Selection } from "../../simulation/commands.ts";
 import type { SimulationFrame } from "../../simulation/frame.ts";
@@ -58,7 +59,7 @@ export interface AgentScene {
 
 export interface GrabScene extends AgentScene {
   readonly plantsNear: (spots: readonly GroundPoint[], radius: number) => Iterable<number>;
-  readonly vegetation: Pick<VegetationBuffers, "count" | "height" | "species" | "state" | "x" | "z">;
+  readonly vegetation: Pick<VegetationBuffers, "count" | "height" | "seed" | "species" | "state" | "x" | "z">;
 }
 
 type AgentKind = "animal" | "person";
@@ -337,7 +338,7 @@ export class EntityPicker {
         continue;
       }
 
-      const reach = plantHitDistance(ray, { baseY, height: vegetation.height[plant], species, x, z }, slack);
+      const reach = plantHitDistance(ray, { baseY, height: plantModelHeight(vegetation, plant), species, x, z }, slack);
 
       const isVisible = reach !== null && reach <= groundReach + slack;
 

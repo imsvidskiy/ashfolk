@@ -40,13 +40,11 @@ import { CropField } from "./vegetation/crop-field.ts";
 import { GrassField } from "./vegetation/grass-field.ts";
 import { UnderstoryField } from "./vegetation/understory-field.ts";
 import { VegetationView } from "./vegetation/vegetation-view.ts";
-import { LilyPads } from "./water/lily-pads.ts";
 import { areSpringsShapedBy, SpringView } from "./water/spring-view.ts";
 import { WaterView } from "./water/water-view.ts";
 import { WaterfallView } from "./water/waterfall-view.ts";
 import { WorldChangeReader, type WorldChanges } from "./world-changes.ts";
 
-const WATER_DRIFT = 0.08;
 const NIGHT_SPRITE_BRIGHTNESS = 0.25;
 const NIGHT_SMOKE_BRIGHTNESS = 0.3;
 const SMOKE_LEANING_WIND = 5;
@@ -122,7 +120,6 @@ export class WorldRenderer {
   readonly #hand = new HandMotion();
   readonly #heldRing: GroundRing;
   readonly #islandBase: IslandBase;
-  readonly #lilies: LilyPads;
   readonly #markers: AgentMarkers;
   readonly #matrix = new Matrix4();
   readonly #mirror: WorldMirror;
@@ -161,7 +158,6 @@ export class WorldRenderer {
     this.#water = new WaterView(mirror, this.#textures);
     this.#waterfalls.rebuild(this.#textures, mirror.water.waterfalls, this.#plinth);
     this.#springs.rebuild(mirror);
-    this.#lilies = new LilyPads(mirror, this.#textures);
     this.#vegetation = new VegetationView(mirror, this.#textures, this.#fireGlow);
     this.#crops = new CropField(mirror, this.#vegetation.weather, this.#textures.fields);
     this.#crossings = new CrossingView(mirror, this.#textures);
@@ -208,7 +204,6 @@ export class WorldRenderer {
       this.#water.group,
       this.#waterfalls.mesh,
       this.#springs.mesh,
-      ...this.#lilies.meshes,
       this.#vegetation.group,
       this.#crops.group,
       this.#crossings.group,
@@ -298,7 +293,7 @@ export class WorldRenderer {
       view.viewDistance
     );
 
-    this.#paintWater(windX, windZ, strength, rainfall, view.realSeconds);
+    this.#paintWater(strength, rainfall);
     this.#vegetation.weather.blow(frame.weather.windX, frame.weather.windZ, metersPerSecond, view.realSeconds);
     view.camera.updateMatrixWorld();
     this.#frustum.setFromProjectionMatrix(
@@ -319,7 +314,6 @@ export class WorldRenderer {
     this.#crops.update(view.camera, this.#frustum, this.#quality.vegetationDetail);
     this.#crossings.update(view.camera, this.#frustum, this.#quality.vegetationDetail);
     this.#grass.update(view.camera, view.viewDistance);
-    this.#lilies.update(frame.calendar.season);
     this.#updateAgents(view, gameSeconds);
     this.#markSelection();
     this.#markHeld(view.camera);
@@ -348,7 +342,6 @@ export class WorldRenderer {
     this.#water.dispose();
     this.#waterfalls.dispose();
     this.#springs.dispose();
-    this.#lilies.dispose();
     this.#terrain.dispose();
     this.#islandBase.dispose();
     this.#textures.dispose();
@@ -370,7 +363,7 @@ export class WorldRenderer {
     }
 
     if (changes.heightRegion !== null || changes.hasWaterChanged) {
-      this.#crossings.rebuild();
+      this.#crossings.rebuild(changes.hasWaterChanged ? null : changes.heightRegion);
     }
 
     if (changes.vegetationIndices.length > 0) {
@@ -391,13 +384,9 @@ export class WorldRenderer {
     if (changes.hasWaterChanged || areSpringsShapedBy(this.#mirror, changes.heightRegion)) {
       this.#springs.rebuild(this.#mirror);
     }
-
-    if (changes.hasWaterChanged) {
-      this.#lilies.rebuild(this.#mirror);
-    }
   }
 
-  #paintWater(windX: number, windZ: number, precipitation: number, rainfall: number, realSeconds: number): void {
+  #paintWater(precipitation: number, rainfall: number): void {
     const { look } = this.#water;
     const { palette } = this.#atmosphere;
 
@@ -408,8 +397,6 @@ export class WorldRenderer {
     look.daylight.value = this.#atmosphere.daylight;
     look.precipitation.value = precipitation;
     look.rainfall.value = rainfall;
-    look.windTravel.value.x += windX * WATER_DRIFT * realSeconds;
-    look.windTravel.value.y += windZ * WATER_DRIFT * realSeconds;
   }
 
   #updateAgents(view: RenderView, gameSeconds: number): void {

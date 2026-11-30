@@ -1,5 +1,6 @@
 import { describe, expect, it, it as test } from "vitest";
 import { PLANT_SPECIES, PlantSpecies, type PlantSpeciesIndex, plantSpeciesDefinition } from "../../content/plants.ts";
+import { createVegetationChannels } from "../../world/vegetation-store.ts";
 import { MaterialSlot } from "../materials.ts";
 import { type MeshData, triangleCount, vertexCount } from "../mesh/mesh-data.ts";
 import { highestExposedOpenEdge, meshProblems } from "../testing/mesh-checks.ts";
@@ -12,6 +13,7 @@ import {
   canonicalHeight,
   footprintRadius,
   PLANT_DETAIL_LEVELS,
+  plantModelHeight,
   plantVariantCount,
 } from "./plant-models.ts";
 import { FOLIAGE_FLUTTER, type NearLevel, type PlantDetailLevel, plantSway } from "./tree-mesher.ts";
@@ -214,6 +216,27 @@ describe.each(SPECIES)("plant species %i", (species) => {
         expect(detached, `${level} variant ${variant}`).toEqual([]);
       }
     }
+  });
+});
+
+describe.each(
+  PLANT_SPECIES.filter(({ form }) => {
+    return form === "shrub";
+  })
+)("$name sizes", (species) => {
+  test("shows two adult forms and scales new shoots up to their own form", () => {
+    const plants = createVegetationChannels(4);
+    const [shortest, tallest] = species.heightRange;
+
+    plants.species.fill(species.index);
+    plants.height.set([shortest * 0.8, shortest * 0.8, tallest, shortest * 0.2]);
+    plants.seed.set([0.25, 0.75, 0.75, 0.75]);
+
+    expect(plantVariantCount(species.index)).toBe(2);
+    expect(plantModelHeight(plants, 0)).toBeCloseTo(2.2);
+    expect(plantModelHeight(plants, 1)).toBeCloseTo(3.6);
+    expect(plantModelHeight(plants, 2)).toBeCloseTo(3.6);
+    expect(plantModelHeight(plants, 3)).toBeCloseTo(0.9);
   });
 });
 

@@ -4,7 +4,7 @@ import { Ground, type GroundIndex } from "../../content/grounds.ts";
 import { type PlantSpeciesIndex, plantSpeciesDefinition } from "../../content/plants.ts";
 import { plantInitialVegetation } from "../../generation/vegetation.ts";
 import type { GeneratedWorld } from "../../generation/world-generator.ts";
-import type { Crossing, Ford } from "../../world/crossings.ts";
+import type { Crossing, Footbridge } from "../../world/crossings.ts";
 import type { Deposit } from "../../world/deposits.ts";
 import type { Monument } from "../../world/monuments.ts";
 import { createTerrainData } from "../../world/testing/terrain-fixtures.ts";
@@ -98,8 +98,21 @@ export function floodCells(world: WorldState, cells: readonly number[], depth: n
   }
 }
 
-export function fordAcross(fromX: number, toX: number, z: number): Ford {
-  return { endX: toX, endZ: z, id: 0, kind: "ford", seed: 0.3, startX: fromX, startZ: z };
+export function footbridgeAcross(fromX: number, toX: number, z: number): Footbridge {
+  return {
+    endDeck: 100.16,
+    endExtension: 0,
+    endX: toX,
+    endZ: z,
+    id: 0,
+    kind: "footbridge",
+    seed: 0.3,
+    spanDeck: 102.35,
+    startDeck: 100.16,
+    startExtension: 0,
+    startX: fromX,
+    startZ: z,
+  };
 }
 
 export function floodStrip(world: WorldState, halfWidth: number, depth: number): void {

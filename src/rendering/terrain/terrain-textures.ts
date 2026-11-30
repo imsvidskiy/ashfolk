@@ -3,14 +3,13 @@ import { Color, type DataTexture, RedFormat, RGBAFormat, RGFormat, type WebGPURe
 import { Ground, isPoolGround } from "../../content/grounds.ts";
 import type { WorldMirror } from "../../game/world-mirror.ts";
 import type { CellRegion, RowRun } from "../../world/change-tracking.ts";
+import { NOT_POND } from "../../world/shore-depth.ts";
 import { sampleCells } from "../../world/terrain-sampling.ts";
 import { POND_SHORE_SLOPE, pondEdgeReach, pondOutlineExtent } from "../../world/water.ts";
 import { byteTexture, floatDataTexture } from "../data-textures.ts";
 import { CaveOutlets } from "../water/cave-outlets.ts";
-import { FordField } from "../water/ford-field.ts";
 import {
   buildShoreField,
-  NOT_POND,
   SHORE_CHANNELS,
   ShoreChannel,
   type ShoreSource,
@@ -35,7 +34,6 @@ export class TerrainTextures {
   readonly caveOutlets: CaveOutlets;
   readonly daylight = uniform(1);
   readonly fields: FieldPlan;
-  readonly fords: FordField;
   readonly groundAlbedo: GroundAlbedo;
   readonly height: DataTexture;
   readonly lava: LavaField;
@@ -60,7 +58,6 @@ export class TerrainTextures {
 
     this.#mirror = mirror;
     this.caveOutlets = new CaveOutlets(mirror.grid, mirror.water.springs);
-    this.fords = new FordField(mirror.grid, mirror.crossings);
     this.height = floatDataTexture(mirror.terrain.height, size, size, RedFormat);
     this.lava = new LavaField(size);
     this.outline = new IslandOutline(mirror);
@@ -123,7 +120,6 @@ export class TerrainTextures {
     if (changes.hasWaterChanged) {
       this.#buildShore();
       this.caveOutlets.rebuild(this.#mirror.water.springs);
-      this.fords.rebuild(this.#mirror.crossings);
     } else {
       this.#updateShore(changes.waterLevelRegion, changes.heightRegion);
     }
@@ -154,7 +150,6 @@ export class TerrainTextures {
   dispose(): void {
     this.groundAlbedo.dispose();
     this.caveOutlets.dispose();
-    this.fords.dispose();
     this.fields.dispose();
     this.outline.dispose();
     this.height.dispose();

@@ -1,7 +1,7 @@
 import { distanceSquared } from "../../shared/math.ts";
 import { MinHeap } from "../../shared/min-heap.ts";
 import { NOT_CLEAR, Passage, traceHops } from "../../world/brooks.ts";
-import type { Crossing } from "../../world/crossings.ts";
+import { type Crossing, crossingBanks } from "../../world/crossings.ts";
 import { NEIGHBOR_OFFSETS } from "../../world/world-grid.ts";
 import type { WorldState } from "../world/world-state.ts";
 import { BrookHops } from "./brook-hops.ts";
@@ -130,7 +130,8 @@ export class LandAreas {
     const crossing = this.#world.crossingAt(point.x, point.z);
 
     if (crossing !== null) {
-      return this.#regionAtLand({ x: crossing.startX, z: crossing.startZ });
+      const [start] = crossingBanks(crossing);
+      return this.#regionAtLand(start);
     }
 
     return this.#regionAtLand(nearestWalkableSpot(this.#world, point, SNAP_RADIUS));
@@ -235,10 +236,7 @@ export class LandAreas {
   #routeOffDeck(from: Waypoint, goal: Waypoint, crossing: Crossing, tail: readonly Waypoint[]): Waypoint[] | null {
     let best: Route | null = null;
 
-    for (const end of [
-      { x: crossing.startX, z: crossing.startZ },
-      { x: crossing.endX, z: crossing.endZ },
-    ]) {
+    for (const end of crossingBanks(crossing)) {
       const found = this.#routeOnLand(end, goal);
 
       if (found === null) {
@@ -331,8 +329,7 @@ export class LandAreas {
   }
 
   #endsFrom(crossing: Crossing, area: number): readonly [Waypoint, Waypoint] {
-    const start = { x: crossing.startX, z: crossing.startZ };
-    const end = { x: crossing.endX, z: crossing.endZ };
+    const [start, end] = crossingBanks(crossing);
 
     if (this.#areaOfCell[this.#world.grid.cellAt(start.x, start.z)] === area) {
       return [start, end];
@@ -610,8 +607,9 @@ export class LandAreas {
   #linkCrossing(crossing: Crossing, index: number, crossingsTo: Map<number, number>[]): void {
     const { grid } = this.#world;
 
-    const startCell = grid.cellAt(crossing.startX, crossing.startZ);
-    const endCell = grid.cellAt(crossing.endX, crossing.endZ);
+    const [start, end] = crossingBanks(crossing);
+    const startCell = grid.cellAt(start.x, start.z);
+    const endCell = grid.cellAt(end.x, end.z);
 
     if (!(this.isWalkable(startCell) && this.isWalkable(endCell))) {
       return;

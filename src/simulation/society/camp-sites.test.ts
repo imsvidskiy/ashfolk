@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PlantSpecies } from "../../content/plants.ts";
 import { SocietyHarness, settle } from "../testing/test-society.ts";
-import { floodStrip, fordAcross, plantInCell } from "../testing/test-world.ts";
+import { floodStrip, footbridgeAcross, plantInCell } from "../testing/test-world.ts";
 import { findCampSite, scoreSite, siteSearchNear } from "./camp-sites.ts";
 
 const TRIBE_SIZE = 6;
@@ -28,7 +28,7 @@ function plantOaksAround(harness: SocietyHarness, x: number, z: number, everyNth
 describe("camp sites", () => {
   it("are only chosen where the tribe can walk before its migration runs out", () => {
     const harness = new SocietyHarness({
-      world: { crossings: [fordAcross(-24, 24, 400)], dimensions: { cellSize: 10, cellsPerSide: 96 } },
+      world: { crossings: [footbridgeAcross(-24, 24, 400)], dimensions: { cellSize: 10, cellsPerSide: 96 } },
     });
 
     floodStrip(harness.world, 20, 1.5);

@@ -9,7 +9,7 @@ import {
   createTestWorld,
   floodCells,
   floodStrip,
-  fordAcross,
+  footbridgeAcross,
   monumentAround,
   plantInCell,
 } from "../testing/test-world.ts";
@@ -212,8 +212,8 @@ describe("world state", () => {
   });
 
   it("keeps buildings and fields off the banks a crossing lands on but lets walkers over them", () => {
-    const ford = fordAcross(-24, 24, 0);
-    const world = createTestWorld({ crossings: [ford] });
+    const footbridge = footbridgeAcross(-24, 24, 0);
+    const world = createTestWorld({ crossings: [footbridge] });
 
     floodStrip(world, 20, 1.5);
 
@@ -222,13 +222,34 @@ describe("world state", () => {
     expect(world.occupancy[bank]).toBe(CROSSING_GROUND);
     expect(world.canPlace(bank, 1)).toBe(false);
     expect(world.isWalkable(bank)).toBe(true);
-    expect(world.crossingAt(0, 0.5)).toBe(ford);
+    expect(world.crossingAt(0, 0.5)).toBe(footbridge);
     expect(world.crossingAt(0, 3)).toBeNull();
 
     world.replaceWater(world.water, []);
 
     expect(world.occupancy[bank]).toBe(NO_BUILDING);
     expect(world.crossingAt(0, 0.5)).toBeNull();
+  });
+
+  it("restores an old ford as a footbridge at the saved banks and water level", () => {
+    const bridge = footbridgeAcross(-24, 24, 0);
+    const world = createTestWorld({ crossings: [bridge] });
+    floodStrip(world, 20, 1.5);
+
+    const snapshot = world.snapshot();
+    snapshot.crossings = [{ endX: 24, endZ: 0, id: 3, kind: "ford", seed: 0.73, startX: -24, startZ: 0 }];
+    const loaded = createTestWorld({ crossings: [bridge] });
+    loaded.restore(snapshot);
+
+    expect(loaded.crossingAt(0, 0)).toMatchObject({
+      ...bridge,
+      endExtension: expect.any(Number),
+      id: 3,
+      seed: 0.73,
+      startExtension: expect.any(Number),
+    });
+    expect(loaded.generationFingerprint).toBe(world.generationFingerprint);
+    expect(loaded.snapshot().crossings).toEqual(loaded.crossings);
   });
 
   it("keeps the fingerprint of the generated land after the land changes", () => {
