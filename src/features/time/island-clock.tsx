@@ -1,4 +1,4 @@
-import { type ChangeEvent, type PointerEvent, useRef } from "react";
+import { type ChangeEvent, type PointerEvent, useId, useLayoutEffect, useRef } from "react";
 import { useSendCommand } from "../../app/use-engine.ts";
 import { cn } from "../../design/cn.ts";
 import { clockMinutes, formatClock } from "../../design/format.ts";
@@ -14,10 +14,9 @@ const RING_RADIUS = 21;
 const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
 
 interface ClockDrag {
-  lastMinute: number;
+  minute: number;
   readonly pointerId: number;
-  readonly startMinute: number;
-  readonly startX: number;
+  x: number;
 }
 
 interface IslandClockProps {
@@ -71,6 +70,12 @@ function useClockScrub(hours: number) {
   const input = useRef<HTMLInputElement>(null);
   const drag = useRef<ClockDrag | null>(null);
 
+  useLayoutEffect(() => {
+    if (drag.current !== null) {
+      drag.current.minute = minute;
+    }
+  }, [minute]);
+
   function changeMinute(next: number): void {
     hold(next);
     send({ hours: next / 60, type: "setHours" });
@@ -88,7 +93,7 @@ function useClockScrub(hours: number) {
     event.preventDefault();
     input.current?.focus({ preventScroll: true });
     event.currentTarget.setPointerCapture(event.pointerId);
-    drag.current = { lastMinute: minute, pointerId: event.pointerId, startMinute: minute, startX: event.clientX };
+    drag.current = { minute, pointerId: event.pointerId, x: event.clientX };
   }
 
   function handlePointerMove(event: PointerEvent<HTMLDivElement>): void {
@@ -98,13 +103,15 @@ function useClockScrub(hours: number) {
       return;
     }
 
-    const delta = Math.round((event.clientX - gesture.startX) * MINUTES_PER_PIXEL);
-    const next = (((gesture.startMinute + delta) % MINUTES_PER_DAY) + MINUTES_PER_DAY) % MINUTES_PER_DAY;
+    const delta = Math.trunc((event.clientX - gesture.x) * MINUTES_PER_PIXEL);
 
-    if (next !== gesture.lastMinute) {
-      gesture.lastMinute = next;
-      changeMinute(next);
+    if (delta === 0) {
+      return;
     }
+
+    gesture.x += delta / MINUTES_PER_PIXEL;
+    gesture.minute = (((gesture.minute + delta) % MINUTES_PER_DAY) + MINUTES_PER_DAY) % MINUTES_PER_DAY;
+    changeMinute(gesture.minute);
   }
 
   function handleDragEnd(event: PointerEvent<HTMLDivElement>): void {
@@ -120,6 +127,7 @@ export function IslandClock({ calendar, isCompact = false }: IslandClockProps) {
   const { handleDragEnd, handleChange, handlePointerDown, handlePointerMove, input, minute } = useClockScrub(
     calendar.hours
   );
+  const readingId = useId();
   const hours = minute / 60;
   const clock = formatClock(hours);
 
@@ -141,7 +149,7 @@ export function IslandClock({ calendar, isCompact = false }: IslandClockProps) {
     >
       {isCompact ? <GameIcon className="@max-[6.5rem]:hidden" name={daylightIcon(hours)} /> : <DayRing hours={hours} />}
 
-      <div className={cn("flex min-w-0 flex-col leading-none", { "gap-1": !isCompact })}>
+      <div className={cn("flex min-w-0 flex-col leading-none", { "gap-1": !isCompact })} id={readingId}>
         <span className={cn("text-ink font-semibold tabular-nums", isCompact ? "text-sm" : "text-2xl")}>{clock}</span>
 
         <span className={cn("text-ink-muted", isCompact ? "text-2xs truncate" : "text-xs")}>
@@ -152,6 +160,7 @@ export function IslandClock({ calendar, isCompact = false }: IslandClockProps) {
       </div>
 
       <input
+        aria-describedby={readingId}
         aria-label="Island clock"
         aria-valuetext={clock}
         className="pointer-events-none absolute inset-0 m-0 size-full opacity-0"

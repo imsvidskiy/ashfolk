@@ -56,6 +56,26 @@ describe("world status", () => {
     expect(send).toHaveBeenLastCalledWith({ hours: 0.75, type: "setHours" });
     await expect.element(clock).toHaveAttribute("aria-valuetext", "00:45");
   });
+
+  it("continues from the visible time when the clock advances during a drag", async () => {
+    const { send } = await startTestEngine();
+
+    showWorld({ calendar: createCalendar({ hours: 10 }) });
+
+    const screen = await render(<WorldStatus />);
+    const clock = screen.getByRole("slider", { name: "Island clock" });
+    const { left, top } = clock.element().getBoundingClientRect();
+    const x = Math.round(left + 38);
+    const y = Math.round(top + 10);
+
+    await userEvent.pointer([{ coords: { x, y }, keys: "[MouseLeft>]" }, { coords: { x: x + 10, y } }]);
+    showWorld({ calendar: createCalendar({ hours: 12 }) });
+    await expect.element(clock).toHaveAttribute("aria-valuetext", "12:00");
+
+    await userEvent.pointer([{ coords: { x: x + 15, y } }, "[/MouseLeft]"]);
+
+    expect(send).toHaveBeenLastCalledWith({ hours: 12 + 10 / 60, type: "setHours" });
+  });
 });
 
 describe("compact clock", () => {

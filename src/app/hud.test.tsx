@@ -90,15 +90,11 @@ describe("wide hud", () => {
     await expect.element(screen.getByRole("region", { name: "Meteor settings" })).toBeVisible();
 
     const panels = screen.getByRole("navigation", { name: "Panels" });
-    const worldViews = islandAround(
-      panels.getByRole("group", { name: "World views" }).element()
-    ).getBoundingClientRect();
-    const gameControls = islandAround(
-      panels.getByRole("group", { name: "Game controls" }).element()
-    ).getBoundingClientRect();
+    const views = panels.getByRole("group", { name: "World views" }).element();
+    const more = panels.getByRole("button", { name: "More options" }).element();
 
-    expect(worldViews.height).toBe(gameControls.height);
-    expect(worldViews.right).toBeLessThan(gameControls.left);
+    expect(islandAround(views)).toBe(islandAround(more));
+    expect(views.getBoundingClientRect().right).toBeLessThanOrEqual(more.getBoundingClientRect().left);
     expect(brokenIslands()).toEqual([]);
   });
 
