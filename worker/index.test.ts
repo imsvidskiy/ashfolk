@@ -55,6 +55,26 @@ describe("worker", () => {
     expect(await response.text()).toBe("0123456789");
   });
 
+  it("preserves a film range already served by the asset store", async () => {
+    const assets = {
+      fetch: () => {
+        return Promise.resolve(
+          new Response("2345", { headers: { "Content-Length": "4", "Content-Range": "bytes 2-5/10" }, status: 206 })
+        );
+      },
+    };
+
+    const response = await worker.fetch(
+      new Request("https://ashfolk.com/media/wide.mp4", { headers: { Range: "bytes=2-5" } }),
+      { ASSETS: assets }
+    );
+
+    expect(response.status).toBe(206);
+    expect(response.headers.get("Content-Range")).toBe("bytes 2-5/10");
+    expect(response.headers.get("Content-Length")).toBe("4");
+    expect(await response.text()).toBe("2345");
+  });
+
   it("serves the whole film for a range it does not read", async () => {
     const response = await worker.fetch(
       new Request("https://ashfolk.com/media/wide.mp4", { headers: { Range: "bytes=-3" } }),

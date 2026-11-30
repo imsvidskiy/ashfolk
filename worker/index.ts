@@ -44,7 +44,7 @@ async function serveRange(request: Request, assets: WorkerEnvironment["ASSETS"])
 
   headers.set("Accept-Ranges", "bytes");
 
-  if (!response.ok || range === null) {
+  if (response.status !== 200 || response.body === null || range === null) {
     return new Response(response.body, { headers, status: response.status });
   }
 
