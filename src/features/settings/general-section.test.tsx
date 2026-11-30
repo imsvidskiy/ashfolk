@@ -55,23 +55,24 @@ describe("general settings", () => {
     expect(useInterfaceStore.getState().areLabelsShown).toBe(true);
   });
 
-  it("turns the outlines off and on", async () => {
+  it("turns the outlines on and off", async () => {
     const screen = await render(<GeneralSection />);
 
     const outlines = screen.getByRole("switch", { name: "Outlines" });
 
+    await expect.element(outlines).not.toBeChecked();
+
+    await outlines.click();
+
     await expect.element(outlines).toBeChecked();
+    expect(useInterfaceStore.getState().areOutlinesShown).toBe(true);
+    expect(localStorage.getItem(OUTLINES_KEY)).toBe("shown");
 
     await outlines.click();
 
     await expect.element(outlines).not.toBeChecked();
     expect(useInterfaceStore.getState().areOutlinesShown).toBe(false);
     expect(localStorage.getItem(OUTLINES_KEY)).toBe("hidden");
-
-    await outlines.click();
-
-    await expect.element(outlines).toBeChecked();
-    expect(useInterfaceStore.getState().areOutlinesShown).toBe(true);
   });
 
   it("rebuilds the island with the chosen quality and closes the settings", async () => {

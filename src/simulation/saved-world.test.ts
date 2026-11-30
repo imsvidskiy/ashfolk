@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { PlantSpecies } from "../content/plants.ts";
 import { ignore } from "../shared/ignore.ts";
+import { crossingBanks } from "../world/crossings.ts";
 import { PlantState } from "../world/vegetation-store.ts";
 import type { RiverPoint } from "../world/water.ts";
+import { hasArrived, isStranded, moveAlong } from "./agents/movement.ts";
 import {
   hasLandChanged,
   PLANT_SPECIES_NAMES,
@@ -14,6 +16,7 @@ import {
 } from "./saved-world.ts";
 import { Simulation } from "./simulation.ts";
 import { GENERATION_OPTIONS, GENERATION_SEED, generateSimulation, snapshotOf } from "./testing/test-simulation.ts";
+import { createVegetatedWorld, floodStrip, footbridgeAcross } from "./testing/test-world.ts";
 
 function savedState(simulation: Simulation): SavedWorldState {
   return {
@@ -64,6 +67,43 @@ function warnsWithRiverPoints(wetPoints: number, dryPoints: number): boolean {
 }
 
 describe("loading old tribe inventories", () => {
+  it("takes a saved walker from the middle of an old ford to the new dry landing", () => {
+    const bridge = footbridgeAcross(-21, 21, 0);
+    const fresh = () => {
+      return new Simulation(createVegetatedWorld({ crossings: [bridge] }));
+    };
+    const original = fresh();
+    original.fauna.spawnHerd("deer", -100, 30, 1, original.random);
+    floodStrip(original.world, 20, 1.5);
+    const snapshot = snapshotOf(original);
+    snapshot.world.crossings = [{ endX: 21, endZ: 0, id: 0, kind: "ford", seed: 0.3, startX: -21, startZ: 0 }];
+    const [saved] = snapshot.fauna.animals;
+    const goal = { x: 90, z: 70 };
+    Object.assign(saved.mover, {
+      goalX: goal.x,
+      goalZ: goal.z,
+      path: [{ x: 21, z: 0 }, goal],
+      pathIndex: 0,
+      x: 0,
+      z: 0,
+    });
+
+    const loaded = fresh();
+    loaded.restore(snapshot);
+    const [animal] = loaded.fauna.animals;
+    const [crossing] = loaded.world.crossings;
+    const [, landing] = crossingBanks(crossing);
+    expect(landing.x).toBeGreaterThan(21);
+    expect(animal.mover.path).toContainEqual(landing);
+    expect(saved.mover.path[0]).toEqual({ x: 21, z: 0 });
+
+    for (let step = 0; step < 1200 && !hasArrived(animal.mover); step += 1) {
+      moveAlong(animal.mover, 0.1, 3, loaded.world, loaded.navigation);
+      expect(isStranded(animal.mover, loaded.world)).toBe(false);
+    }
+    expect(hasArrived(animal.mover)).toBe(true);
+  });
+
   it("converts stored stone, deliveries and flint equipment to wood", () => {
     const original = generateSimulation();
 

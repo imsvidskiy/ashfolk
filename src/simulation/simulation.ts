@@ -8,7 +8,7 @@ import { createRandom, type RandomSource, type RandomState } from "../shared/ran
 import { mirroredWater } from "../world/water.ts";
 import { keepApart } from "./agents/crowding.ts";
 import { type DangerZone, HazardMap } from "./agents/hazards.ts";
-import type { Mover } from "./agents/movement.ts";
+import { hasArrived, type Mover, savedMover, setDestination } from "./agents/movement.ts";
 import { NavigationGrid, type Waypoint } from "./agents/navigation.ts";
 import { Chronicle, type ChronicleSnapshot } from "./chronicle.ts";
 import { runCommand } from "./command-handlers.ts";
@@ -128,6 +128,35 @@ function incidentMessage(kind: BuildingIncidentKind, tribe: Tribe | null): strin
   }
 
   return `The campfire of ${tribeName} spread to the grass`;
+}
+
+function faunaToRestore(snapshot: SimulationSnapshot, world: WorldState, navigation: NavigationGrid): FaunaSnapshot {
+  const { fauna } = snapshot;
+  if (
+    !snapshot.world.crossings.some((crossing) => {
+      return crossing.kind === "ford";
+    })
+  ) {
+    return fauna;
+  }
+
+  function onFootbridge({ x, z }: Waypoint): boolean {
+    return world.crossingAt(x, z)?.kind === "footbridge";
+  }
+
+  const animals = fauna.animals.map((animal) => {
+    const { mover } = animal;
+    if (hasArrived(mover) || !(onFootbridge(mover) || mover.path.slice(mover.pathIndex).some(onFootbridge))) {
+      return animal;
+    }
+
+    const routed = savedMover(mover, true);
+    setDestination(routed, { x: mover.goalX, z: mover.goalZ }, navigation, { arrivalDistance: mover.arrivalDistance });
+
+    return { ...animal, mover: routed };
+  });
+
+  return { ...fauna, animals };
 }
 
 function societyToRestore({ society, rivalry }: SimulationSnapshot): SocietySnapshot {
@@ -354,7 +383,7 @@ export class Simulation {
     this.#vegetationGrowth.restore(snapshot.vegetationGrowth);
     this.buildings.restore(snapshot.buildings);
     this.society.restore(societyToRestore(snapshot));
-    this.fauna.restore(snapshot.fauna);
+    this.fauna.restore(faunaToRestore(snapshot, this.world, this.navigation));
     this.rivalry.restore(snapshot.rivalry, this.society);
     this.volcanoes.restore(snapshot.volcanoes === undefined ? [] : snapshot.volcanoes);
     this.setRules(readWorldRules(snapshot.rules));

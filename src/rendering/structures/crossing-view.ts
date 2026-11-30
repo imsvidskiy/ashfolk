@@ -9,6 +9,7 @@ import {
   normalLocal,
   normalWorld,
   positionLocal,
+  positionWorld,
   sin,
   smoothstep,
   textureLoad,
@@ -16,7 +17,8 @@ import {
   vec3,
 } from "three/tsl";
 import {
-  BufferGeometry,
+  Box3,
+  type BufferGeometry,
   type Frustum,
   Group,
   Mesh,
@@ -34,7 +36,10 @@ import {
   FALLEN_LOG_ROOT_RADIUS,
   fallenLogVariant,
 } from "../../models/structures/crossings.ts";
-import { crossingLength, crossingMiddle, type Ford, fallenLog, type LogBridge } from "../../world/crossings.ts";
+import { buildFootbridge } from "../../models/structures/footbridge.ts";
+import type { StructureLevel } from "../../models/structures/structure-parts.ts";
+import { type CellRegion, regionsOverlap } from "../../world/change-tracking.ts";
+import { crossingLength, crossingMiddle, type Footbridge, fallenLog, type LogBridge } from "../../world/crossings.ts";
 import type { WorldGrid } from "../../world/world-grid.ts";
 import { geometryFromMeshData, InstanceBatch } from "../instancing.ts";
 import { rotateAroundUp, SNOW_COLOR, slotColorTable, snowCoverNode } from "../node-helpers.ts";
@@ -42,20 +47,25 @@ import { markOutlined } from "../outlines.ts";
 import { cellAtNode } from "../terrain/height-sampling.ts";
 import type { TerrainTextures } from "../terrain/terrain-textures.ts";
 import { assignSphereLevels, HIDDEN_LEVEL } from "../view-input.ts";
-import { sampleWaterSurface } from "../water/water-surface.ts";
-import { type BarPoint, layFordBed } from "./ford-layout.ts";
-import { createBarGeometry, createBarMaterial } from "./ford-materials.ts";
 
 const LEVEL_DISTANCES: readonly number[] = [150, 650, 3600];
 const SHADOW_LEVEL_COUNT = 2;
 const BOUNDS_MARGIN = 4;
 
-const LOG_CHANNELS = ["shade", "slot"] as const;
+const WOOD_CHANNELS = ["shade", "slot"] as const;
 const LOG_FIELDS = [
   { name: "crossingPlacement", size: 4 },
   { name: "crossingShape", size: 4 },
   { name: "crossingShade", size: 1 },
 ] as const;
+
+interface PlacedFootbridge {
+  readonly bounds: Sphere;
+  readonly far: BufferGeometry;
+  level: number;
+  readonly mesh: Mesh<BufferGeometry, MeshStandardNodeMaterial>;
+  readonly near: BufferGeometry;
+}
 
 interface PlacedLog {
   readonly bounds: Sphere;
@@ -96,6 +106,19 @@ function createLogMaterial(textures: TerrainTextures, grid: WorldGrid): MeshStan
   return material;
 }
 
+function createFootbridgeMaterial(textures: TerrainTextures, grid: WorldGrid): MeshStandardNodeMaterial {
+  const material = new MeshStandardNodeMaterial();
+  const slot = int(attribute("slot", "float").add(0.5));
+  const wood = varying(slotColorTable().element(slot).mul(attribute("shade", "float")));
+  const snow = varying(snowCoverNode(textureLoad(textures.surface, cellAtNode(grid, positionWorld.xz))));
+
+  material.colorNode = mix(wood, SNOW_COLOR, snow.mul(smoothstep(0.3, 0.8, normalWorld.y)));
+  material.roughnessNode = float(0.9);
+  markOutlined(material);
+
+  return material;
+}
+
 function placeLog(mirror: WorldMirror, bridge: LogBridge): PlacedLog {
   const log = fallenLog(bridge);
   const horizontal = Math.hypot(log.tipX - log.rootX, log.tipZ - log.rootZ);
@@ -129,21 +152,21 @@ export class CrossingView {
   readonly group = new Group();
   readonly #all: readonly InstanceBatch[];
   readonly #batches: readonly (readonly InstanceBatch[])[];
-  readonly #bar: Mesh<BufferGeometry, MeshStandardNodeMaterial>;
+  readonly #bridges: PlacedFootbridge[] = [];
+  readonly #bridgeMaterial: MeshStandardNodeMaterial;
   readonly #logMaterial: MeshStandardNodeMaterial;
   readonly #mirror: WorldMirror;
-  readonly #textures: TerrainTextures;
   #isDirty = true;
   #logs: PlacedLog[] = [];
 
   constructor(mirror: WorldMirror, textures: TerrainTextures) {
     this.#mirror = mirror;
-    this.#textures = textures;
+    this.#bridgeMaterial = createFootbridgeMaterial(textures, mirror.grid);
     this.#logMaterial = createLogMaterial(textures, mirror.grid);
 
     this.#batches = CROSSING_DETAIL_LEVELS.map((level, levelIndex) => {
       return buildFallenLogs(level).map((model) => {
-        const batch = new InstanceBatch(geometryFromMeshData(model, LOG_CHANNELS), this.#logMaterial, LOG_FIELDS, 16);
+        const batch = new InstanceBatch(geometryFromMeshData(model, WOOD_CHANNELS), this.#logMaterial, LOG_FIELDS, 16);
 
         batch.mesh.castShadow = levelIndex < SHADOW_LEVEL_COUNT;
         batch.mesh.receiveShadow = true;
@@ -154,36 +177,46 @@ export class CrossingView {
     });
     this.#all = this.#batches.flat();
 
-    this.#bar = new Mesh(new BufferGeometry(), createBarMaterial(textures, mirror.grid));
-    this.#bar.receiveShadow = true;
-    this.group.add(this.#bar);
-
     this.rebuild();
   }
 
-  rebuild(): void {
-    const bars: BarPoint[][][] = [];
+  rebuild(region: CellRegion | null = null): void {
+    const { crossings, grid } = this.#mirror;
+    if (
+      region !== null &&
+      !crossings.some((crossing) => {
+        const { x, z } = crossingMiddle(crossing);
+        const extension = crossing.kind === "footbridge" ? Math.max(crossing.startExtension, crossing.endExtension) : 0;
+        const reach = crossingLength(crossing) / 2 + extension + grid.cellSize + BOUNDS_MARGIN;
 
+        return regionsOverlap(region, grid.circleBounds(x, z, reach));
+      })
+    ) {
+      return;
+    }
+
+    this.#clearFootbridges();
     this.#logs = [];
-    for (const crossing of this.#mirror.crossings) {
+    for (const crossing of crossings) {
       if (crossing.kind === "log") {
         this.#logs.push(placeLog(this.#mirror, crossing));
       } else {
-        const bed = this.#fordBed(crossing);
-
-        if (bed.length > 0) {
-          bars.push(bed);
-        }
+        this.#addFootbridge(crossing);
       }
     }
 
-    this.#bar.geometry.dispose();
-    this.#bar.geometry = createBarGeometry(bars);
-    this.#bar.visible = bars.length > 0;
     this.#isDirty = true;
   }
 
   update(camera: PerspectiveCamera, frustum: Frustum, detail: number): void {
+    if (assignSphereLevels(this.#bridges, camera, frustum, LEVEL_DISTANCES, detail)) {
+      for (const bridge of this.#bridges) {
+        bridge.mesh.visible = bridge.level !== HIDDEN_LEVEL;
+        bridge.mesh.castShadow = bridge.mesh.visible && bridge.level < SHADOW_LEVEL_COUNT;
+        bridge.mesh.geometry = bridge.level === 0 ? bridge.near : bridge.far;
+      }
+    }
+
     const hasNewLevels = assignSphereLevels(this.#logs, camera, frustum, LEVEL_DISTANCES, detail);
 
     if (!(hasNewLevels || this.#isDirty)) {
@@ -212,26 +245,40 @@ export class CrossingView {
     }
 
     this.#logMaterial.dispose();
-    this.#bar.geometry.dispose();
-    this.#bar.material.dispose();
+    this.#clearFootbridges();
+    this.#bridgeMaterial.dispose();
   }
 
-  #fordBed(ford: Ford): BarPoint[][] {
-    const mirror = this.#mirror;
+  #addFootbridge(bridge: Footbridge): void {
+    const heightAt = (x: number, z: number): number => {
+      return this.#mirror.heightAt(x, z);
+    };
+    function geometryFor(level: StructureLevel): BufferGeometry {
+      const geometry = geometryFromMeshData(buildFootbridge(bridge, heightAt, level), WOOD_CHANNELS);
+      geometry.instanceCount = 1;
 
-    return layFordBed(ford, {
-      heightAt: (x, z) => {
-        return mirror.heightAt(x, z);
-      },
-      shoreDepthAt: (x, z) => {
-        return this.#textures.shoreDepthAt(x, z);
-      },
-      waterLevelAt: (x, z) => {
-        return mirror.waterLevelAt(x, z);
-      },
-      waterSurfaceAt: (x, z) => {
-        return sampleWaterSurface(mirror.terrain, mirror.grid, x, z);
-      },
-    });
+      return geometry;
+    }
+
+    const near = geometryFor("high");
+    const far = geometryFor("low");
+    const mesh = new Mesh(near, this.#bridgeMaterial);
+    mesh.position.set(bridge.startX, 0, bridge.startZ);
+    mesh.rotation.y = -Math.atan2(bridge.endZ - bridge.startZ, bridge.endX - bridge.startX);
+    mesh.visible = false;
+    mesh.receiveShadow = true;
+
+    const bounds = new Box3().setFromObject(mesh).getBoundingSphere(new Sphere());
+    this.#bridges.push({ bounds, far, level: HIDDEN_LEVEL, mesh, near });
+    this.group.add(mesh);
+  }
+
+  #clearFootbridges(): void {
+    for (const bridge of this.#bridges) {
+      bridge.near.dispose();
+      bridge.far.dispose();
+      this.group.remove(bridge.mesh);
+    }
+    this.#bridges.length = 0;
   }
 }

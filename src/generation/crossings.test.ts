@@ -1,6 +1,15 @@
 import { beforeAll, describe, expect, it, it as test } from "vitest";
 import { HOP_WIDTH, isBrookCell } from "../world/brooks.ts";
-import { type Crossing, crossingLength, crossingMiddle, crossingPointOf, isOnCrossing } from "../world/crossings.ts";
+import {
+  type Crossing,
+  crossingBanks,
+  crossingLength,
+  crossingMiddle,
+  crossingPointOf,
+  deckHeightAt,
+  isOnCrossing,
+} from "../world/crossings.ts";
+import { sampleRiverShore } from "../world/shore-depth.ts";
 import { isWaterCell } from "../world/terrain-sampling.ts";
 import { createTerrainData } from "../world/testing/terrain-fixtures.ts";
 import { NO_WATER, type River } from "../world/water.ts";
@@ -82,7 +91,7 @@ describe.each([
     generated = fullSizeWorld(seed, shape);
   }, FULL_SIZE_TIMEOUT);
 
-  test("give most rivers that run too wide to hop for a long way a ford or a fallen log", () => {
+  test("give most rivers that run too wide to hop for a long way a footbridge or a fallen log", () => {
     const { crossings, water } = generated;
 
     const longRivers = water.rivers.filter((river) => {
@@ -96,7 +105,7 @@ describe.each([
     expect(crossed.length / longRivers.length).toBeGreaterThan(0.8);
     expect(
       crossings.some((crossing) => {
-        return crossing.kind === "ford";
+        return crossing.kind === "footbridge";
       })
     ).toBe(true);
     expect(
@@ -226,7 +235,7 @@ describe.each([
     }
   });
 
-  test("lay fallen logs over narrow water and fords across wider, shallow water", () => {
+  test("lay fallen logs over narrow water and footbridges across wider, shallow water", () => {
     const { crossings, dimensions, terrain } = generated;
     const grid = new WorldGrid(dimensions);
 
@@ -247,18 +256,26 @@ describe.each([
       expect(span, `log ${log.id}`).toBeLessThan(23);
     }
 
-    for (const ford of crossings.filter((crossing) => {
+    for (const footbridge of crossings.filter((crossing) => {
       return crossing.kind !== "log";
     })) {
+      const shore = { heights: terrain.height, levels: terrain.waterSurface, size: grid.cellsPerSide };
+      for (const bank of crossingBanks(footbridge)) {
+        expect(sampleRiverShore(shore, grid, bank.x, bank.z)).toBeLessThan(0);
+      }
+
       const deepest = Math.max(
-        ...wetPointsOf(ford).map((point) => {
+        ...wetPointsOf(footbridge).map((point) => {
           const cell = grid.cellAt(point.x, point.z);
 
+          expect(deckHeightAt(footbridge, crossingPointOf(footbridge, point.x, point.z).along)).toBeGreaterThan(
+            terrain.waterSurface[cell]
+          );
           return terrain.waterSurface[cell] - terrain.height[cell];
         })
       );
 
-      expect(deepest, `ford ${ford.id}`).toBeLessThan(4.05);
+      expect(deepest, `footbridge ${footbridge.id}`).toBeLessThan(4.05);
     }
   });
 

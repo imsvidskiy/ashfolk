@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { mapPlantSpecies, PlantSpecies } from "../../content/plants.ts";
+import { mapPlantSpecies, PLANT_SPECIES, PlantSpecies } from "../../content/plants.ts";
 import type { WorldMirror } from "../../game/world-mirror.ts";
-import { canonicalHeight } from "../../models/plants/plant-models.ts";
+import { canonicalHeight, plantVariantCount } from "../../models/plants/plant-models.ts";
 import { NO_PLANT, PlantState } from "../../world/vegetation-store.ts";
 import { createVegetatedMirror } from "../testing/vegetated-mirror.ts";
 import {
@@ -289,34 +289,18 @@ describe("vegetation chunks", () => {
     );
   });
 
-  it("shares one far batch between the variants of a tree but keeps every cactus and monument form apart", () => {
-    const farGroups = bucketGroups("low");
+  it.each(["low", "far"] as const)("shares a %s batch across variants with the same silhouette", (level) => {
+    const groups = bucketGroups(level);
 
-    function groupsOf(species: number): number {
-      return farGroups.filter((group) => {
-        return PLANT_BUCKETS[group[0]].species === species;
-      }).length;
-    }
+    for (const { form, index } of PLANT_SPECIES) {
+      const groupsOfSpecies = groups.filter((group) => {
+        return PLANT_BUCKETS[group[0]].species === index;
+      });
 
-    function bucketsOf(species: number): number {
-      return PLANT_BUCKETS.filter((bucket) => {
-        return bucket.species === species;
-      }).length;
-    }
+      const hasDistinctForms =
+        form === "monument" || index === PlantSpecies.Cactus || index === PlantSpecies.DesertShrub;
 
-    expect(farGroups.length).toBeLessThan(BUCKET_COUNT / 2);
-    expect(groupsOf(PlantSpecies.Oak)).toBe(1);
-
-    for (const species of [
-      PlantSpecies.Cactus,
-      PlantSpecies.Arch,
-      PlantSpecies.Cairn,
-      PlantSpecies.Dolmen,
-      PlantSpecies.Idol,
-      PlantSpecies.Menhir,
-      PlantSpecies.Pillar,
-    ]) {
-      expect(groupsOf(species)).toBe(bucketsOf(species));
+      expect(groupsOfSpecies).toHaveLength(hasDistinctForms ? plantVariantCount(index) : 1);
     }
   });
 });

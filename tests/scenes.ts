@@ -69,6 +69,10 @@ export const SCENES: readonly Scene[] = [
     query: "seed=7&shape=round&quality=high&paused=1&hours=11&camera=-320,-2212,375,0.74,0.52",
   },
   {
+    name: "deep-lake",
+    query: "seed=854152&shape=round&quality=high&paused=1&hours=11&camera=-27,419,1890,0.95,-0.5",
+  },
+  {
     name: "spring-lake",
     query: "seed=12&shape=square&quality=high&paused=1&hours=11&camera=-1340,-2877,300,0.7,0.5",
   },
@@ -81,6 +85,10 @@ export const SCENES: readonly Scene[] = [
     query: "seed=7&shape=round&quality=high&paused=1&hours=11&camera=-2308.7,-135,180,0.7,2.84",
   },
   {
+    name: "timber-footbridge",
+    query: "seed=7&shape=round&quality=high&paused=1&hours=11&camera=224.9,1817.7,50,0.58,-0.3",
+  },
+  {
     name: "far-rivers",
     query: "seed=10&shape=round&quality=high&paused=1&hours=11&camera=35,2332,1500,0.8,0",
   },
@@ -91,6 +99,10 @@ export const SCENES: readonly Scene[] = [
   {
     name: "forest-floor",
     query: "seed=7&shape=round&quality=high&paused=1&hours=11&camera=772.84,226.97,20,0.08,0",
+  },
+  {
+    name: "shrub-clearing",
+    query: "seed=7&shape=round&quality=high&paused=1&hours=11&camera=1617,-2001,25,0.65,0.5",
   },
   {
     cast: { parameters: { intensity: 60, radius: 25 }, powerId: "fire", x: -1545, z: 1457 },

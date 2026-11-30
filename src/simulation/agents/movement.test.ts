@@ -8,7 +8,7 @@ import {
   createTestWorld,
   floodCells,
   floodStrip,
-  fordAcross,
+  footbridgeAcross,
   monumentAround,
   riverStrip,
 } from "../testing/test-world.ts";
@@ -407,8 +407,8 @@ describe("routes", () => {
 });
 
 describe("crossings", () => {
-  it("walks over a ford at walking speed and never into the water beside it", () => {
-    const crossed = crossRiver(fordAcross(-24, 24, -40), { x: -90, z: 60 }, { x: 90, z: 60 });
+  it("walks over a footbridge at walking speed and never into the water beside it", () => {
+    const crossed = crossRiver(footbridgeAcross(-24, 24, -40), { x: -90, z: 60 }, { x: 90, z: 60 });
 
     expect(crossed.hasArrived).toBe(true);
     expect(crossed.wasInWater).toBe(false);

@@ -54,7 +54,7 @@ const STUBS_PER_TIER = 3;
 const BARE_TOP_TIERS = 2;
 const TUCKED_SHARE = 0.12;
 const BLOB_COVER = 0.45;
-const DESERT_SHRUB_FORMS: readonly ((growth: Growth) => void)[] = [addSagebrush, addRosette, addGrassTuft];
+const DESERT_SHRUB_FORMS: readonly ((growth: Growth) => void)[] = [addSagebrush, addRosette];
 
 export const DESERT_SHRUB_FORM_COUNT = DESERT_SHRUB_FORMS.length;
 
@@ -811,30 +811,6 @@ function addRosette(growth: Growth): void {
   });
 
   growth.branches.push({ depth: 1, points: stalk });
-}
-
-function addGrassTuft(growth: Growth): void {
-  const { random } = growth;
-
-  const blades = random.integer(14, 20);
-
-  for (let blade = 0; blade < blades; blade += 1) {
-    const azimuth = random.next() * FULL_TURN;
-    const tilt = random.between(0.12, 0.65);
-
-    const direction = tiltedDirection(azimuth, tilt);
-    const start = new Vector3(Math.cos(azimuth) * 0.08, 0, Math.sin(azimuth) * 0.08);
-
-    addFrond(
-      growth,
-      frondPath(growth, start, direction, {
-        droop: random.between(0.2, 0.6),
-        length: random.between(0.55, 1.05),
-        segments: 4,
-        width: 0.03,
-      })
-    );
-  }
 }
 
 function desertShrub(seed: number, variant: number): TreeStructure {

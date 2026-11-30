@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BROOK_STRENGTH } from "../../world/brooks.ts";
 import { NO_WATER } from "../../world/water.ts";
-import { createTestWorld, floodCells, floodStrip, fordAcross, riverStrip } from "../testing/test-world.ts";
+import { createTestWorld, floodCells, floodStrip, footbridgeAcross, riverStrip } from "../testing/test-world.ts";
 import { raiseTerrain } from "../world/terrain-editing.ts";
 import { SPRING_GROUND, type WorldState } from "../world/world-state.ts";
 import { NavigationGrid, type Waypoint } from "./navigation.ts";
@@ -67,14 +67,14 @@ function touchesWater(world: WorldState, from: Waypoint, path: readonly Waypoint
   });
 }
 
-function wadesOutsideTheFord(world: WorldState, from: Waypoint, path: readonly Waypoint[]): boolean {
+function wadesOutsideTheFootbridge(world: WorldState, from: Waypoint, path: readonly Waypoint[]): boolean {
   return isWetAlong(from, path, 200, (x, z) => {
     return world.isWaterAt(x, z) && world.crossingAt(x, z) === null;
   });
 }
 
-function riverWithFord(): WorldState {
-  const world = createTestWorld({ ...RIVER_WORLD, crossings: [fordAcross(-24, 24, 60)] });
+function riverWithFootbridge(): WorldState {
+  const world = createTestWorld({ ...RIVER_WORLD, crossings: [footbridgeAcross(-24, 24, 60)] });
 
   floodStrip(world, 20, 1.5);
 
@@ -110,7 +110,7 @@ describe("navigation grid", () => {
     expect(navigation.walkLength(outside, inland)).toBe(Number.POSITIVE_INFINITY);
   });
 
-  it("goes around a river through the ford", () => {
+  it("routes around the river to a gap between flooded cells", () => {
     const world = worldWithRiver(250);
     const from = { x: -150, z: -100 };
 
@@ -229,19 +229,19 @@ describe("navigation grid", () => {
 });
 
 describe("crossings", () => {
-  it("routes between opposite banks over the ford and nowhere else", () => {
-    const world = riverWithFord();
+  it("routes between opposite banks over the footbridge and nowhere else", () => {
+    const world = riverWithFootbridge();
     const from = { x: -150, z: -100 };
 
     const path = expectPath(new NavigationGrid(world).findPath(from, { x: 150, z: -100 }));
 
     expect(path).toContainEqual({ x: -24, z: 60 });
     expect(path).toContainEqual({ x: 24, z: 60 });
-    expect(wadesOutsideTheFord(world, from, path)).toBe(false);
+    expect(wadesOutsideTheFootbridge(world, from, path)).toBe(false);
   });
 
-  it("knows which places a ford joins and which a river keeps apart", () => {
-    const joined = new NavigationGrid(riverWithFord());
+  it("knows which places a footbridge joins and which a river keeps apart", () => {
+    const joined = new NavigationGrid(riverWithFootbridge());
 
     const parted = createTestWorld(RIVER_WORLD);
 
@@ -267,8 +267,8 @@ describe("crossings", () => {
     expect(Math.abs(spot.z - 40)).toBeLessThan(10);
   });
 
-  it("leads from the middle of a ford to whichever bank the way goes on", () => {
-    const world = riverWithFord();
+  it("leads from the middle of a footbridge to whichever bank the way goes on", () => {
+    const world = riverWithFootbridge();
     const navigation = new NavigationGrid(world);
 
     const toEast = expectPath(navigation.findPath({ x: -2, z: 60 }, { x: 150, z: -150 }));
@@ -373,8 +373,8 @@ describe("crossings", () => {
     expect(new NavigationGrid(world).findPath({ x: -150, z: -100 }, { x: 150, z: 40 })).toBeNull();
   });
 
-  it("measures the walk to the ford and back rather than the straight line", () => {
-    const navigation = new NavigationGrid(riverWithFord());
+  it("measures the walk to the footbridge and back rather than the straight line", () => {
+    const navigation = new NavigationGrid(riverWithFootbridge());
 
     const from = { x: -60, z: -300 };
     const across = { x: 60, z: -300 };

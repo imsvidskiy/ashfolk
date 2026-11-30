@@ -1,6 +1,5 @@
-import { clamp } from "../../shared/math.ts";
 import { type CellRegion, grownRegion } from "../../world/change-tracking.ts";
-import { NO_WATER } from "../../world/water.ts";
+import { bankDepthAt, DRY_DEPTH, isWet, type ShoreTerrain } from "../../world/shore-depth.ts";
 
 export const ShoreChannel = {
   Depth: 0,
@@ -9,99 +8,13 @@ export const ShoreChannel = {
   Reach: 3,
 } as const;
 
-export const PRESENT_LEVEL = NO_WATER / 2;
-export const BANK_SINK = 0.3;
 export const BANK_STEP = 1.5;
-export const DRY_DEPTH = -1;
 export const MAXIMUM_REACH = 12;
 export const SHORE_CHANNELS = 4;
-export const NOT_POND = Number.POSITIVE_INFINITY;
 
-const CORNER_BRIDGE = 0.25;
-const SOFT_SHORE_SINK = 0.05;
-
-export interface ShoreSource {
+export interface ShoreSource extends ShoreTerrain {
   readonly cellSize: number;
-  readonly heights: Float32Array;
-  readonly levels: Float32Array;
   readonly pondDepths: Float32Array;
-  readonly size: number;
-}
-
-function isWet(level: number): boolean {
-  return level > PRESENT_LEVEL;
-}
-
-function bankLevel(source: ShoreSource, column: number, row: number): number {
-  const { levels, size } = source;
-
-  let highestBeside = NO_WATER;
-  let highest = NO_WATER;
-
-  for (let rowOffset = -1; rowOffset <= 1; rowOffset += 1) {
-    for (let columnOffset = -1; columnOffset <= 1; columnOffset += 1) {
-      const neighborColumn = clamp(column + columnOffset, 0, size - 1);
-      const neighborRow = clamp(row + rowOffset, 0, size - 1);
-      const level = levels[neighborRow * size + neighborColumn];
-
-      if (!isWet(level)) {
-        continue;
-      }
-
-      highest = Math.max(highest, level);
-
-      if (Math.abs(rowOffset) + Math.abs(columnOffset) === 1) {
-        highestBeside = Math.max(highestBeside, level);
-      }
-    }
-  }
-
-  return isWet(highestBeside) ? highestBeside : highest;
-}
-
-function wetDepth(source: ShoreSource, column: number, row: number): number {
-  const { heights, levels, size } = source;
-
-  if (column < 0 || row < 0 || column >= size || row >= size) {
-    return 0;
-  }
-
-  const cell = row * size + column;
-
-  if (!isWet(levels[cell])) {
-    return 0;
-  }
-
-  return Math.max(0, levels[cell] - heights[cell]);
-}
-
-function deepestBeside(source: ShoreSource, column: number, row: number): number {
-  let deepest = 0;
-
-  for (let rowOffset = -1; rowOffset <= 1; rowOffset += 1) {
-    for (let columnOffset = -1; columnOffset <= 1; columnOffset += 1) {
-      deepest = Math.max(deepest, wetDepth(source, column + columnOffset, row + rowOffset));
-    }
-  }
-
-  return deepest;
-}
-
-function cornerDepth(source: ShoreSource, column: number, row: number): number {
-  const west = wetDepth(source, column - 1, row);
-  const east = wetDepth(source, column + 1, row);
-  const north = wetDepth(source, column, row - 1);
-  const south = wetDepth(source, column, row + 1);
-
-  return Math.max(Math.min(west, north), Math.min(north, east), Math.min(east, south), Math.min(south, west));
-}
-
-function bankSink(source: ShoreSource, cell: number, column: number, row: number): number {
-  if (source.pondDepths[cell] !== NOT_POND) {
-    return SOFT_SHORE_SINK;
-  }
-
-  return Math.max(BANK_SINK, deepestBeside(source, column, row));
 }
 
 function flowAcross(before: number, after: number, cellSize: number): number {
@@ -142,13 +55,7 @@ function writeShore(source: ShoreSource, column: number, row: number, target: Fl
     return;
   }
 
-  const bank = bankLevel(source, column, row);
-  const bankDepth = isWet(bank)
-    ? Math.min(bank - ground, -bankSink(source, cell, column, row), source.pondDepths[cell])
-    : DRY_DEPTH;
-  const corner = cornerDepth(source, column, row);
-
-  target[offset + ShoreChannel.Depth] = corner > 0 ? Math.max(bankDepth, -CORNER_BRIDGE * corner) : bankDepth;
+  target[offset + ShoreChannel.Depth] = bankDepthAt(source, column, row, source.pondDepths[cell]);
 }
 
 function reachThrough(target: Float32Array, size: number, column: number, row: number): number {

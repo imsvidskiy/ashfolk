@@ -32,7 +32,6 @@ import { MeshStandardNodeMaterial, type Node } from "three/webgpu";
 import type { WorldGrid } from "../../world/world-grid.ts";
 import { type FireGlow, fireLightAt } from "../effects/fire-glow.ts";
 import { unitNoise } from "../node-helpers.ts";
-import { fordBedColorNode } from "../water/ford-field.ts";
 import { POOL_BANK, poolReachNode } from "./bog-pools.ts";
 import { fieldGroundNode } from "./field-ground.ts";
 import { FIREWEED, fireweedNode } from "./fireweed.ts";
@@ -60,8 +59,6 @@ const STRATA_THRESHOLD = 0.001;
 const VEGETATED_ROCK_LIFT = 0.1;
 const STEEP_FACE_SHADE = 0.82;
 const EMBER_THRESHOLD = 0.004;
-const TRODDEN_EARTH = vec3(0.3, 0.22, 0.14);
-const FORD_BED_DEPTH = 0.6;
 const POOL_WATER = vec3(0.034, 0.038, 0.022);
 const POOL_SCUM = vec3(0.11, 0.14, 0.04);
 const POOL_RIM = 0.45;
@@ -236,21 +233,6 @@ function underwaterDepth(textures: TerrainTextures, grid: WorldGrid): Node<"floa
   })();
 }
 
-function fordGround(ground: Node<"vec3">, marks: Node<"vec2">, rock: Node<"float">): Node<"vec3"> {
-  return Fn(() => {
-    const color = ground.toVar();
-
-    If(marks.x.add(marks.y).greaterThan(0.001), () => {
-      const patches = mx_noise_float(positionWorld.mul(0.21));
-      const trodden = mix(ground, TRODDEN_EARTH.mul(patches.mul(0.15).add(1)), marks.y.mul(0.8));
-
-      color.assign(mix(trodden, fordBedColorNode(positionWorld), marks.x.mul(float(1).sub(rock))));
-    });
-
-    return color;
-  })();
-}
-
 function rockStrata(layer: Node<"float">, strataFade: Node<"float">, rock: Node<"float">): Node<"float"> {
   return Fn(() => {
     const strata = float(1).toVar();
@@ -326,14 +308,10 @@ export function createTerrainMaterial({
   const openPool = marsh.pool.mul(float(1).sub(snowCover));
   const marshy = marshGround(ground, marsh, patches.mul(0.6).add(fine.mul(0.4)));
 
-  const fordMarks = textures.fords.marksNode(positionWorld.xz);
-  const forded = fordGround(marshy, fordMarks, rock);
-
-  const snowy = mix(forded, vec3(0.9, 0.93, 0.97), snowCover.mul(float(1).sub(rock.mul(0.6))));
+  const snowy = mix(marshy, vec3(0.9, 0.93, 0.97), snowCover.mul(float(1).sub(rock.mul(0.6))));
   const wetness = max(surface.g, smoothstep(0, 0.6, depth));
   const damp = snowy.mul(float(1).sub(wetness.mul(0.32)));
-  const shallowDepth = mix(depth, min(depth, FORD_BED_DEPTH), fordMarks.x);
-  const underwater = mix(damp, damp.mul(vec3(0.5, 0.68, 0.7)), smoothstep(0.1, 3, shallowDepth));
+  const underwater = mix(damp, damp.mul(vec3(0.5, 0.68, 0.7)), smoothstep(0.1, 3, depth));
 
   const ash = mix(CHARCOAL, ASH, smoothstep(0.5, 0.85, patches.mul(0.35).add(fine.mul(0.15)).add(0.5)));
   const scorched = mix(underwater, ash, surface.b.mul(0.95));

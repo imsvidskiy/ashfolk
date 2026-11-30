@@ -4,6 +4,7 @@ import {
   clamp,
   distance,
   dot,
+  exp2,
   Fn,
   float,
   fwidth,
@@ -26,13 +27,14 @@ import {
   vec2,
   vec3,
 } from "three/tsl";
-import { Color, MeshPhysicalNodeMaterial, type MeshStandardNodeMaterial, type Node, Vector2 } from "three/webgpu";
+import { Color, MeshPhysicalNodeMaterial, type MeshStandardNodeMaterial, type Node } from "three/webgpu";
+import { BANK_SINK, PRESENT_LEVEL } from "../../world/shore-depth.ts";
 import type { WorldGrid } from "../../world/world-grid.ts";
 import { mapCoordinatesNode, sampleCellsNode } from "../terrain/height-sampling.ts";
 import type { TerrainTextures } from "../terrain/terrain-textures.ts";
+import { rippleAt } from "./current-ripples.ts";
 import { rainDimples } from "./rain-dimples.ts";
-import { BANK_SINK, BANK_STEP, PRESENT_LEVEL } from "./shore-field.ts";
-import { rippleAt, surfaceWash } from "./water-paint.ts";
+import { BANK_STEP } from "./shore-field.ts";
 
 const HIDDEN_DEPTH = 40;
 const SHORE_FADE = 0.2;
@@ -49,9 +51,11 @@ const SHORE_FOAM_DEPTH = 0.45;
 const SHORE_FOAM_FAR = 1300;
 const SHORE_FOAM_NEAR = 500;
 const RAPIDS_START = 0.07;
-const SHALLOWS = vec3(0.14, 0.37, 0.31);
-const CHANNEL = vec3(0.05, 0.235, 0.255);
-const DEEP_WATER = vec3(0.031, 0.127, 0.175);
+const SHALLOWS = vec3(0.11, 0.55, 0.46);
+const CHANNEL = vec3(0.038, 0.29, 0.32);
+const DEEP_WATER = vec3(0.011, 0.058, 0.105);
+const SHELF_HALF_DEPTH = 4;
+const BASIN_HALF_DEPTH = 23;
 const FOAM = vec3(0.63, 0.77, 0.69);
 const ICE_COLOR = vec3(0.78, 0.86, 0.9);
 const THIN_ICE = 0.15;
@@ -59,8 +63,6 @@ const SOLID_ICE = 0.5;
 const RAIN_ROUGHNESS = 0.76;
 const RAIN_SKY_DAMPING = 0.35;
 const RAIN_SUN_DAMPING = 0.88;
-const FORD_WATER_DEPTH = 0.45;
-const FORD_SHALLOWING = 0.92;
 const OUTLET_FLOW = 0.02;
 const CAVE_DARKNESS = 0.85;
 const NO_LOWER_WATER = 1e6;
@@ -189,11 +191,11 @@ export function createWaterMaterial(
   const outlet = textures.caveOutlets.outletAt(positionWorld.xz);
   const flow = mix(shore.yz, outlet.direction.mul(max(length(shore.yz), OUTLET_FLOW)), outlet.share);
   const ice = smoothstep(THIN_ICE, SOLID_ICE, texture(textures.surface, mapCoordinates).r);
-  const shoreDepth = mix(shore.x.add(shoreWobble(shore.x, viewDistance)), outlet.depth, outlet.share);
+  const bedDepth = mix(shore.x, outlet.depth, outlet.share);
+  const shoreDepth = bedDepth.add(shoreWobble(shore.x, viewDistance).mul(outlet.share.oneMinus()));
 
   const isWet = shoreDepth.greaterThan(0);
-  const fordBed = textures.fords.marksNode(positionWorld.xz).x;
-  const depth = mix(max(shoreDepth, 0), min(max(shoreDepth, 0), FORD_WATER_DEPTH), fordBed.mul(FORD_SHALLOWING));
+  const depth = max(bedDepth, 0);
   const shoreEdge = max(fwidth(shoreDepth), SHORE_FADE);
   const flowSpeed = length(flow);
 
@@ -206,22 +208,20 @@ export function createWaterMaterial(
   material.normalNode = transformNormalToView(normal);
 
   const fresnel = pow(float(1).sub(max(dot(normal, viewDirection), 0)), 4);
-  const surface = positionWorld.xz.sub(look.windTravel);
-  const wash = surfaceWash(surface);
   const rippleDetail = float(1).sub(smoothstep(RIPPLE_NEAR, RIPPLE_FAR, viewDistance));
-  const ripple = rippleAt(surface, flow, flowSpeed, rippleDetail);
+  const ripple = rippleAt(positionWorld.xz, flow, flowSpeed, rippleDetail);
   const rapids = smoothstep(RAPIDS_START, 0.3, flowSpeed);
+  const current = smoothstep(0.002, RAPIDS_START, flowSpeed);
   const shoreFoam = float(1)
     .sub(smoothstep(0, SHORE_FOAM_DEPTH, depth))
     .mul(float(1).sub(smoothstep(SHORE_FOAM_NEAR, SHORE_FOAM_FAR, viewDistance)))
-    .mul(wash.mul(0.35).add(0.08));
-  const current = smoothstep(0.002, RAPIDS_START, flowSpeed);
-  const whiteWater = max(fordBed, rapids);
-  const glint = mix(wash.mul(0.16).add(0.08), float(0.47), current);
-  const foam = max(shoreFoam, ripple.mul(whiteWater.mul(0.37).add(glint)));
+    .mul(current)
+    .mul(0.22);
+  const foam = max(shoreFoam, ripple.mul(rapids.mul(0.37).add(0.47)).mul(current));
 
-  const channel = mix(SHALLOWS, CHANNEL, smoothstep(0.25, 1.45, depth));
-  const body = mix(channel, DEEP_WATER, smoothstep(2, 7, depth)).mul(wash.mul(0.31).add(0.86));
+  const shelfLight = exp2(depth.div(-SHELF_HALF_DEPTH));
+  const basinLight = exp2(depth.div(-BASIN_HALF_DEPTH));
+  const body = mix(DEEP_WATER, mix(CHANNEL, SHALLOWS, shelfLight), basinLight);
   const sky = mix(look.horizonColor, look.zenithColor, 0.35);
   const caveShade = float(1).sub(outlet.shelter.mul(CAVE_DARKNESS));
 
@@ -256,6 +256,5 @@ export class WaterLook {
   readonly horizonColor = uniform(new Color(0xcf_e2_f0));
   readonly precipitation = uniform(0);
   readonly rainfall = uniform(0);
-  readonly windTravel = uniform(new Vector2());
   readonly zenithColor = uniform(new Color(0x4c_8c_d6));
 }

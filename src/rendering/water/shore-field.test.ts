@@ -1,13 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { createRandom } from "../../shared/random.ts";
 import type { CellRegion } from "../../world/change-tracking.ts";
+import { BANK_SINK, DRY_DEPTH, NOT_POND } from "../../world/shore-depth.ts";
 import { NO_WATER } from "../../world/water.ts";
 import {
-  BANK_SINK,
   buildShoreField,
-  DRY_DEPTH,
   MAXIMUM_REACH,
-  NOT_POND,
   SHORE_CHANNELS,
   ShoreChannel,
   type ShoreSource,

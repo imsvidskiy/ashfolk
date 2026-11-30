@@ -2,7 +2,7 @@ import { Mesh } from "three/webgpu";
 import { describe, expect, it } from "vitest";
 import { WorldMirror } from "../../game/world-mirror.ts";
 import { Simulation } from "../../simulation/simulation.ts";
-import { createVegetatedWorld, floodStrip, fordAcross } from "../../simulation/testing/test-world.ts";
+import { createVegetatedWorld, floodStrip, footbridgeAcross } from "../../simulation/testing/test-world.ts";
 import type { Crossing } from "../../world/crossings.ts";
 import { TerrainTextures } from "../terrain/terrain-textures.ts";
 import { cameraAbove } from "../testing/camera-above.ts";
@@ -57,20 +57,35 @@ function drawnLogsFrom({ mirror, view }: CrossingScene, height: number): number 
 }
 
 describe("crossing view", () => {
-  it("draws one continuous submerged bed across a ford", () => {
-    const ford = createView(fordAcross(-24, 24, 0));
+  it("draws the deck and piles of a timber footbridge above and below the river", () => {
+    const footbridge = createView(footbridgeAcross(-24, 24, 0));
 
-    const beds = ford.view.group.children.filter((child) => {
+    expect(drawnLogsFrom(footbridge, 20)).toBe(0);
+    const meshes = footbridge.view.group.children.filter((child) => {
       return (
         child instanceof Mesh &&
         child.visible &&
-        child.geometry.hasAttribute("barWater") &&
+        child.castShadow &&
+        !child.geometry.hasAttribute("crossingPlacement") &&
         child.geometry.getAttribute("position").count > 0
       );
     });
 
-    expect(beds).toHaveLength(1);
-    expect(drawnLogsFrom(ford, 20)).toBe(0);
+    expect(meshes).toHaveLength(1);
+    const [mesh] = meshes;
+    if (!(mesh instanceof Mesh)) {
+      throw new Error("Missing timber deck");
+    }
+    mesh.geometry.computeBoundingBox();
+    expect(mesh.geometry.boundingBox.min.y).toBeLessThan(GROUND);
+    expect(mesh.geometry.boundingBox.max.y).toBeGreaterThan(GROUND + RIVER_DEPTH);
+    const closeVertices = mesh.geometry.getAttribute("position").count;
+    drawnLogsFrom(footbridge, 800);
+    expect(mesh.visible).toBe(true);
+    expect(mesh.castShadow).toBe(false);
+    expect(mesh.geometry.getAttribute("position").count).toBeLessThan(closeVertices);
+    drawnLogsFrom(footbridge, 5000);
+    expect(mesh.visible).toBe(false);
   });
 
   it("draws a fallen log up close and culls it beyond the visible range", () => {

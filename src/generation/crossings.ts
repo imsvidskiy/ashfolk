@@ -6,16 +6,18 @@ import { isOnIsland } from "../world/coast.ts";
 import {
   type Crossing,
   type CrossingKind,
+  type CrossingSpan,
   crossingDirection,
   crossingLength,
   crossingMiddle,
+  deckHeightAt,
   LOG_ROOT_BEHIND,
   type LogBridge,
-  logDeckAt,
   logRadiusAt,
   type Point,
   pointOnCrossing,
 } from "../world/crossings.ts";
+import { fitFootbridge } from "../world/footbridge.ts";
 import { isWalkableGround, slopeAt } from "../world/footing.ts";
 import { isWaterCell, sampleHeight } from "../world/terrain-sampling.ts";
 import type { WaterFeatures } from "../world/water.ts";
@@ -57,12 +59,12 @@ const LOG_PREFERRED_WATER = 16;
 const LOG_STEEPEST_PITCH = 0.25;
 const LOG_SINK = 0.25;
 const LOG_CLEARANCE = -0.45;
-const LOG_DEEP_FORD = 2.6;
+const LOG_PREFERRED_DEPTH = 2.6;
 
-const FORD_DEEPEST = 4;
-const FORD_LONGEST_WATER = 42;
-const FORD_HIGHEST_BANK = 1.4;
-const FORD_LEVEL_SPREAD = 1;
+const FOOTBRIDGE_DEEPEST = 4;
+const FOOTBRIDGE_LONGEST_WATER = 42;
+const FOOTBRIDGE_HIGHEST_BANK = 1.4;
+const FOOTBRIDGE_LEVEL_SPREAD = 1;
 
 const SITE_SALT = 63.1;
 const SEED_SALT = 17.9;
@@ -136,12 +138,14 @@ interface Site {
 
 interface Candidate {
   readonly along: number;
-  readonly crossing: Crossing;
+  readonly kind: CrossingKind;
   readonly score: number;
+  readonly site: Site;
+  readonly span: CrossingSpan;
 }
 
 interface Stretch {
-  readonly connects: (crossing: Crossing) => boolean;
+  readonly connects: (crossing: CrossingSpan) => boolean;
   readonly from: number;
   readonly limits: BankLimits;
   readonly spacing: number;
@@ -376,42 +380,42 @@ function fitsLog(site: Site): boolean {
   return isShort && lowestLogBottomOverWater(site) >= site.highest + LOG_CLEARANCE;
 }
 
-function isFordableWater(deepest: number, spread: number, span: number): boolean {
-  return deepest <= FORD_DEEPEST && span <= FORD_LONGEST_WATER && spread <= FORD_LEVEL_SPREAD;
+function canSupportPiles(deepest: number, spread: number, span: number): boolean {
+  return deepest <= FOOTBRIDGE_DEEPEST && span <= FOOTBRIDGE_LONGEST_WATER && spread <= FOOTBRIDGE_LEVEL_SPREAD;
 }
 
-function fitsFord(site: Site): boolean {
-  const isFordable = isFordableWater(site.deepest, site.highest - site.lowest, waterSpanOf(site));
+function fitsFootbridge(site: Site): boolean {
+  const canBridge = canSupportPiles(site.deepest, site.highest - site.lowest, waterSpanOf(site));
 
-  return isFordable && Math.max(site.start.rise, site.end.rise) <= FORD_HIGHEST_BANK;
+  return canBridge && Math.max(site.start.rise, site.end.rise) <= FOOTBRIDGE_HIGHEST_BANK;
 }
 
 function chooseKind(site: Site): CrossingKind | null {
-  const isNarrow = waterSpanOf(site) <= LOG_PREFERRED_WATER || site.deepest > LOG_DEEP_FORD;
-  const isFordable = fitsFord(site);
+  const isNarrow = waterSpanOf(site) <= LOG_PREFERRED_WATER || site.deepest > LOG_PREFERRED_DEPTH;
+  const canBridge = fitsFootbridge(site);
 
-  if (fitsLog(site) && (isNarrow || !isFordable)) {
+  if (fitsLog(site) && (isNarrow || !canBridge)) {
     return "log";
   }
 
-  return isFordable ? "ford" : null;
+  return canBridge ? "footbridge" : null;
 }
 
 function fitsKind(site: Site, kind: CrossingKind): boolean {
-  return kind === "log" ? fitsLog(site) : fitsFord(site);
+  return kind === "log" ? fitsLog(site) : fitsFootbridge(site);
 }
 
 function siteSeed(grid: WorldGrid, center: Point): number {
   return hashToUnit(grid.columnAt(center.x), grid.rowAt(center.z), SEED_SALT);
 }
 
-function buildCrossing(site: Site, kind: CrossingKind, id: number, seed: number): Crossing {
+function surveySpan(site: Site, id: number, seed: number): CrossingSpan {
   const { center, directionX, directionZ } = site;
 
   const startReach = site.start.edge + LANDING_LENGTH;
   const endReach = site.end.edge + LANDING_LENGTH;
 
-  const span = {
+  return {
     endX: center.x + directionX * endReach,
     endZ: center.z + directionZ * endReach,
     id,
@@ -419,9 +423,17 @@ function buildCrossing(site: Site, kind: CrossingKind, id: number, seed: number)
     startX: center.x - directionX * startReach,
     startZ: center.z - directionZ * startReach,
   };
+}
 
-  if (kind === "ford") {
-    return { ...span, kind };
+function fitFootbridgeAt(survey: CrossingSurvey, span: CrossingSpan): Crossing {
+  return fitFootbridge(span, survey.terrain, survey.grid, (cell) => {
+    return cell >= 0 && !survey.isBlocked(cell) && isWalkableGround(survey.terrain, survey.grid, cell);
+  });
+}
+
+function buildCrossing(survey: CrossingSurvey, site: Site, kind: CrossingKind, span: CrossingSpan): Crossing {
+  if (kind === "footbridge") {
+    return fitFootbridgeAt(survey, span);
   }
 
   const draft: LogBridge = { ...span, endDeck: 0, kind, startDeck: 0 };
@@ -447,7 +459,7 @@ function siteScore(survey: CrossingSurvey, site: Site, kind: CrossingKind): numb
 
   const flatness = -(site.start.slope + site.end.slope) * 3;
   const bankScore = bankTerrainScore(survey, site.start.cell) + bankTerrainScore(survey, site.end.cell);
-  const fit = kind === "ford" ? -site.deepest * 0.35 : -waterSpanOf(site) * 0.04;
+  const fit = kind === "footbridge" ? -site.deepest * 0.35 : -waterSpanOf(site) * 0.04;
   const jitter = hashToUnit(grid.columnAt(center.x), grid.rowAt(center.z), SITE_SALT) * 0.5;
 
   return flatness + bankScore + fit + jitter;
@@ -506,7 +518,7 @@ function logClearsWater(survey: CrossingSurvey, log: LogBridge): boolean {
   for (let along = 0; along <= length; along += MARCH_STEP) {
     const point = pointOnCrossing(log, along, 0);
     const cell = grid.cellAt(point.x, point.z);
-    const bottom = logDeckAt(log, along) - 2 * logRadiusAt(log, along);
+    const bottom = deckHeightAt(log, along) - 2 * logRadiusAt(log, along);
 
     if (isWaterCell(terrain, cell) && bottom < terrain.waterSurface[cell] + LOG_CLEARANCE) {
       return false;
@@ -527,7 +539,7 @@ function stillStands(survey: CrossingSurvey, crossing: Crossing): boolean {
     return wading.span <= LOG_LONGEST_WATER && logClearsWater(survey, crossing);
   }
 
-  return isFordableWater(wading.deepest, wading.highest - wading.lowest, wading.span);
+  return canSupportPiles(wading.deepest, wading.highest - wading.lowest, wading.span);
 }
 
 function remeasure(survey: CrossingSurvey, crossing: Crossing): Crossing | null {
@@ -544,7 +556,7 @@ function remeasure(survey: CrossingSurvey, crossing: Crossing): Crossing | null 
     return null;
   }
 
-  return buildCrossing(site, crossing.kind, crossing.id, crossing.seed);
+  return buildCrossing(survey, site, crossing.kind, surveySpan(site, crossing.id, crossing.seed));
 }
 
 class CrossingPlanner {
@@ -602,7 +614,7 @@ class CrossingPlanner {
         continue;
       }
 
-      this.#place(best.crossing);
+      this.#place(best);
       cursor = best.along + SPACING_ALONG;
     }
   }
@@ -645,14 +657,14 @@ class CrossingPlanner {
           continue;
         }
 
-        this.#place(best.crossing);
-        regions.join(best.crossing);
+        this.#place(best);
+        regions.join(best.span);
       }
     }
   }
 
-  #place(crossing: Crossing): void {
-    this.placed.push(crossing);
+  #place({ kind, site, span }: Candidate): void {
+    this.placed.push(buildCrossing(this.survey, site, kind, span));
     this.#nextId += 1;
   }
 
@@ -696,7 +708,7 @@ class CrossingPlanner {
         const score = candidate.score - Math.abs(turn);
 
         if (best === null || score > best.score) {
-          best = { along, crossing: candidate.crossing, score };
+          best = { ...candidate, along, score };
         }
       }
     }
@@ -730,13 +742,13 @@ class CrossingPlanner {
       return null;
     }
 
-    const crossing = buildCrossing(site, kind, this.#nextId, siteSeed(this.survey.grid, center));
+    const span = surveySpan(site, this.#nextId, siteSeed(this.survey.grid, center));
 
-    if (!stretch.connects(crossing)) {
+    if (!stretch.connects(span)) {
       return null;
     }
 
-    return { crossing, score: siteScore(this.survey, site, kind) };
+    return { kind, score: siteScore(this.survey, site, kind), site, span };
   }
 
   #isClearOfLakesAndFalls(point: Point): boolean {
@@ -782,7 +794,7 @@ export function planCrossings(survey: CrossingSurvey, kept: readonly Crossing[] 
 export function refreshCrossings(survey: CrossingSurvey, existing: readonly Crossing[]): Crossing[] {
   const kept = existing.flatMap((crossing) => {
     if (stillStands(survey, crossing)) {
-      return [crossing];
+      return [crossing.kind === "log" ? crossing : fitFootbridgeAt(survey, crossing)];
     }
 
     const refreshed = remeasure(survey, crossing);

@@ -7,7 +7,7 @@ import { RegionChangeTracker, RowChangeTracker } from "../world/change-tracking.
 import { type Crossing, CrossingIndex } from "../world/crossings.ts";
 import type { IslandShapeKind } from "../world/island-shape.ts";
 import type { Monument } from "../world/monuments.ts";
-import { isWaterAtPoint, sampleHeight, sampleSurface, sampleWaterLevel } from "../world/terrain-sampling.ts";
+import { isWaterAtPoint, sampleHeight, sampleSurface } from "../world/terrain-sampling.ts";
 import {
   createVegetationChannels,
   VEGETATION_CHANNELS,
@@ -220,10 +220,6 @@ export class WorldMirror {
     const cell = this.grid.cellAt(x, z);
 
     return cell >= 0 && isBrookCell(this.terrain, cell);
-  }
-
-  waterLevelAt(x: number, z: number): number {
-    return sampleWaterLevel(this.terrain, this.grid, x, z);
   }
 
   crossingAt(x: number, z: number): Crossing | null {

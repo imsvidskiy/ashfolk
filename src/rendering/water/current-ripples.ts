@@ -1,33 +1,7 @@
-import {
-  dot,
-  Fn,
-  float,
-  floor,
-  fract,
-  If,
-  max,
-  mx_cell_noise_vec3,
-  mx_noise_float,
-  normalize,
-  select,
-  sin,
-  smoothstep,
-  time,
-  vec2,
-} from "three/tsl";
+import { dot, Fn, float, floor, fract, If, mx_cell_noise_vec3, sin, smoothstep, time, vec2 } from "three/tsl";
 import type { Node } from "three/webgpu";
 
 const RIPPLE_SPACING = 16;
-
-export function surfaceWash(point: Node<"vec2">): Node<"float"> {
-  const broad = mx_noise_float(vec2(point.x.mul(0.009).add(point.y.mul(0.004)), point.y.mul(0.022)));
-  const grain = mx_noise_float(vec2(point.x.mul(0.024), point.y.mul(0.056).sub(point.x.mul(0.015))));
-  const wash = broad.add(grain.mul(0.32));
-
-  return smoothstep(-0.27, -0.15, wash)
-    .mul(0.55)
-    .add(smoothstep(0.14, 0.25, wash).mul(0.45));
-}
 
 export function rippleAt(
   point: Node<"vec2">,
@@ -38,12 +12,11 @@ export function rippleAt(
   return Fn(() => {
     const ripple = float(0).toVar();
 
-    If(detail.greaterThan(0), () => {
+    If(detail.greaterThan(0).and(speed.greaterThan(0.002)), () => {
       const row = point.y.div(RIPPLE_SPACING);
       const cell = vec2(point.x.div(RIPPLE_SPACING).add(sin(floor(row).mul(2.4))), row);
       const seed = mx_cell_noise_vec3(cell);
-      const breeze = normalize(vec2(1, seed.y.mul(0.55).sub(0.42)));
-      const heading = select(speed.greaterThan(0.002), flow.div(max(speed, 0.0001)), breeze);
+      const heading = flow.div(speed);
       const across = vec2(heading.y.negate(), heading.x);
 
       const current = smoothstep(0.002, 0.12, speed);

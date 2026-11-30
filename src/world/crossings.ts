@@ -1,14 +1,14 @@
 import { clamp, lerp, smoothstep } from "../shared/math.ts";
-import { NO_WATER } from "./water.ts";
 import type { WorldGrid } from "./world-grid.ts";
 
-export const FORD_DEPTH = 0.35;
+export const FOOTBRIDGE_HALF_WIDTH = 0.85;
+const FOOTBRIDGE_RAMP_LENGTH = 3;
 export const LOG_ROOT_BEHIND = 1.5;
 export const LOG_TIP_BEYOND = 0.9;
 export const LOG_TAPER = 0.72;
 
-const CROSSING_HALF_WIDTH: Readonly<Record<CrossingKind, number>> = { ford: 0.85, log: 0.55 };
-const LOG_STEP_OFF = 0.6;
+const CROSSING_HALF_WIDTH: Readonly<Record<CrossingKind, number>> = { footbridge: FOOTBRIDGE_HALF_WIDTH, log: 0.55 };
+const STEP_OFF = 0.6;
 const LOG_THINNEST = 0.3;
 const LOG_THICKEST = 0.46;
 const LOG_THICKNESS_PER_METER = 0.012;
@@ -17,7 +17,7 @@ const CELL_SAMPLE_SPACING = 0.5;
 const CELL_SAMPLES_ACROSS = 5;
 const SHORTEST_SPAN = 1e-6;
 
-interface CrossingSpan {
+export interface CrossingSpan {
   readonly endX: number;
   readonly endZ: number;
   readonly id: number;
@@ -26,17 +26,23 @@ interface CrossingSpan {
   readonly startZ: number;
 }
 
-export interface Ford extends CrossingSpan {
-  readonly kind: "ford";
-}
-
-export interface LogBridge extends CrossingSpan {
+interface BridgeDeck extends CrossingSpan {
   readonly endDeck: number;
-  readonly kind: "log";
   readonly startDeck: number;
 }
 
-export type Crossing = Ford | LogBridge;
+export interface Footbridge extends BridgeDeck {
+  readonly endExtension: number;
+  readonly kind: "footbridge";
+  readonly spanDeck: number;
+  readonly startExtension: number;
+}
+
+export interface LogBridge extends BridgeDeck {
+  readonly kind: "log";
+}
+
+export type Crossing = Footbridge | LogBridge;
 
 export type CrossingKind = Crossing["kind"];
 
@@ -99,34 +105,69 @@ export function pointOnCrossing(crossing: CrossingSpan, along: number, across: n
   };
 }
 
+function deckStart(crossing: Crossing): number {
+  return crossing.kind === "footbridge" ? -crossing.startExtension : 0;
+}
+
+function deckEnd(crossing: Crossing): number {
+  return crossingLength(crossing) + (crossing.kind === "footbridge" ? crossing.endExtension : 0);
+}
+
+export function crossingBanks(crossing: Crossing): readonly [Point, Point] {
+  if (crossing.kind === "log") {
+    return [
+      { x: crossing.startX, z: crossing.startZ },
+      { x: crossing.endX, z: crossing.endZ },
+    ];
+  }
+
+  return [
+    pointOnCrossing(crossing, -crossing.startExtension, 0),
+    pointOnCrossing(crossing, crossingLength(crossing) + crossing.endExtension, 0),
+  ];
+}
+
+export function footbridgeRampLength(length: number): number {
+  return Math.min(FOOTBRIDGE_RAMP_LENGTH, length / 3);
+}
+
 export function isOnCrossing(crossing: Crossing, x: number, z: number, margin = 0): boolean {
   const { across, along } = crossingPointOf(crossing, x, z);
 
-  if (along < -margin || along > crossingLength(crossing) + margin) {
+  if (along < deckStart(crossing) - margin || along > deckEnd(crossing) + margin) {
     return false;
   }
 
   return Math.abs(across) <= CROSSING_HALF_WIDTH[crossing.kind] + margin;
 }
 
-export function logDeckAt(log: LogBridge, along: number): number {
-  const amount = clamp(along / spanLength(log), 0, 1);
+export function deckHeightAt(crossing: Crossing, along: number): number {
+  const length = spanLength(crossing);
+  const amount = clamp(along / length, 0, 1);
 
-  return lerp(log.startDeck, log.endDeck, amount);
-}
-
-export function footingOn(crossing: Crossing, x: number, z: number, ground: number, waterLevel: number): number {
-  if (crossing.kind === "ford") {
-    return waterLevel === NO_WATER ? ground : Math.max(ground, waterLevel - FORD_DEPTH);
+  if (crossing.kind === "log") {
+    return lerp(crossing.startDeck, crossing.endDeck, amount);
   }
 
+  const fromStart = along + crossing.startExtension;
+  const toEnd = length + crossing.endExtension - along;
+  const ramp = footbridgeRampLength(length + crossing.startExtension + crossing.endExtension);
+
+  if (fromStart < ramp) {
+    return lerp(crossing.startDeck, crossing.spanDeck, clamp(fromStart / ramp, 0, 1));
+  }
+
+  return lerp(crossing.endDeck, crossing.spanDeck, clamp(toEnd / ramp, 0, 1));
+}
+
+export function footingOn(crossing: Crossing, x: number, z: number, ground: number): number {
   const { across, along } = crossingPointOf(crossing, x, z);
 
-  const deck = Math.max(ground, logDeckAt(crossing, along));
-  const beside = Math.abs(across) - CROSSING_HALF_WIDTH.log;
-  const beyond = Math.max(-along, along - crossingLength(crossing));
+  const deck = Math.max(ground, deckHeightAt(crossing, along));
+  const beside = Math.abs(across) - CROSSING_HALF_WIDTH[crossing.kind];
+  const beyond = Math.max(deckStart(crossing) - along, along - deckEnd(crossing));
 
-  return lerp(deck, ground, smoothstep(0, LOG_STEP_OFF, Math.max(beside, beyond)));
+  return lerp(deck, ground, smoothstep(0, STEP_OFF, Math.max(beside, beyond)));
 }
 
 function logRootRadius(length: number, seed: number): number {
@@ -188,11 +229,13 @@ export function fallenLog(log: LogBridge): FallenLog {
 }
 
 export function crossingCells(grid: WorldGrid, crossing: Crossing, margin = 0): number[] {
-  const length = crossingLength(crossing);
   const reach = CROSSING_HALF_WIDTH[crossing.kind] + margin;
   const cells = new Set<number>();
 
-  for (let along = -margin; along <= length + margin; along += CELL_SAMPLE_SPACING) {
+  const start = deckStart(crossing);
+  const end = deckEnd(crossing);
+
+  for (let along = start - margin; along <= end + margin; along += CELL_SAMPLE_SPACING) {
     for (let sample = 0; sample < CELL_SAMPLES_ACROSS; sample += 1) {
       const point = pointOnCrossing(crossing, along, lerp(-reach, reach, sample / (CELL_SAMPLES_ACROSS - 1)));
       const cell = grid.cellAt(point.x, point.z);

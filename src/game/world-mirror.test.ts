@@ -7,7 +7,7 @@ import {
   createVegetatedWorld,
   floodCells,
   floodStrip,
-  fordAcross,
+  footbridgeAcross,
 } from "../simulation/testing/test-world.ts";
 import { createVegetationChannels, VEGETATION_CHANNELS, type VegetationBuffers } from "../world/vegetation-store.ts";
 import { mirroredWater } from "../world/water.ts";
@@ -128,17 +128,17 @@ describe("world mirror", () => {
   });
 
   it("carries the crossings and drops them when the water they spanned is gone", () => {
-    const ford = fordAcross(-24, 24, 0);
+    const footbridge = footbridgeAcross(-24, 24, 0);
     const simulation = new Simulation(
-      createVegetatedWorld({ crossings: [ford], dimensions: { cellSize: 10, cellsPerSide: 64 } })
+      createVegetatedWorld({ crossings: [footbridge], dimensions: { cellSize: 10, cellsPerSide: 64 } })
     );
 
     floodStrip(simulation.world, 20, 1.5);
 
     const mirror = new WorldMirror(simulation.initialWorld(), 0);
 
-    expect(mirror.crossings).toEqual([ford]);
-    expect(mirror.crossingAt(0, 0.4)).toEqual(ford);
+    expect(mirror.crossings).toEqual([footbridge]);
+    expect(mirror.crossingAt(0, 0.4)).toEqual(footbridge);
 
     strokeFor(simulation, mirror, { parameters: { radius: 40, strength: 100 }, powerId: "raise" }, 0.3);
     advanceTogether(simulation, mirror, 1.5);

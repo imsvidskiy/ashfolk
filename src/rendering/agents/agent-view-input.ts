@@ -92,7 +92,13 @@ export function slopeLean(mirror: WorldMirror, x: number, z: number, heading: nu
   const stepX = Math.sin(heading) * reach;
   const stepZ = Math.cos(heading) * reach;
 
-  const rise = mirror.heightAt(x + stepX, z + stepZ) - mirror.heightAt(x - stepX, z - stepZ);
+  const front = mirror.heightAt(x + stepX, z + stepZ);
+  const back = mirror.heightAt(x - stepX, z - stepZ);
+  const crossing = mirror.crossingAt(x, z);
+  const rise =
+    crossing === null
+      ? front - back
+      : footingOn(crossing, x + stepX, z + stepZ, front) - footingOn(crossing, x - stepX, z - stepZ, back);
 
   return Math.atan2(rise, reach * 2);
 }
@@ -102,7 +108,7 @@ export function standingHeight(mirror: WorldMirror, x: number, z: number, wading
   const crossing = mirror.crossingAt(x, z);
 
   if (crossing !== null) {
-    return footingOn(crossing, x, z, ground, mirror.waterLevelAt(x, z));
+    return footingOn(crossing, x, z, ground);
   }
 
   if (mirror.isBrookAt(x, z)) {

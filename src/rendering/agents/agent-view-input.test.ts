@@ -6,13 +6,13 @@ import {
   createVegetatedWorld,
   floodCells,
   floodStrip,
-  fordAcross,
+  footbridgeAcross,
   riverStrip,
   type TestWorldOptions,
 } from "../../simulation/testing/test-world.ts";
 import { BROOK_STRENGTH } from "../../world/brooks.ts";
-import { type Crossing, FORD_DEPTH } from "../../world/crossings.ts";
-import { standingHeight } from "./agent-view-input.ts";
+import type { Crossing } from "../../world/crossings.ts";
+import { slopeLean, standingHeight } from "./agent-view-input.ts";
 
 const WADING_DEPTH = 1.1;
 
@@ -87,12 +87,14 @@ describe("standing on crossings", () => {
     return new WorldMirror(simulation.initialWorld(), 0);
   }
 
-  it("wades along the submerged ford", () => {
-    const mirror = mirrorWithRiver(fordAcross(-24, 24, 0));
+  it("walks on the timber deck above the river", () => {
+    const mirror = mirrorWithRiver(footbridgeAcross(-24, 24, 0));
 
-    expect(standingHeight(mirror, 0, 0.2, WADING_DEPTH)).toBeCloseTo(101.5 - FORD_DEPTH, 3);
+    expect(standingHeight(mirror, 0, 0.2, WADING_DEPTH)).toBeCloseTo(102.35, 3);
     expect(standingHeight(mirror, 0, 6, WADING_DEPTH)).toBeCloseTo(101.5 - WADING_DEPTH, 3);
     expect(standingHeight(mirror, -60, 0, WADING_DEPTH)).toBeCloseTo(100, 3);
+    expect(slopeLean(mirror, -22.5, 0, Math.PI / 2, 0.5)).toBeGreaterThan(0);
+    expect(slopeLean(mirror, 0, 0, Math.PI / 2, 0.5)).toBeCloseTo(0);
   });
 
   it("walks along the top of a fallen log", () => {

@@ -23,11 +23,11 @@ export const ORCHARD_HEIGHTS = {
 
 export const ORCHARD_VARIANT_COUNTS = {
   [CultivatedSpecies.AppleTree]: 3,
-  [CultivatedSpecies.Blueberry]: 3,
-  [CultivatedSpecies.Currant]: 3,
+  [CultivatedSpecies.Blueberry]: 2,
+  [CultivatedSpecies.Currant]: 2,
   [CultivatedSpecies.PearTree]: 3,
   [CultivatedSpecies.PlumTree]: 3,
-  [CultivatedSpecies.Raspberry]: 3,
+  [CultivatedSpecies.Raspberry]: 2,
 } as const satisfies Readonly<Partial<Record<PlantSpeciesIndex, number>>>;
 
 const TRUNK_SEGMENTS = 3;

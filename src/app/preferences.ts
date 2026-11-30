@@ -8,9 +8,11 @@ const visibilitySchema = z.enum(["hidden", "shown"]);
 
 export type ShownSetting = "labels" | "outlines";
 
-const SHOWN_SETTINGS: Readonly<Record<ShownSetting, { readonly key: string; readonly subject: string }>> = {
-  labels: { key: "ashfolk.labels", subject: "label setting" },
-  outlines: { key: "ashfolk.outlines", subject: "outline setting" },
+const SHOWN_SETTINGS: Readonly<
+  Record<ShownSetting, { readonly fallback: "hidden" | "shown"; readonly key: string; readonly subject: string }>
+> = {
+  labels: { fallback: "shown", key: "ashfolk.labels", subject: "label setting" },
+  outlines: { fallback: "hidden", key: "ashfolk.outlines", subject: "outline setting" },
 };
 
 function readStorage(key: string): string | null {
@@ -71,9 +73,10 @@ export function storeQuality(quality: QualityLevel): void {
 }
 
 export function storedShown(setting: ShownSetting): boolean {
-  const { key, subject } = SHOWN_SETTINGS[setting];
+  const { fallback, key, subject } = SHOWN_SETTINGS[setting];
+  const value = readPreference(key, visibilitySchema, subject);
 
-  return readPreference(key, visibilitySchema, subject) !== "hidden";
+  return (value === null ? fallback : value) === "shown";
 }
 
 export function storeShown(setting: ShownSetting, isShown: boolean): void {

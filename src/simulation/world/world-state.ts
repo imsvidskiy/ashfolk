@@ -7,8 +7,15 @@ import { isBrookCell } from "../../world/brooks.ts";
 import { CellSet } from "../../world/cell-set.ts";
 import { type CellRegion, RegionChangeTracker, RowChangeTracker } from "../../world/change-tracking.ts";
 import { hasRoomFromCoast, isOnIsland } from "../../world/coast.ts";
-import { type Crossing, CrossingIndex, crossingCells, LOG_ROOT_BEHIND } from "../../world/crossings.ts";
+import {
+  type Crossing,
+  CrossingIndex,
+  type CrossingSpan,
+  crossingCells,
+  LOG_ROOT_BEHIND,
+} from "../../world/crossings.ts";
 import type { Deposit } from "../../world/deposits.ts";
+import { fitFootbridge } from "../../world/footbridge.ts";
 import { canGrowWild, canStandOn, isOpenGround, slopeAt, walkableSlopeAt } from "../../world/footing.ts";
 import type { IslandShapeKind } from "../../world/island-shape.ts";
 import { type Monument, type MonumentCondition, MonumentDamage } from "../../world/monuments.ts";
@@ -80,7 +87,7 @@ type GeneratedTerrain = Pick<TerrainData, SavedTerrainLayer>;
 export interface WorldSnapshot {
   canopyFuel: SparseValues;
   cropCodes: SparseValues;
-  crossings: readonly Crossing[];
+  crossings: readonly (Crossing | (CrossingSpan & { kind: "ford" }))[];
   disturbedDay: SparseValues;
   fields: SavedFields;
   heightVersion: number;
@@ -297,8 +304,16 @@ export class WorldState {
     }
 
     this.water = snapshot.water;
-    this.crossings = snapshot.crossings;
+    this.crossings = snapshot.crossings.map((crossing) => {
+      return crossing.kind === "ford"
+        ? fitFootbridge(crossing, this.terrain, this.grid, (cell) => {
+            const reserved = this.occupancy[cell];
+            return this.isWalkable(cell) && (reserved === NO_BUILDING || reserved === CROSSING_GROUND);
+          })
+        : crossing;
+    });
     this.#crossingIndex = new CrossingIndex(this.grid, this.crossings, CROSSING_TOLERANCE);
+    this.#markCrossingGround();
     this.heightVersion = snapshot.heightVersion;
     this.waterVersion = snapshot.waterVersion;
     this.#hasSuddenHeightEdit = false;
