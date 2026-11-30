@@ -10,7 +10,7 @@ function hillside(x: number, z: number): number {
 }
 
 describe("black hole dust", () => {
-  it("follows the slope and shoreline while crossing the air over an inlet", () => {
+  it.each(["dust", "filament"] as const)("carries %s from the sloped banks and water of an inlet", (layer) => {
     let crossings = 0;
     const outline = {
       isInside: (x: number, z: number) => {
@@ -35,7 +35,7 @@ describe("black hole dust", () => {
         return hillside(x, z);
       },
     };
-    const mesh = createBlackHoleDust({ outline, surface }, HOLE, uniform(0), uniform(1));
+    const mesh = createBlackHoleDust({ outline, surface }, HOLE, uniform(0), uniform(1), uniform(0), layer);
     const { geometry } = mesh;
     const routes = geometry.getAttribute("dustRoute");
     const ground = geometry.getAttribute("dustGround");

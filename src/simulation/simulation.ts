@@ -267,7 +267,11 @@ export class Simulation {
   }
 
   get hasRealTimeWork(): boolean {
-    return this.#hasTimedEdits || this.waterRecomputation.hasUnobservedHeightEdit;
+    return this.#hasTimedEdits || (this.#canSettleWater && this.waterRecomputation.hasUnobservedHeightEdit);
+  }
+
+  get #canSettleWater(): boolean {
+    return !this.#blackHoles.isActive || this.waterRecomputation.isPending;
   }
 
   get #hasPendingEdits(): boolean {
@@ -643,7 +647,10 @@ export class Simulation {
   }
 
   #advanceClocks(seconds: number, gameSeconds: number): void {
-    this.#recomputeWaterWhenSettled(seconds);
+    if (this.#canSettleWater) {
+      this.#recomputeWaterWhenSettled(seconds);
+    }
+
     this.#applyStroke(seconds);
     this.#runTasks(seconds);
     this.#tickBacklog += gameSeconds;

@@ -16,7 +16,7 @@ export interface Scene {
 const FOREST_TARGET = { x: 1480, z: 1360 };
 const FOREST_VIEW = "seed=7&shape=round&quality=high&paused=1&hours=11&camera=1480,1360,980,0.62,0.6";
 const FALLING_BOMB = { ...FOREST_TARGET, parameters: { radius: 160 }, powerId: "nuclear" };
-const FOREST_WELL = { ...FOREST_TARGET, parameters: { duration: 6, radius: 180 }, powerId: "black-hole" };
+const FOREST_WELL = { ...FOREST_TARGET, parameters: { duration: 6, radius: 240 }, powerId: "black-hole" };
 
 export const SCENES: readonly Scene[] = [
   { cast: FALLING_BOMB, name: "bomb-in-flight", query: FOREST_VIEW, ticksAfterCast: 34 },
@@ -24,7 +24,7 @@ export const SCENES: readonly Scene[] = [
   { cast: FOREST_WELL, name: "black-hole-in-forest", query: FOREST_VIEW, ticksAfterCast: 28 },
   { cast: FOREST_WELL, name: "black-hole-basin", query: FOREST_VIEW, ticksAfterCast: 65 },
   {
-    cast: { parameters: { duration: 20, radius: 150 }, powerId: "black-hole", x: 0, z: 0 },
+    cast: { parameters: { duration: 20, radius: 240 }, powerId: "black-hole", x: 0, z: 0 },
     name: "black-hole-over-lake",
     query: "seed=7&shape=round&quality=high&hours=11&camera=0,0,900,0.62,0.6",
     seconds: 1,
@@ -67,6 +67,10 @@ export const SCENES: readonly Scene[] = [
   {
     name: "lake-shore",
     query: "seed=7&shape=round&quality=high&paused=1&hours=11&camera=-320,-2212,375,0.74,0.52",
+  },
+  {
+    name: "lake-shore-swash",
+    query: "seed=7&shape=round&quality=high&paused=1&hours=11&camera=-375,-2140,75,0.78,0.52",
   },
   {
     name: "deep-lake",

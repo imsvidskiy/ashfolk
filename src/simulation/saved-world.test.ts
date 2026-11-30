@@ -329,7 +329,10 @@ describe("saved worlds", () => {
 
     restoreSavedWorld(loaded, legacy);
 
-    expect(snapshotOf(loaded).blackHoles?.[0]?.inflow?.sources).toEqual(inflow.sources);
+    const restored = snapshotOf(loaded).blackHoles?.[0];
+    expect(restored?.inflow?.sources).toEqual(inflow.sources);
+    expect(restored?.strippedShare).toBe(hole?.strippedShare);
+    expect(restored?.terrainDuration).toBe(hole?.terrainDuration);
   });
 
   it("finds each plant species by name when the list order changes", () => {

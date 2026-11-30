@@ -9,17 +9,17 @@ import {
   type BlackHoleInflowEffect,
   INFLOW_MATERIALS,
 } from "../effects.ts";
-import { shiftBlackHoleTerrain, visitBlackHoleFaults } from "./black-hole-faults.ts";
+import type { WorldState } from "../world/world-state.ts";
+import { BlackHoleFaults, visitBlackHoleFaults } from "./black-hole-faults.ts";
 import { BlackHoleInflow } from "./black-hole-inflow.ts";
 import type { PowerServices } from "./power-handler.ts";
 
-const FELLING_FRINGE = 0.16;
-const OPENING_SHARE = 0.32;
-const FRACTURE_LEAD_SECONDS = 0.55;
-const EROSION_STAGES = 4;
+const FELLING_FRINGE = 0.18;
+const OPENING_SHARE = 0.28;
+const EROSION_STAGES = 5;
 
-const EDGE_PULL_PER_SECOND = 0.48;
-const CORE_PULL_PER_SECOND = 1.15;
+const EDGE_PULL_PER_SECOND = 0.55;
+const CORE_PULL_PER_SECOND = 1.3;
 
 export interface BlackHole {
   capturedPeople?: number;
@@ -27,10 +27,12 @@ export interface BlackHole {
   hasFractured?: boolean;
   inflow?: BlackHoleInflowEffect;
   remaining: number;
+  strippedShare?: number;
+  terrainDuration?: number;
   wellId?: number;
 }
 
-type ActiveHole = BlackHole & { wellId: number };
+type ActiveHole = BlackHole & { terrainDuration: number; wellId: number };
 
 function pull(mover: Mover, hole: BlackHoleEffect, seconds: number): boolean {
   const deltaX = hole.x - mover.x;
@@ -69,14 +71,8 @@ function attract(hole: BlackHoleEffect, seconds: number, services: PowerServices
 }
 
 function consumeCell(services: PowerServices, samples: BlackHoleInflow, cell: number): void {
-  const { buildings, environment, fire, world } = services;
+  const { environment, fire, world } = services;
   const { vegetation } = world;
-  const building = buildings.find(world.occupancy[cell]);
-
-  if (building !== null) {
-    samples.building(building);
-    buildings.remove(building, "swallowed");
-  }
 
   for (let plant = vegetation.firstPlantInCell(cell); plant !== NO_PLANT; plant = vegetation.nextPlantInCell(plant)) {
     samples.plant(plant);
@@ -95,13 +91,21 @@ function consumeCell(services: PowerServices, samples: BlackHoleInflow, cell: nu
   world.markDisturbed(cell, environment.day);
 }
 
-function stripGround(hole: ActiveHole, previousStage: number, stage: number, services: PowerServices): void {
-  const { environment, world } = services;
+function hasLooseMaterial(world: WorldState, cell: number): boolean {
+  return (
+    world.vegetation.hasPlantsInCell(cell) ||
+    world.isBurning(cell) ||
+    world.fields.fuel[cell] > 0 ||
+    world.fields.snow[cell] > 0 ||
+    !(world.terrain.ground[cell] === Ground.Rock || world.isWater(cell) || world.isPool(cell))
+  );
+}
+
+function stripGround(hole: ActiveHole, progress: number, services: PowerServices): void {
+  const { buildings, environment, world } = services;
   const { vegetation } = world;
-  const { effect } = hole;
+  const { effect, strippedShare } = hole;
   const samples = new BlackHoleInflow(world);
-  const progress = lerp(OPENING_SHARE, 1, stage / EROSION_STAGES);
-  const lastProgress = lerp(OPENING_SHARE, 1, previousStage / EROSION_STAGES);
   const minimum = world.grid.cellSize * Math.SQRT1_2;
 
   const reach = Math.max(minimum, effect.radius * Math.min(1, progress + FELLING_FRINGE));
@@ -109,26 +113,26 @@ function stripGround(hole: ActiveHole, previousStage: number, stage: number, ser
   visitBlackHoleFaults(world, effect, reach, (cell, x, z, distance, frontRadius) => {
     const cleared = Math.max(minimum, frontRadius * progress);
 
+    if (distance > cleared + effect.radius * FELLING_FRINGE) {
+      return;
+    }
+
+    const building = buildings.find(world.occupancy[cell]);
+
+    if (building !== null) {
+      samples.building(building);
+      buildings.remove(building, "swallowed");
+    }
+
     if (distance <= cleared) {
-      if (previousStage < 0 || distance > Math.max(minimum, frontRadius * lastProgress)) {
+      if (strippedShare === undefined || distance > Math.max(minimum, frontRadius * strippedShare)) {
         samples.ground(cell, x, z);
-      } else if (
-        world.occupancy[cell] < 0 &&
-        !vegetation.hasPlantsInCell(cell) &&
-        !world.isBurning(cell) &&
-        world.fields.fuel[cell] === 0 &&
-        world.fields.snow[cell] === 0 &&
-        (world.terrain.ground[cell] === Ground.Rock || world.isWater(cell) || world.isPool(cell))
-      ) {
+      } else if (!hasLooseMaterial(world, cell)) {
         return;
       }
 
       consumeCell(services, samples, cell);
 
-      return;
-    }
-
-    if (distance > cleared + effect.radius * FELLING_FRINGE) {
       return;
     }
 
@@ -144,6 +148,7 @@ function stripGround(hole: ActiveHole, previousStage: number, stage: number, ser
     }
   });
 
+  hole.strippedShare = progress;
   const interval = effect.durationSeconds / (EROSION_STAGES + 1);
   const inflow = samples.effect(
     effect,
@@ -158,8 +163,10 @@ function stripGround(hole: ActiveHole, previousStage: number, stage: number, ser
   }
 }
 
-function erosionStage(remaining: number, duration: number): number {
-  return Math.min(EROSION_STAGES, Math.floor((1 - Math.max(0, remaining) / duration) * (EROSION_STAGES + 1)));
+function erosionProgress(remaining: number, duration: number): number {
+  const stage = Math.min(EROSION_STAGES, Math.floor((1 - Math.max(0, remaining) / duration) * (EROSION_STAGES + 1)));
+
+  return lerp(OPENING_SHARE, 1, stage / EROSION_STAGES);
 }
 
 function collapse(hole: ActiveHole, services: PowerServices): void {
@@ -167,7 +174,6 @@ function collapse(hole: ActiveHole, services: PowerServices): void {
   const { x, z } = effect;
 
   services.effects.add({ kind: "black-hole-collapse", wellId: hole.wellId });
-  shiftBlackHoleTerrain(services.world, effect, "collapse");
 
   const losses = capturedPeople === 1 ? "1 person" : `${capturedPeople} people`;
   const text =
@@ -180,6 +186,7 @@ function collapse(hole: ActiveHole, services: PowerServices): void {
 
 export class BlackHoleSystem {
   readonly #holes: ActiveHole[] = [];
+  readonly #faults = new WeakMap<ActiveHole, BlackHoleFaults>();
 
   get isActive(): boolean {
     return this.#holes.length > 0;
@@ -200,11 +207,11 @@ export class BlackHoleSystem {
 
     for (const saved of holes) {
       const hole = structuredClone(saved);
-      const { wellId = identifiers.next() } = hole;
+      const { terrainDuration = hole.remaining, wellId = identifiers.next() } = hole;
 
       const elapsedSeconds = hole.effect.durationSeconds - hole.remaining;
 
-      this.#holes.push({ ...hole, wellId });
+      this.#holes.push({ ...hole, terrainDuration, wellId });
       effects.add({ ...hole.effect, elapsedSeconds, wellId });
 
       if (hole.inflow !== undefined) {
@@ -223,36 +230,41 @@ export class BlackHoleSystem {
 
   open(effect: BlackHoleEffect, services: PowerServices): void {
     const wellId = services.identifiers.next();
-    const hole = { capturedPeople: 0, effect, hasFractured: false, remaining: effect.durationSeconds, wellId };
+    const hole = {
+      capturedPeople: 0,
+      effect,
+      remaining: effect.durationSeconds,
+      terrainDuration: effect.durationSeconds,
+      wellId,
+    };
 
     this.#holes.push(hole);
     services.effects.add({ ...effect, wellId });
-    stripGround(hole, -1, 0, services);
+    stripGround(hole, OPENING_SHARE, services);
   }
 
   update(seconds: number, services: PowerServices): void {
     for (let index = this.#holes.length - 1; index >= 0; index -= 1) {
       const hole = this.#holes[index];
       const { capturedPeople = 0, effect, remaining } = hole;
-      const previousStage = erosionStage(remaining, effect.durationSeconds);
 
       hole.capturedPeople = capturedPeople + attract(effect, Math.min(seconds, remaining), services);
       hole.remaining -= seconds;
 
-      const stage = erosionStage(hole.remaining, effect.durationSeconds);
+      const progress = erosionProgress(hole.remaining, effect.durationSeconds);
 
-      if (hole.hasFractured === undefined) {
-        // Older saves cleared a smaller circle. Catch up its fault front when the game clock resumes.
-        stripGround(hole, -1, stage, services);
-        hole.hasFractured = false;
-      } else if (stage > previousStage) {
-        stripGround(hole, previousStage, stage, services);
+      if (hole.strippedShare === undefined || hole.strippedShare < progress) {
+        stripGround(hole, progress, services);
       }
 
-      if (!hole.hasFractured && hole.remaining <= FRACTURE_LEAD_SECONDS) {
-        shiftBlackHoleTerrain(services.world, effect, "fracture");
-        hole.hasFractured = true;
+      let faults = this.#faults.get(hole);
+
+      if (faults === undefined) {
+        faults = new BlackHoleFaults(services.world, hole.effect, hole.hasFractured === true);
+        this.#faults.set(hole, faults);
       }
+
+      faults.advance(services.world, remaining, hole.remaining, hole.terrainDuration);
 
       if (hole.remaining <= 0) {
         collapse(hole, services);

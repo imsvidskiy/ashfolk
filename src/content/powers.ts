@@ -42,15 +42,18 @@ export const POWERS = {
     name: "Black hole",
     parameters: z.object({
       duration: lifetime(10, 20),
-      radius: rangeParameter({
-        defaultValue: 500,
-        description: "How far gravity draws in people and wildlife. Faults and falling trees reach the outer edge.",
-        label: "Gravity radius",
-        maximum: 1100,
-        minimum: 5,
-        step: 1,
-        unit: "meters",
-      }),
+      radius: rangeParameter(
+        {
+          defaultValue: 750,
+          description: "How far gravity draws in people and wildlife and tears up the land.",
+          label: "Gravity radius",
+          maximum: 1400,
+          minimum: 240,
+          step: 10,
+          unit: "meters",
+        },
+        5
+      ),
     }),
     usage: "point",
   },

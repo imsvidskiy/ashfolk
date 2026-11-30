@@ -497,9 +497,16 @@ export class WorldState {
     }
   }
 
-  setHeight(cell: number, height: number): void {
+  minimumEditHeight(cell: number, extraDepth: number): number {
+    const belowRim = Math.min(extraDepth, Math.max(0, this.terrain.coastDistance[cell]) * 0.5);
+
+    return this.#lowestHeight - LOWEST_EDIT_BELOW_ORIGINAL - belowRim;
+  }
+
+  setHeight(cell: number, height: number, extraDepth = 0): void {
     const previous = this.terrain.height[cell];
-    const next = clamp(height, this.#lowestHeight - LOWEST_EDIT_BELOW_ORIGINAL, MAXIMUM_TERRAIN_HEIGHT);
+    const floor = Math.min(previous, this.minimumEditHeight(cell, extraDepth));
+    const next = clamp(height, floor, MAXIMUM_TERRAIN_HEIGHT);
 
     if (previous === next) {
       return;

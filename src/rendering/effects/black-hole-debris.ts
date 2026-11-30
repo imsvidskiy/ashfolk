@@ -26,6 +26,7 @@ import {
 } from "three/webgpu";
 import { hashToUnit, lerp, saturate, smoothstep } from "../../shared/math.ts";
 import { BLACK_HOLE_CORE_SHARE, type BlackHoleInflowEffect, type InflowSource } from "../../simulation/effects.ts";
+import { BLACK_HOLE_LIFT, collapseProgress, openingScale } from "./black-hole-profile.ts";
 import type { ActiveEffect } from "./effect-context.ts";
 
 const UP = new Vector3(0, 1, 0);
@@ -249,9 +250,9 @@ export class BlackHoleDebris implements ActiveEffect {
   #place(): void {
     const { durationSeconds, holeDuration, radius, startedAt } = this.#effect;
     const age = startedAt + this.#age;
-    const opening = 0.08 + smoothstep(0, 0.7, age) * 0.92;
-    const closing = 1 - smoothstep(holeDuration - 0.85, holeDuration, age);
-    const centerY = radius * 0.47 * opening * closing;
+    const opening = openingScale(age);
+    const closing = 1 - collapseProgress(age, holeDuration);
+    const centerY = radius * BLACK_HOLE_LIFT * opening * closing;
     const phase = lerp(saturate(this.#age / durationSeconds), 1, 1 - closing);
 
     this.#center.value.set(this.#effect.x, this.#effect.surfaceY + centerY, this.#effect.z);
@@ -269,7 +270,7 @@ export class BlackHoleDebris implements ActiveEffect {
         const sine = Math.sin(heading);
         const cosine = Math.cos(heading);
         const shear = smoothstep(0.39, 0.91, travel);
-        const shrink = 1 - smoothstep(0.78, 1, travel);
+        const shrink = 1 - smoothstep(0.52, 1, travel);
 
         this.#position.set(
           cosine * distance,
@@ -287,7 +288,7 @@ export class BlackHoleDebris implements ActiveEffect {
         this.#toward.setFromUnitVectors(UP, this.#tangent);
         this.#orientation.slerp(this.#toward, shear * 0.9);
         this.#scale.copy(piece.scale).multiplyScalar(shrink);
-        this.#scale.y *= 1 + shear * 2.85;
+        this.#scale.y *= 1 + shear * 0.85;
         this.#matrix.compose(this.#position, this.#orientation, this.#scale);
         mesh.setMatrixAt(index, this.#matrix);
       }

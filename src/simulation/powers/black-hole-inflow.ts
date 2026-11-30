@@ -15,8 +15,21 @@ interface Sample {
   readonly source: Omit<InflowSource, "y">;
 }
 
+function keepSample(samples: Map<number, Sample>, count: number, key: number, source: Omit<InflowSource, "y">): void {
+  const slot = Math.floor(hashToUnit(key, 17) * count);
+  const rank = hashToUnit(key, 29) * Math.sqrt(source.size);
+  const previous = samples.get(slot);
+
+  if (previous === undefined || rank > previous.rank) {
+    samples.set(slot, { rank, source });
+  }
+}
+
 export class BlackHoleInflow {
-  readonly #samples = new Map<number, Sample>();
+  readonly #buildings = new Map<number, Sample>();
+  readonly #earth = new Map<number, Sample>();
+  readonly #plants = new Map<number, Sample>();
+  readonly #water = new Map<number, Sample>();
   readonly #world: WorldState;
 
   constructor(world: WorldState) {
@@ -27,11 +40,11 @@ export class BlackHoleInflow {
     const { grid } = this.#world;
     const isWater = this.#world.isWater(cell) || this.#world.isPool(cell);
 
-    this.#keep(0, GROUND_SAMPLES, cell, {
+    keepSample(isWater ? this.#water : this.#earth, GROUND_SAMPLES, cell, {
       isFallen: false,
       material: isWater ? "water" : "earth",
       rotation: hashToUnit(cell, 6) * FULL_TURN,
-      size: grid.cellSize * (0.45 + hashToUnit(cell, 1) * 0.4),
+      size: grid.cellSize * (0.65 + hashToUnit(cell, 1) * 0.45),
       x,
       z,
     });
@@ -53,7 +66,7 @@ export class BlackHoleInflow {
       material = form;
     }
 
-    this.#keep(GROUND_SAMPLES, PLANT_SAMPLES, index, {
+    keepSample(this.#plants, PLANT_SAMPLES, index, {
       isFallen,
       material,
       rotation: vegetation.rotation[index],
@@ -77,7 +90,7 @@ export class BlackHoleInflow {
       material = "wood";
     }
 
-    this.#keep(GROUND_SAMPLES + PLANT_SAMPLES, BUILDING_SAMPLES, building.id, {
+    keepSample(this.#buildings, BUILDING_SAMPLES, building.id, {
       isFallen: false,
       material,
       rotation: building.rotation,
@@ -93,11 +106,19 @@ export class BlackHoleInflow {
     startedAt: number,
     durationSeconds: number
   ): BlackHoleInflowEffect | null {
-    if (this.#samples.size === 0 || durationSeconds <= 0) {
+    const earthCount = Math.min(this.#earth.size, Math.max(GROUND_SAMPLES / 2, GROUND_SAMPLES - this.#water.size));
+    const samples = [
+      ...Array.from(this.#earth.values()).slice(0, earthCount),
+      ...Array.from(this.#water.values()).slice(0, GROUND_SAMPLES - earthCount),
+      ...this.#plants.values(),
+      ...this.#buildings.values(),
+    ];
+
+    if (samples.length === 0 || durationSeconds <= 0) {
       return null;
     }
 
-    const sources = Array.from(this.#samples.values(), ({ source }) => {
+    const sources = samples.map(({ source }) => {
       const y =
         source.material === "water"
           ? this.#world.surfaceAt(source.x, source.z)
@@ -118,15 +139,5 @@ export class BlackHoleInflow {
       x: hole.x,
       z: hole.z,
     };
-  }
-
-  #keep(offset: number, count: number, key: number, source: Omit<InflowSource, "y">): void {
-    const slot = offset + Math.floor(hashToUnit(key, 17) * count);
-    const rank = hashToUnit(key, 29);
-    const previous = this.#samples.get(slot);
-
-    if (previous === undefined || rank > previous.rank) {
-      this.#samples.set(slot, { rank, source });
-    }
   }
 }
