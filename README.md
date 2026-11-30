@@ -34,7 +34,7 @@
   <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
-https://github.com/user-attachments/assets/780cd2cc-fce5-43f9-88e3-4e041f4dd4c6
+https://github.com/user-attachments/assets/4d161a28-7fea-48dc-a251-db0249584e71
 
 Ashfolk is a free god simulator in your browser. Shape a floating island, call rain and fire, and watch its first tribes grow from the Stone Age to the Iron Age.
 
