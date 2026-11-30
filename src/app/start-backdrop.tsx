@@ -6,7 +6,7 @@ import wideVideo from "./start-backdrop/wide.mp4";
 import widePoster from "./start-backdrop/wide.webp";
 import wideCompactVideo from "./start-backdrop/wide-av1.mp4";
 
-const BACKDROP_CLASS = "absolute inset-0 size-full object-cover";
+const BACKDROP_CLASS = "absolute inset-0 size-full object-cover portrait:object-top";
 const COMPACT_TYPE = 'video/mp4; codecs="av01.0.08M.08"';
 const FALLBACK_TYPE = 'video/mp4; codecs="avc1.640028"';
 
