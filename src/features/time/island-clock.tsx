@@ -127,50 +127,49 @@ export function IslandClock({ calendar, isCompact = false }: IslandClockProps) {
   const { handleDragEnd, handleChange, handlePointerDown, handlePointerMove, input, minute } = useClockScrub(
     calendar.hours
   );
-  const readingId = useId();
+  const dateId = useId();
   const hours = minute / 60;
   const clock = formatClock(hours);
 
   return (
-    <div
-      className={cn(
-        "has-focus-visible:ring-dawn relative flex cursor-ew-resize touch-none items-center rounded-lg select-none has-focus-visible:ring-2",
-        {
-          "@container min-w-0 flex-1 gap-2": isCompact,
-          "gap-3": !isCompact,
-        }
-      )}
-      onLostPointerCapture={handleDragEnd}
-      onPointerCancel={handleDragEnd}
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={handleDragEnd}
-      title="Drag left or right to change the time of day"
-    >
+    <div className={cn("flex items-center", isCompact ? "@container min-w-0 flex-1 gap-2" : "gap-3")}>
       {isCompact ? <GameIcon className="@max-[6.5rem]:hidden" name={daylightIcon(hours)} /> : <DayRing hours={hours} />}
 
-      <div className={cn("flex min-w-0 flex-col leading-none", { "gap-1": !isCompact })} id={readingId}>
-        <span className={cn("text-ink font-semibold tabular-nums", isCompact ? "text-sm" : "text-2xl")}>{clock}</span>
+      <div className={cn("flex min-w-0 flex-col leading-none", { "gap-1": !isCompact })}>
+        <div
+          className={cn(
+            "has-focus-visible:ring-dawn text-ink relative cursor-ew-resize touch-none self-start rounded-sm font-semibold tabular-nums select-none has-focus-visible:ring-2",
+            isCompact ? "text-sm" : "text-2xl"
+          )}
+          onLostPointerCapture={handleDragEnd}
+          onPointerCancel={handleDragEnd}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handleDragEnd}
+          title="Drag left or right to change the time of day"
+        >
+          {clock}
 
-        <span className={cn("text-ink-muted", isCompact ? "text-2xs truncate" : "text-xs")}>
+          <input
+            aria-describedby={dateId}
+            aria-label="Island clock"
+            aria-valuetext={clock}
+            className="pointer-events-none absolute inset-0 m-0 size-full opacity-0"
+            max={MINUTES_PER_DAY - 1}
+            min={0}
+            onChange={handleChange}
+            ref={input}
+            type="range"
+            value={minute}
+          />
+        </div>
+
+        <span className={cn("text-ink-muted", isCompact ? "text-2xs truncate" : "text-xs")} id={dateId}>
           <span className={isCompact ? "@max-[5rem]:hidden" : undefined}>{calendar.seasonName} · </span>
           Day {calendar.dayOfSeason}
           {isCompact ? null : ` · Year ${calendar.year}`}
         </span>
       </div>
-
-      <input
-        aria-describedby={readingId}
-        aria-label="Island clock"
-        aria-valuetext={clock}
-        className="pointer-events-none absolute inset-0 m-0 size-full opacity-0"
-        max={MINUTES_PER_DAY - 1}
-        min={0}
-        onChange={handleChange}
-        ref={input}
-        type="range"
-        value={minute}
-      />
     </div>
   );
 }
