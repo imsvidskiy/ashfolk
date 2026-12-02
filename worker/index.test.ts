@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import worker, { homeAddressOf } from "./index.ts";
+import worker from "./index.ts";
 
 function assetsReturning(body: string) {
   return {
@@ -19,17 +19,20 @@ describe("worker", () => {
     expect(assets.fetch).toHaveBeenCalledOnce();
   });
 
-  it("sends the old address to the domain with the path and query kept", async () => {
-    const assets = assetsReturning("game");
+  it.each(["ashfolk.svidskiy.workers.dev", "www.ashfolk.com"])(
+    "redirects %s with the path and query kept",
+    async (host) => {
+      const assets = assetsReturning("game");
 
-    const response = await worker.fetch(new Request("https://ashfolk.svidskiy.workers.dev/?seed=7&shape=round"), {
-      ASSETS: assets,
-    });
+      const response = await worker.fetch(new Request(`https://${host}/manifest.webmanifest?seed=7&shape=round`), {
+        ASSETS: assets,
+      });
 
-    expect(response.status).toBe(301);
-    expect(response.headers.get("Location")).toBe("https://ashfolk.com/?seed=7&shape=round");
-    expect(assets.fetch).not.toHaveBeenCalled();
-  });
+      expect(response.status).toBe(301);
+      expect(response.headers.get("Location")).toBe("https://ashfolk.com/manifest.webmanifest?seed=7&shape=round");
+      expect(assets.fetch).not.toHaveBeenCalled();
+    }
+  );
 
   it("serves a part of a film when asked for a range", async () => {
     const assets = assetsReturning("0123456789");
@@ -85,10 +88,14 @@ describe("worker", () => {
     expect(await response.text()).toBe("0123456789");
   });
 
-  it("drops the www prefix", () => {
-    expect(homeAddressOf(new Request("https://www.ashfolk.com/manifest.webmanifest"))).toBe(
-      "https://ashfolk.com/manifest.webmanifest"
+  it("returns the replacement film when the asset store declines a conditional range", async () => {
+    const response = await worker.fetch(
+      new Request("https://ashfolk.com/media/wide.mp4", { headers: { "If-Range": '"old-film"', Range: "bytes=2-5" } }),
+      { ASSETS: assetsReturning("new film footage") }
     );
-    expect(homeAddressOf(new Request("https://www.ashfolk.com/?seed=7"))).toBe("https://ashfolk.com/?seed=7");
+
+    expect(response.status).toBe(200);
+    expect(response.headers.has("Content-Range")).toBe(false);
+    expect(await response.text()).toBe("new film footage");
   });
 });

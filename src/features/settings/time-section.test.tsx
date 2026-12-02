@@ -21,13 +21,18 @@ describe("time section", () => {
     const screen = await render(<TimeSection />);
     const time = screen.getByRole("slider", { name: "Time of day" });
 
-    await expect.element(time).toHaveValue("14.5");
+    await expect.element(time).toHaveValue("870");
     await expect.element(screen.getByText("14:30")).toBeVisible();
 
     time.element().focus();
     await userEvent.keyboard("{ArrowRight}");
 
-    expect(send).toHaveBeenCalledExactlyOnceWith({ hours: 14.6, type: "setHours" });
+    expect(send).toHaveBeenCalledExactlyOnceWith({ hours: 871 / 60, type: "setHours" });
+    await userEvent.keyboard("{End}{ArrowRight}");
+
+    await expect.element(time).toHaveAttribute("aria-valuetext", "23:59");
+    await expect.element(time).toHaveValue("1439");
+    expect(send).toHaveBeenLastCalledWith({ hours: 1439 / 60, type: "setHours" });
   });
 
   it("shows the current season and sends the chosen season to the simulation", async () => {

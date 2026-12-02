@@ -1,6 +1,6 @@
+import { useCallback } from "react";
 import type { ParameterField, ParameterValue } from "../../content/parameters.ts";
 import { ChoiceField, type ChoiceOption } from "../../design/choice-field.tsx";
-import { formatParameterValue } from "../../design/format.ts";
 import { GameIcon } from "../../design/game-icon.tsx";
 import type { GameIconName } from "../../design/game-icon-sources.ts";
 import { RangeField } from "../../design/range-field.tsx";
@@ -15,30 +15,6 @@ interface ParameterControlProps {
   readonly onChange: (key: string, value: ParameterValue) => void;
   readonly optionIcons?: OptionIcons | undefined;
   readonly value: ParameterValue | undefined;
-}
-
-function numberOr(value: ParameterValue | undefined, fallback: number): number {
-  if (typeof value === "number") {
-    return value;
-  }
-
-  return fallback;
-}
-
-function booleanOr(value: ParameterValue | undefined, fallback: boolean): boolean {
-  if (typeof value === "boolean") {
-    return value;
-  }
-
-  return fallback;
-}
-
-function stringOr(value: ParameterValue | undefined, fallback: string): string {
-  if (typeof value === "string") {
-    return value;
-  }
-
-  return fallback;
 }
 
 function withIcons(options: readonly ChoiceOption[], icons: OptionIcons | undefined): readonly ChoiceOption[] {
@@ -57,16 +33,15 @@ function withIcons(options: readonly ChoiceOption[], icons: OptionIcons | undefi
   });
 }
 
-function useParameterChange(key: string, onChange: ParameterControlProps["onChange"]) {
-  return (next: ParameterValue) => {
-    onChange(key, next);
-  };
-}
-
 export function ParameterControl({ field, onChange, optionIcons, value }: ParameterControlProps) {
   const { metadata } = field;
 
-  const handleChange = useParameterChange(field.key, onChange);
+  const handleChange = useCallback(
+    (next: ParameterValue) => {
+      onChange(field.key, next);
+    },
+    [field.key, onChange]
+  );
 
   switch (metadata.kind) {
     case "choice":
@@ -76,30 +51,27 @@ export function ParameterControl({ field, onChange, optionIcons, value }: Parame
           label={metadata.label}
           onChange={handleChange}
           options={withIcons(metadata.options, optionIcons)}
-          value={stringOr(value, metadata.defaultValue)}
+          value={typeof value === "string" ? value : metadata.defaultValue}
         />
       );
-    case "range": {
-      const current = numberOr(value, metadata.defaultValue);
-
+    case "range":
       return (
         <RangeField
           description={metadata.description}
+          format={metadata.unit}
           label={metadata.label}
           maximum={metadata.maximum}
           minimum={metadata.minimum}
           onChange={handleChange}
           step={metadata.step}
-          value={current}
-          valueText={formatParameterValue(current, metadata.unit, metadata.step)}
+          value={typeof value === "number" ? value : metadata.defaultValue}
         />
       );
-    }
     case "toggle":
       return (
         <ToggleField
           description={metadata.description}
-          isChecked={booleanOr(value, metadata.defaultValue)}
+          isChecked={typeof value === "boolean" ? value : metadata.defaultValue}
           label={metadata.label}
           onChange={handleChange}
         />

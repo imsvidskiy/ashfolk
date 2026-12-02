@@ -16,11 +16,9 @@ function useMinimapPainter(canvasReference: RefObject<HTMLCanvasElement | null>,
 
     const painter = new MinimapPainter(canvas, engine);
 
-    painter.start();
-
-    return () => {
-      painter.stop();
-    };
+    return engine.subscribeToRenders(() => {
+      painter.draw(performance.now());
+    });
   }, [canvasReference, engine]);
 }
 

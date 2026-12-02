@@ -116,26 +116,41 @@ describe("fire glow", () => {
     glow.update(flowing(blaze(256, 256, 4)));
 
     const lit = texelAt(glow, 64, 64);
+    const { version } = glow.texture;
 
     glow.update({ ...burning([]), lava: null });
 
     expect(texelAt(glow, 64, 64)).toBe(lit);
+    expect(glow.texture.version).toBe(version);
 
     glow.update(flowing([]));
 
     expect(texelAt(glow, 64, 64)).toBe(0);
   });
 
-  it("skips a frame it has already drawn", () => {
+  it("only repaints when a new frame changes the fire", () => {
     const glow = new FireGlow(GRID);
-    const frame = burning(blaze(80, 80, 6));
+    const cells = blaze(80, 80, 6);
+    const frame = burning(cells);
 
     glow.update(frame);
 
     const { version } = glow.texture;
 
     glow.update(frame);
+    glow.update(burning(cells));
 
     expect(glow.texture.version).toBe(version);
+
+    glow.update(burning(cells, 120));
+    const weaker = texelAt(glow, 20, 20);
+
+    expect(weaker).toBeGreaterThan(0);
+    expect(glow.texture.version).toBe(version + 1);
+
+    glow.update(burning(blaze(120, 120, 6), 120));
+
+    expect(texelAt(glow, 20, 20)).toBe(0);
+    expect(texelAt(glow, 30, 30)).toBe(weaker);
   });
 });

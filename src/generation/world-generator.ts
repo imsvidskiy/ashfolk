@@ -154,16 +154,12 @@ function buildRelief(grid: WorldGrid, seed: number, layout: IslandLayout, shapeK
   return { coastDistance, desert, dryness: Float32Array.from(desert), heights, relief };
 }
 
-export function cellMask(cellCount: number, owners: readonly { readonly cells: readonly number[] }[]): Uint8Array {
-  const mask = new Uint8Array(cellCount);
-
+function reserveCells(reserved: Uint8Array, owners: readonly { readonly cells: readonly number[] }[]): void {
   for (const owner of owners) {
     for (const cell of owner.cells) {
-      mask[cell] = 1;
+      reserved[cell] = 1;
     }
   }
-
-  return mask;
 }
 
 function bareOffIsland(ground: Uint8Array, coastDistance: Float32Array): void {
@@ -276,20 +272,23 @@ export function generateWorld(
   openWoodland(terrain, grid, seed);
 
   const ruins = planMonuments(grid, terrain, seed);
-  const ruinGround = cellMask(grid.cellCount, ruins.monuments);
+  const reserved = new Uint8Array(grid.cellCount);
+
+  reserveCells(reserved, ruins.monuments);
+
   const { bridgeBankClearance = 0, shrubDensity = 1 } = options;
   const crossings = planCrossings({
     bankClearance: bridgeBankClearance,
     grid,
     isBlocked: (cell) => {
-      return ruinGround[cell] === 1;
+      return reserved[cell] === 1;
     },
     lakeIds: hydrology.lakeIds,
     terrain,
     water: hydrology.features,
   });
 
-  const reserved = cellMask(grid.cellCount, [...ruins.monuments, ...hydrology.features.springs]);
+  reserveCells(reserved, hydrology.features.springs);
   gradeBridgeApproaches(grid, terrain, crossings, bridgeBankClearance, (cell) => {
     return reserved[cell] === 1;
   });

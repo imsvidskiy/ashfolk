@@ -1,4 +1,4 @@
-import { currentEra, nextEra } from "../../content/eras.ts";
+import { currentEra } from "../../content/eras.ts";
 import { RESOURCES } from "../../content/resources.ts";
 import { type TechnologyDefinition, type TechnologyId, technologyDefinition } from "../../content/technologies.ts";
 import type { SocietyContext } from "./society-context.ts";
@@ -87,16 +87,6 @@ export function tribeGoal(tribe: Tribe): TribeGoal | null {
     progress: Math.min(1, tribe.knowledge / upcoming.cost),
     technology: upcoming,
   };
-}
-
-export function nextEraName(tribe: Tribe): string | null {
-  const following = nextEra(currentEra(tribe.technologies));
-
-  if (following === null) {
-    return null;
-  }
-
-  return following.name;
 }
 
 export function technologyNames(tribe: Tribe): string[] {

@@ -71,16 +71,30 @@ describe("saved worlds", () => {
     const state = savedState();
     const journal = [createChronicleEntry()];
 
-    expect(await writeSavedWorld(createSavedRecord("first", state), state, journal)).toBe(true);
+    expect(await writeSavedWorld(createSavedRecord("first", state, { size: "large" }), state, journal)).toBe(true);
 
-    expect(await listSavedWorlds()).toMatchObject([{ id: "first", isLoadable: true, name: "Old Ford" }]);
+    expect(await listSavedWorlds()).toMatchObject([{ id: "first", isLoadable: true, name: "Old Ford", size: "large" }]);
 
     const stored = await readSavedWorld("first");
 
     expect(stored?.journal).toEqual(journal);
-    expect(stored?.record.name).toBe("Old Ford");
+    expect(stored?.record).toMatchObject({ name: "Old Ford", size: "large" });
     expect(stored?.state.simulation.tick).toBe(state.simulation.tick);
     expect(stored?.state.simulation.world.fields.snow).toBeInstanceOf(Float32Array);
+  });
+
+  it("can resume an island whose journal contains an unknown category", async () => {
+    const state = savedState();
+    const record = createSavedRecord("old-journal", state);
+    const journal = [{ ...createChronicleEntry(), category: "unknown" }];
+
+    await writeSavedWorld(record, state, []);
+    await putRawRecord("states", { id: record.id, journal, state });
+
+    const stored = await readSavedWorld(record.id);
+
+    expect(stored?.journal).toEqual([]);
+    expect(stored?.state.simulation.tick).toBe(state.simulation.tick);
   });
 
   it("lists the most recent save first", async () => {
@@ -192,15 +206,6 @@ describe("saved worlds", () => {
     await writeSavedWorld(createSavedRecord("moved", state), state, []);
 
     expect(await listSavedWorlds()).toMatchObject([{ hasLandChanged: false, id: "moved" }]);
-  });
-
-  it("lists and reads back the island size", async () => {
-    const state = savedState();
-
-    await writeSavedWorld(createSavedRecord("large", state, { size: "large" }), state, []);
-
-    expect(await listSavedWorlds()).toMatchObject([{ id: "large", size: "large" }]);
-    expect((await readSavedWorld("large"))?.record.size).toBe("large");
   });
 
   it("reads and lists records saved before island sizes as normal", async () => {

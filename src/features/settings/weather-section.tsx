@@ -8,7 +8,6 @@ import {
   type WeatherKind,
 } from "../../content/weather.ts";
 import { ChoiceField } from "../../design/choice-field.tsx";
-import { formatParameterValue } from "../../design/format.ts";
 import { RangeField } from "../../design/range-field.tsx";
 import { useHeldDraft } from "../../design/use-held-draft.ts";
 import type { WeatherView } from "../../simulation/frame.ts";
@@ -31,15 +30,11 @@ interface WindSetting {
   readonly speed: number;
 }
 
-function compassName(degrees: number): string {
-  const index = Math.round((((degrees % 360) + 360) % 360) / 45) % COMPASS.length;
+function formatWindDirection(degrees: number): string {
+  const index = Math.round(degrees / 45) % COMPASS.length;
   const name = COMPASS[index];
 
-  if (name === undefined) {
-    return "N";
-  }
-
-  return name;
+  return `${name === undefined ? "N" : name} · ${degrees}°`;
 }
 
 function isWeatherChoice(value: string): value is WeatherKind | typeof AUTOMATIC {
@@ -90,7 +85,6 @@ function WeatherSettings({ weather }: { readonly weather: WeatherView }) {
 
   const choice = weather.isAutomatic ? AUTOMATIC : weather.kind;
   const temperatureOffset = Math.round(weather.userTemperatureOffset);
-  const windDirection = Math.round(wind.direction);
 
   return (
     <>
@@ -99,13 +93,13 @@ function WeatherSettings({ weather }: { readonly weather: WeatherView }) {
 
         <RangeField
           description="Makes the whole island warmer or colder."
+          format="celsius"
           label="Temperature"
           maximum={MAXIMUM_TEMPERATURE_OFFSET}
           minimum={MINIMUM_TEMPERATURE_OFFSET}
           onChange={handleTemperatureChange}
           step={1}
           value={temperatureOffset}
-          valueText={formatParameterValue(temperatureOffset, "celsius")}
         />
       </SettingsGroup>
 
@@ -113,24 +107,24 @@ function WeatherSettings({ weather }: { readonly weather: WeatherView }) {
         <div className={FIELD_GRID}>
           <RangeField
             description="Where the wind blows from."
+            format={formatWindDirection}
             label="Wind from"
             maximum={359}
             minimum={0}
             onChange={handleDirectionChange}
             step={1}
-            value={windDirection}
-            valueText={`${compassName(wind.direction)} · ${windDirection}°`}
+            value={((Math.round(wind.direction) % 360) + 360) % 360}
           />
 
           <RangeField
             description="Base wind speed before gusts."
+            format="kilometersPerHour"
             label="Wind speed"
             maximum={MAXIMUM_WIND_SPEED}
             minimum={0}
             onChange={handleSpeedChange}
             step={1}
             value={Math.round(wind.speed)}
-            valueText={formatParameterValue(wind.speed, "kilometersPerHour")}
           />
         </div>
       </SettingsGroup>

@@ -1,22 +1,25 @@
-export type ChronicleCategory =
-  | "arrival"
-  | "beast"
-  | "birth"
-  | "building"
-  | "death"
-  | "discovery"
-  | "era"
-  | "feud"
-  | "fire"
-  | "food"
-  | "gift"
-  | "hunt"
-  | "migration"
-  | "peace"
-  | "raid"
-  | "split"
-  | "warning"
-  | "weather";
+export const CHRONICLE_CATEGORIES = [
+  "arrival",
+  "beast",
+  "birth",
+  "building",
+  "death",
+  "discovery",
+  "era",
+  "feud",
+  "fire",
+  "food",
+  "gift",
+  "hunt",
+  "migration",
+  "peace",
+  "raid",
+  "split",
+  "warning",
+  "weather",
+] as const;
+
+export type ChronicleCategory = (typeof CHRONICLE_CATEGORIES)[number];
 
 export interface ChronicleRecord {
   category: ChronicleCategory;

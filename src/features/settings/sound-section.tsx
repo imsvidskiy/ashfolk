@@ -40,13 +40,13 @@ function VolumeRange({ field }: { readonly field: VolumeField }) {
 
   return (
     <RangeField
+      format={formatPercent}
       label={field.label}
       maximum={1}
       minimum={0}
       onChange={handleChange}
       step={0.05}
       value={volume}
-      valueText={formatPercent(volume)}
     />
   );
 }

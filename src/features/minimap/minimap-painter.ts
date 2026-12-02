@@ -72,8 +72,7 @@ export class MinimapPainter {
   readonly #scale: number;
   readonly #size: number;
   readonly #terrain: HTMLCanvasElement;
-  #frameRequest = 0;
-  #lastOverlay = 0;
+  #lastOverlay = Number.NEGATIVE_INFINITY;
   #lastTerrain = Number.NEGATIVE_INFINITY;
   #paintedFootprint: readonly GroundPoint[] = [];
   #paintedFrame: SimulationFrame | null = null;
@@ -93,24 +92,7 @@ export class MinimapPainter {
     this.#terrain.height = this.#size;
   }
 
-  start(): void {
-    this.#frameRequest = requestAnimationFrame((time) => {
-      this.#loop(time);
-    });
-  }
-
-  stop(): void {
-    cancelAnimationFrame(this.#frameRequest);
-  }
-
-  #loop(time: number): void {
-    this.#draw(time);
-    this.#frameRequest = requestAnimationFrame((next) => {
-      this.#loop(next);
-    });
-  }
-
-  #draw(time: number): void {
+  draw(time: number): void {
     if (time - this.#lastOverlay < OVERLAY_INTERVAL_MILLISECONDS) {
       return;
     }

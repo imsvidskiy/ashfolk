@@ -1,11 +1,10 @@
-import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { GroundPoint } from "../../game/camera/god-camera.ts";
 import { paintMinimapTerrain } from "../../rendering/minimap-image.ts";
 import { startTestEngine } from "../testing/engine-fixtures.ts";
 import { createFrame, createTribe } from "../testing/world-fixtures.ts";
 import { MinimapPainter } from "./minimap-painter.ts";
 
-const FRAME_MILLISECONDS = 16;
 const CAMP_COLOR = [32, 80, 224, 255];
 const OPAQUE = 255;
 const BOTTOM_MARGIN = 4;
@@ -16,10 +15,9 @@ const VIEW: readonly GroundPoint[] = [
   { x: -50, z: 50 },
 ];
 
-async function startPainter() {
+async function createPainter() {
   const { engine } = await startTestEngine();
 
-  vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] });
   engine.session.mirror.frame = createFrame({ tribes: [createTribe({ campX: 0, campZ: 0, color: "#2050e0" })] });
 
   const canvas = document.createElement("canvas");
@@ -32,19 +30,14 @@ async function startPainter() {
 
   const clearRect = vi.spyOn(context, "clearRect");
 
-  painter.start();
-  onTestFinished(() => {
-    painter.stop();
-  });
-
-  return { canvas, clearRect, context, engine };
+  return { canvas, clearRect, context, engine, painter };
 }
 
 describe("minimap painter", () => {
   it("marks each tribe camp in its color", async () => {
-    const { canvas, context } = await startPainter();
+    const { canvas, context, painter } = await createPainter();
 
-    vi.advanceTimersByTime(10 * FRAME_MILLISECONDS);
+    painter.draw(0);
 
     const center = Math.floor(canvas.width / 2);
 
@@ -52,9 +45,9 @@ describe("minimap painter", () => {
   });
 
   it("paints the terrain down to the bottom rows", async () => {
-    const { canvas, context, engine } = await startPainter();
+    const { canvas, context, engine, painter } = await createPainter();
 
-    vi.advanceTimersByTime(10 * FRAME_MILLISECONDS);
+    painter.draw(0);
 
     const { height, width } = canvas;
     const row = height - BOTTOM_MARGIN;
@@ -66,42 +59,48 @@ describe("minimap painter", () => {
   });
 
   it("paints again only once a new frame arrives", async () => {
-    const { clearRect, engine } = await startPainter();
+    const { clearRect, engine, painter } = await createPainter();
 
-    vi.advanceTimersByTime(40 * FRAME_MILLISECONDS);
+    painter.draw(0);
+    painter.draw(150);
 
     expect(clearRect).toHaveBeenCalledOnce();
 
     engine.session.mirror.frame = createFrame();
-    vi.advanceTimersByTime(10 * FRAME_MILLISECONDS);
+    painter.draw(180);
+    expect(clearRect).toHaveBeenCalledOnce();
+
+    painter.draw(300);
 
     expect(clearRect).toHaveBeenCalledTimes(2);
   });
 
   it("paints again once the camera moves", async () => {
-    const { clearRect, engine } = await startPainter();
+    const { clearRect, engine, painter } = await createPainter();
 
     const groundFootprint = vi.spyOn(engine.camera, "groundFootprint");
 
-    vi.advanceTimersByTime(40 * FRAME_MILLISECONDS);
+    painter.draw(0);
+    painter.draw(150);
 
     expect(clearRect).toHaveBeenCalledOnce();
 
     groundFootprint.mockReturnValue(VIEW);
-    vi.advanceTimersByTime(10 * FRAME_MILLISECONDS);
+    painter.draw(300);
 
     expect(clearRect).toHaveBeenCalledTimes(2);
   });
 
   it("paints the terrain again once the land changes", async () => {
-    const { clearRect, engine } = await startPainter();
+    const { clearRect, engine, painter } = await createPainter();
 
-    vi.advanceTimersByTime(40 * FRAME_MILLISECONDS);
+    painter.draw(0);
+    painter.draw(150);
 
     expect(clearRect).toHaveBeenCalledOnce();
 
     engine.session.mirror.landVersion += 1;
-    vi.advanceTimersByTime(70 * FRAME_MILLISECONDS);
+    painter.draw(1100);
 
     expect(clearRect).toHaveBeenCalledTimes(2);
   });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ANIMAL_KINDS } from "../content/animals.ts";
+import { Ground } from "../content/grounds.ts";
 import { tribeIdentity } from "../content/names.ts";
 import { TOOL_MATERIALS, WEAPON_KINDS } from "../content/weapons.ts";
 import { createRandom } from "../shared/random.ts";
@@ -10,6 +11,7 @@ import { createMover } from "./agents/movement.ts";
 import type { Animal } from "./fauna/fauna.ts";
 import {
   allRows,
+  describeTribe,
   packAnimals,
   packChangedSurfaceRows,
   packGroundRows,
@@ -17,8 +19,9 @@ import {
   packSurfaceRows,
 } from "./frame-packing.ts";
 import { createPerson, type Person } from "./society/person.ts";
-import { createTribe } from "./society/tribe.ts";
+import { createTribe, type Field } from "./society/tribe.ts";
 import { steadyJob } from "./testing/test-rivalry.ts";
+import { addShelter, addStructure, SocietyHarness, settle } from "./testing/test-society.ts";
 import { createTestWorld } from "./testing/test-world.ts";
 
 function raidingArcher(): Person {
@@ -64,6 +67,46 @@ function flinchingKid(): Animal {
     youth: 0.625,
   };
 }
+
+describe("tribe summaries", () => {
+  it("lists completed buildings and sown crops in catalog order", () => {
+    const harness = new SocietyHarness();
+    const tribe = settle(harness, 2);
+    const field: Field = {
+      cell: 1,
+      crop: "barley",
+      growth: 0,
+      isFenced: false,
+      isSown: true,
+      plantings: 1,
+      previousGround: Ground.Meadow,
+      tending: 0,
+    };
+
+    addStructure(harness, tribe, { kind: "kiln", x: 50, z: 40 });
+    addStructure(harness, tribe, { kind: "granary", x: 70, z: 40 });
+    addStructure(harness, tribe, { kind: "kiln", x: 90, z: 40 });
+    addShelter(harness, tribe, "hut", 110, 40);
+    tribe.fields.push(
+      field,
+      { ...field, cell: 2, crop: "wheat" },
+      { ...field, cell: 3 },
+      { ...field, cell: 4, isSown: false }
+    );
+
+    const summary = describeTribe(tribe, harness.society.membersOf(tribe), harness);
+
+    expect(summary.buildings).toEqual([
+      { count: 1, kind: "granary", name: "Granary" },
+      { count: 2, kind: "kiln", name: "Kiln" },
+    ]);
+    expect(summary.farmland.fields).toBe(4);
+    expect(summary.farmland.crops).toEqual([
+      { count: 1, crop: "wheat", name: "Wheat" },
+      { count: 2, crop: "barley", name: "Barley" },
+    ]);
+  });
+});
 
 describe("surface rows", () => {
   it("send only the rows whose bytes changed since they were last sent", () => {

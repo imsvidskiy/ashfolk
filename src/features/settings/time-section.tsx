@@ -1,7 +1,7 @@
 import { useSendCommand } from "../../app/use-engine.ts";
 import { SEASONS } from "../../content/seasons.ts";
 import { ChoiceField } from "../../design/choice-field.tsx";
-import { formatClock, formatParameterValue } from "../../design/format.ts";
+import { clockMinutes, formatClockMinutes, MINUTES_PER_DAY } from "../../design/format.ts";
 import { RangeField } from "../../design/range-field.tsx";
 import { ToggleField } from "../../design/toggle-field.tsx";
 import {
@@ -21,8 +21,8 @@ const SEASON_OPTIONS = SEASONS.map((season, index) => {
 function useTimeSettings() {
   const send = useSendCommand();
 
-  function handleHoursChange(hours: number): void {
-    send({ hours, type: "setHours" });
+  function handleTimeChange(minutes: number): void {
+    send({ hours: minutes / 60, type: "setHours" });
   }
 
   function handleSeasonChange(value: string): void {
@@ -44,27 +44,27 @@ function useTimeSettings() {
   return {
     handleDayLengthChange,
     handleFrozenChange,
-    handleHoursChange,
+    handleTimeChange,
     handleSeasonChange,
     handleSeasonLengthChange,
   };
 }
 
 function TimeSettings({ calendar }: { readonly calendar: CalendarView }) {
-  const { handleDayLengthChange, handleFrozenChange, handleHoursChange, handleSeasonChange, handleSeasonLengthChange } =
+  const { handleDayLengthChange, handleFrozenChange, handleTimeChange, handleSeasonChange, handleSeasonLengthChange } =
     useTimeSettings();
 
   return (
     <>
       <SettingsGroup description="Move the sun and pick the season." title="Today">
         <RangeField
+          format={formatClockMinutes}
           label="Time of day"
-          maximum={23.9}
+          maximum={MINUTES_PER_DAY - 1}
           minimum={0}
-          onChange={handleHoursChange}
-          step={0.1}
-          value={calendar.hours}
-          valueText={formatClock(calendar.hours)}
+          onChange={handleTimeChange}
+          step={1}
+          value={clockMinutes(calendar.hours)}
         />
 
         <ChoiceField
@@ -86,23 +86,23 @@ function TimeSettings({ calendar }: { readonly calendar: CalendarView }) {
         <div className={FIELD_GRID}>
           <RangeField
             description="Real seconds in one day at normal speed."
+            format="seconds"
             label="Day length"
             maximum={MAXIMUM_DAY_SECONDS}
             minimum={MINIMUM_DAY_SECONDS}
             onChange={handleDayLengthChange}
             step={30}
             value={calendar.daySeconds}
-            valueText={formatParameterValue(calendar.daySeconds, "seconds")}
           />
 
           <RangeField
+            format="days"
             label="Season length"
             maximum={MAXIMUM_DAYS_PER_SEASON}
             minimum={MINIMUM_DAYS_PER_SEASON}
             onChange={handleSeasonLengthChange}
             step={1}
             value={calendar.daysPerSeason}
-            valueText={formatParameterValue(calendar.daysPerSeason, "days")}
           />
         </div>
       </SettingsGroup>
