@@ -25,14 +25,27 @@ describe("minimap island", () => {
     expect(screen.container).toBeEmptyDOMElement();
   });
 
-  it("moves the camera to the clicked point", async () => {
-    const { engine, focusOn } = await startTestEngine();
+  it("shows the rendered island and moves the camera to the clicked point", async () => {
+    const { engine, focusOn, renderFrame } = await startTestEngine();
 
     useInterfaceStore.setState({ isMapOpen: true });
 
     const screen = await render(<MinimapIsland />);
 
-    await screen.getByRole("img", { name: MAP_NAME }).click({ position: { x: 132, y: 44 } });
+    const map = screen.getByRole("img", { name: MAP_NAME });
+    const canvas = map.element();
+
+    if (!(canvas instanceof HTMLCanvasElement)) {
+      throw new Error("Expected a map canvas");
+    }
+
+    const center = Math.floor(canvas.width / 2);
+    const context = canvas.getContext("2d");
+
+    renderFrame();
+    expect(context?.getImageData(center, center, 1, 1).data[3]).toBe(255);
+
+    await map.click({ position: { x: 132, y: 44 } });
 
     const { grid } = engine.session.mirror;
 

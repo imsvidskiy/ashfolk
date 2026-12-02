@@ -10,13 +10,13 @@ function RadiusField() {
   return (
     <RangeField
       description="How far the power reaches."
+      format="meters"
       label="Radius"
       maximum={60}
       minimum={5}
       onChange={setRadius}
       step={5}
       value={radius}
-      valueText={`${radius} m`}
     />
   );
 }
@@ -74,40 +74,28 @@ describe("range field", () => {
     expect(bounds.right).toBeLessThanOrEqual(field.right + 0.5);
   });
 
-  it("reports each new value to its owner", async () => {
+  it("shows and announces the draft value while the owner catches up", async () => {
     const handleChange = vi.fn();
-
     const screen = await render(
       <RangeField
+        format="percent"
         label="Strength"
         maximum={100}
         minimum={0}
         onChange={handleChange}
         step={10}
         value={50}
-        valueText="50%"
       />
     );
-
-    screen.getByRole("slider", { name: "Strength" }).element().focus();
-
-    await userEvent.keyboard("{ArrowRight}");
-
-    expect(handleChange).toHaveBeenCalledExactlyOnceWith(60);
-  });
-
-  it("keeps the thumb where it was dragged while the owner catches up", async () => {
-    const screen = await render(
-      <RangeField label="Strength" maximum={100} minimum={0} onChange={vi.fn()} step={10} value={50} valueText="50%" />
-    );
-
     const slider = screen.getByRole("slider", { name: "Strength" });
 
     slider.element().focus();
-
     await userEvent.keyboard("{ArrowRight}");
 
+    expect(handleChange).toHaveBeenCalledExactlyOnceWith(60);
     await expect.element(slider).toHaveValue("60");
+    await expect.element(slider).toHaveAttribute("aria-valuetext", "60%");
+    await expect.element(screen.getByText("60%")).toBeVisible();
   });
 
   it("shows its description as a hint", async () => {

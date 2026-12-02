@@ -3,6 +3,7 @@ import { CellSet } from "../world/cell-set.ts";
 import { slopeAt } from "../world/footing.ts";
 import type { WorldGrid } from "../world/world-grid.ts";
 import { boxBlur } from "./box-blur.ts";
+import { applyDistanceTransform } from "./cell-distances.ts";
 
 const SETTLED_EXCESS = 0.02;
 const SMOOTHING = 0.2;
@@ -175,71 +176,8 @@ export function relaxSlopes(
   return maximumIterations;
 }
 
-function lowerToward(heights: Float32Array, cell: number, neighbor: number, allowedDrop: number): void {
-  heights[cell] = Math.min(heights[cell], heights[neighbor] + allowedDrop);
-}
-
-function limitFromEarlierCells(heights: Float32Array, size: number, straight: number, diagonal: number): void {
-  const last = size - 1;
-
-  for (let row = 0; row < size; row += 1) {
-    for (let column = 0; column < size; column += 1) {
-      const cell = row * size + column;
-
-      if (column > 0) {
-        lowerToward(heights, cell, cell - 1, straight);
-      }
-
-      if (row === 0) {
-        continue;
-      }
-
-      lowerToward(heights, cell, cell - size, straight);
-
-      if (column > 0) {
-        lowerToward(heights, cell, cell - size - 1, diagonal);
-      }
-
-      if (column < last) {
-        lowerToward(heights, cell, cell - size + 1, diagonal);
-      }
-    }
-  }
-}
-
-function limitFromLaterCells(heights: Float32Array, size: number, straight: number, diagonal: number): void {
-  const last = size - 1;
-
-  for (let row = last; row >= 0; row -= 1) {
-    for (let column = last; column >= 0; column -= 1) {
-      const cell = row * size + column;
-
-      if (column < last) {
-        lowerToward(heights, cell, cell + 1, straight);
-      }
-
-      if (row === last) {
-        continue;
-      }
-
-      lowerToward(heights, cell, cell + size, straight);
-
-      if (column < last) {
-        lowerToward(heights, cell, cell + size + 1, diagonal);
-      }
-
-      if (column > 0) {
-        lowerToward(heights, cell, cell + size - 1, diagonal);
-      }
-    }
-  }
-}
-
 export function limitSlopes(heights: Float32Array, size: number, cellSize: number, steepestSlope: number): void {
-  const straight = steepestSlope * cellSize;
-
-  limitFromEarlierCells(heights, size, straight, straight * Math.SQRT2);
-  limitFromLaterCells(heights, size, straight, straight * Math.SQRT2);
+  applyDistanceTransform(heights, size, steepestSlope * cellSize);
 }
 
 export function smoothHeights(heights: Float32Array, size: number): void {

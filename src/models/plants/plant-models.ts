@@ -86,6 +86,7 @@ const CROWNS_WITHOUT_BURIED_FOLIAGE: ReadonlySet<PlantSpeciesIndex> = new Set([
 
 const FORM_PER_VARIANT: ReadonlySet<PlantSpeciesIndex> = new Set([PlantSpecies.Cactus, PlantSpecies.DesertShrub]);
 const FOOTPRINT_HEIGHT = 0.3;
+const footprintRadii: (number | undefined)[] = [];
 const MEDIUM_SHRUB_HEIGHT = 2.2;
 const LARGE_SHRUB_HEIGHT = 3.6;
 const SMALLEST_MATURE_SHRUB_SHARE = 0.8;
@@ -220,7 +221,17 @@ function baseRadius(mesh: MeshData): number {
 }
 
 export function footprintRadius(species: PlantSpeciesIndex): number {
-  return buildPlantVariants(species, "low").reduce((widest, mesh) => {
+  const known = footprintRadii[species];
+
+  if (known !== undefined) {
+    return known;
+  }
+
+  const radius = buildPlantVariants(species, "low").reduce((widest, mesh) => {
     return Math.max(widest, baseRadius(mesh));
   }, 0);
+
+  footprintRadii[species] = radius;
+
+  return radius;
 }

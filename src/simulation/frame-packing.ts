@@ -2,7 +2,7 @@ import { ANIMAL_KINDS } from "../content/animals.ts";
 import { BUILDING_KINDS, BUILDINGS } from "../content/buildings.ts";
 import { CROP_KINDS, CROPS } from "../content/crops.ts";
 import { depositCode } from "../content/deposits.ts";
-import { currentEra, ERA_COUNT } from "../content/eras.ts";
+import { currentEra, ERA_COUNT, nextEra } from "../content/eras.ts";
 import { toByte } from "../shared/color.ts";
 import {
   ANIMAL_STRIDE,
@@ -36,7 +36,7 @@ import { type Building, type BuildingSystem, isComplete } from "./society/buildi
 import type { JobKind } from "./society/jobs/job.ts";
 import { carriedItem, isChild, type Person, type Weapon } from "./society/person.ts";
 import { plantedCount } from "./society/plots.ts";
-import { nextEraName, technologyNames, tribeGoal } from "./society/progress.ts";
+import { technologyNames, tribeGoal } from "./society/progress.ts";
 import type { Tribe } from "./society/tribe.ts";
 import { tribeBuildings } from "./society/tribe-places.ts";
 import { SNOW_CAPACITY, type WorldState } from "./world/world-state.ts";
@@ -288,34 +288,54 @@ export function describeBuilding(building: Building, world: WorldState): Buildin
   };
 }
 
-function buildingCounts(tribe: Tribe, sources: TribeSources): BuildingCount[] {
-  const buildings = tribeBuildings(tribe, sources.buildings);
+function countByKind<T, Kind extends string>(items: readonly T[], kindOf: (item: T) => Kind | null): Map<Kind, number> {
+  const counts = new Map<Kind, number>();
 
-  return BUILDING_KINDS.map((kind) => {
-    return {
-      count: buildings.filter((building) => {
-        return building.kind === kind && isComplete(building);
-      }).length,
-      kind,
-      name: BUILDINGS[kind].name,
-    };
-  }).filter((entry) => {
-    return entry.count > 0;
+  for (const item of items) {
+    const kind = kindOf(item);
+
+    if (kind !== null) {
+      const count = counts.get(kind);
+
+      counts.set(kind, count === undefined ? 1 : count + 1);
+    }
+  }
+
+  return counts;
+}
+
+function buildingCounts(tribe: Tribe, buildings: BuildingSystem): BuildingCount[] {
+  const counts = countByKind(tribeBuildings(tribe, buildings), (building) => {
+    return isComplete(building) ? building.kind : null;
   });
+  const summary: BuildingCount[] = [];
+
+  for (const kind of BUILDING_KINDS) {
+    const count = counts.get(kind);
+
+    if (count !== undefined) {
+      summary.push({ count, kind, name: BUILDINGS[kind].name });
+    }
+  }
+
+  return summary;
 }
 
 function cropCounts(tribe: Tribe): CropCount[] {
-  return CROP_KINDS.map((crop) => {
-    return {
-      count: tribe.fields.filter((field) => {
-        return field.isSown && field.crop === crop;
-      }).length,
-      crop,
-      name: CROPS[crop].name,
-    };
-  }).filter((entry) => {
-    return entry.count > 0;
+  const counts = countByKind(tribe.fields, (field) => {
+    return field.isSown ? field.crop : null;
   });
+  const summary: CropCount[] = [];
+
+  for (const crop of CROP_KINDS) {
+    const count = counts.get(crop);
+
+    if (count !== undefined) {
+      summary.push({ count, crop, name: CROPS[crop].name });
+    }
+  }
+
+  return summary;
 }
 
 function farmland(tribe: Tribe, world: WorldState): FarmlandView {
@@ -344,10 +364,11 @@ function goalView(tribe: Tribe): GoalView | null {
 
 export function describeTribe(tribe: Tribe, members: readonly Person[], sources: TribeSources): TribeSummary {
   const era = currentEra(tribe.technologies);
+  const following = nextEra(era);
 
   return {
     births: tribe.births,
-    buildings: buildingCounts(tribe, sources),
+    buildings: buildingCounts(tribe, sources.buildings),
     campX: tribe.campX,
     campZ: tribe.campZ,
     children: members.filter((person) => {
@@ -355,7 +376,7 @@ export function describeTribe(tribe: Tribe, members: readonly Person[], sources:
     }).length,
     color: tribe.color,
     deaths: tribe.deaths,
-    era: { count: ERA_COUNT, index: era.index, nextName: nextEraName(tribe) },
+    era: { count: ERA_COUNT, index: era.index, nextName: following === null ? null : following.name },
     eraName: era.name,
     faith: tribe.faith,
     farmland: farmland(tribe, sources.world),

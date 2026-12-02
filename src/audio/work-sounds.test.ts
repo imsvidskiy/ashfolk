@@ -78,6 +78,17 @@ describe("work sounds", () => {
     ).toEqual([5, 10, 20]);
   });
 
+  it("plays one strike when a fast frame covers a whole work cycle", () => {
+    const { engine, play } = createTestSoundEngine();
+    const work = new WorkSounds(engine, flatGroundPoint);
+
+    work.listen(packPeople([{ pose: "chop", x: 1 }]), 1, VIEW);
+    work.update(CHOP_SECONDS);
+    work.update(0);
+
+    expect(play).toHaveBeenCalledExactlyOnceWith(SOUNDS.workChop, flatGroundPoint(1, 0));
+  });
+
   it.each([0, 0.3, 0.6, 3.2, 3.6])("strikes once a cycle while the frame phase stays at %s", (phase) => {
     const cycles = LISTENING_SECONDS / CHOP_SECONDS;
 

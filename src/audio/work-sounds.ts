@@ -26,9 +26,9 @@ const STRIKES: ReadonlyMap<PersonPose, Strike> = new Map([
 ]);
 
 interface Worker {
-  readonly distance: number;
+  readonly distanceSquared: number;
   readonly id: number;
-  readonly phase: number;
+  phase: number;
   readonly strike: Strike;
   readonly x: number;
   readonly z: number;
@@ -38,14 +38,6 @@ function strike(sound: SoundDefinition, pose: PersonPose, at: number): Strike {
   const { timing } = HUMAN_CLIPS[pose];
 
   return { at, cycleSeconds: timing.kind === "stride" ? 1 : timing.cycleSeconds, sound };
-}
-
-function crosses(from: number, to: number, mark: number): boolean {
-  if (to >= from) {
-    return from < mark && mark <= to;
-  }
-
-  return from < mark || mark <= to;
 }
 
 export function nearestWorkers(people: Float32Array, count: number, view: HearingView): Worker[] {
@@ -62,16 +54,16 @@ export function nearestWorkers(people: Float32Array, count: number, view: Hearin
 
     const x = people[offset + PersonField.X];
     const z = people[offset + PersonField.Z];
-    const distance = Math.hypot(x - view.focusX, z - view.focusZ);
+    const distanceSquared = (x - view.focusX) ** 2 + (z - view.focusZ) ** 2;
 
-    if (distance > HEARING_REACH) {
+    if (distanceSquared > HEARING_REACH ** 2) {
       continue;
     }
 
     workers.push({
-      distance,
+      distanceSquared,
       id: people[offset + PersonField.Id],
-      phase: people[offset + PersonField.Phase],
+      phase: fractionalPart(people[offset + PersonField.Phase]),
       strike: found,
       x,
       z,
@@ -79,8 +71,8 @@ export function nearestWorkers(people: Float32Array, count: number, view: Hearin
   }
 
   return workers
-    .toSorted((first, second) => {
-      return first.distance - second.distance;
+    .sort((first, second) => {
+      return first.distanceSquared - second.distanceSquared;
     })
     .slice(0, LOUDEST_WORKERS);
 }
@@ -88,7 +80,6 @@ export function nearestWorkers(people: Float32Array, count: number, view: Hearin
 export class WorkSounds {
   readonly #engine: SoundEngine;
   readonly #groundPoint: (x: number, z: number) => SoundPoint;
-  #phases = new Map<number, number>();
   #workers: Worker[] = [];
 
   constructor(engine: SoundEngine, groundPoint: (x: number, z: number) => SoundPoint) {
@@ -99,22 +90,23 @@ export class WorkSounds {
   listen(people: Float32Array, count: number, view: HearingView): void {
     if (view.viewDistance > HEARING_VIEW_DISTANCE) {
       this.#workers = [];
-      this.#phases.clear();
 
       return;
     }
 
-    const phases = new Map<number, number>();
+    const previous = this.#workers;
 
     this.#workers = nearestWorkers(people, count, view);
 
     for (const worker of this.#workers) {
-      const local = this.#phases.get(worker.id);
+      const playing = previous.find((candidate) => {
+        return candidate.id === worker.id;
+      });
 
-      phases.set(worker.id, local === undefined ? fractionalPart(worker.phase) : local);
+      if (playing !== undefined) {
+        worker.phase = playing.phase;
+      }
     }
-
-    this.#phases = phases;
   }
 
   update(gameSeconds: number): void {
@@ -123,17 +115,12 @@ export class WorkSounds {
     }
 
     for (const worker of this.#workers) {
-      const from = this.#phases.get(worker.id);
+      const nextPhase = worker.phase + gameSeconds / worker.strike.cycleSeconds;
+      const nextStrike = worker.phase < worker.strike.at ? worker.strike.at : worker.strike.at + 1;
 
-      if (from === undefined) {
-        continue;
-      }
+      worker.phase = nextPhase % 1;
 
-      const to = (from + gameSeconds / worker.strike.cycleSeconds) % 1;
-
-      this.#phases.set(worker.id, to);
-
-      if (crosses(from, to, worker.strike.at)) {
+      if (nextPhase >= nextStrike) {
         this.#engine.play(worker.strike.sound, this.#groundPoint(worker.x, worker.z));
       }
     }

@@ -177,7 +177,6 @@ export class GameEngine implements EngineHandle {
       this.#resize();
     });
     this.#resizeObserver.observe(parts.canvas);
-    this.#resize();
     this.filming.subscribe((settings) => {
       this.#film(settings);
     });
@@ -201,26 +200,33 @@ export class GameEngine implements EngineHandle {
 
     const [{ lost, renderer }, session] = await openTogether(createGraphics(options.canvas, quality), options.session);
 
-    await afterNextPaint();
+    let engine: GameEngine | null = null;
 
-    const engine = new GameEngine({
-      canvas: options.canvas,
-      graphicsLost: lost,
-      quality,
-      renderer,
-      session,
-    });
+    try {
+      await afterNextPaint();
+      engine = new GameEngine({ canvas: options.canvas, graphicsLost: lost, quality, renderer, session });
+      engine.#resize();
 
-    if (Object.keys(options.camera).length === 0) {
-      engine.camera.arriveFromAbove();
-    } else {
-      engine.camera.jumpTo(options.camera);
+      if (Object.keys(options.camera).length === 0) {
+        engine.camera.arriveFromAbove();
+      } else {
+        engine.camera.jumpTo(options.camera);
+      }
+
+      await engine.#world.warmUp();
+      await engine.run();
+
+      return engine;
+    } catch (error) {
+      if (engine === null) {
+        renderer.dispose();
+        session.close();
+      } else {
+        engine.dispose();
+      }
+
+      throw error;
     }
-
-    await engine.#world.warmUp();
-    engine.run();
-
-    return engine;
   }
 
   get landmarks(): readonly Landmark[] {
@@ -272,8 +278,8 @@ export class GameEngine implements EngineHandle {
     };
   }
 
-  run(): void {
-    this.#renderer.setAnimationLoop((time) => {
+  run(): Promise<void> {
+    return this.#renderer.setAnimationLoop((time) => {
       this.#frame(time);
     });
   }

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { ChronicleEntry } from "../../simulation/chronicle.ts";
+import { CHRONICLE_CATEGORIES, type ChronicleEntry } from "../../simulation/chronicle.ts";
 import {
   SAVE_VERSION,
   type SavedWorldState,
@@ -9,7 +9,6 @@ import {
 } from "../../simulation/saved-world.ts";
 import { ISLAND_SHAPES, type IslandShapeKind } from "../../world/island-shape.ts";
 import { ISLAND_SIZES, type IslandSizeKind } from "../../world/island-size.ts";
-import { CHRONICLE_ICONS } from "../journal/chronicle-icons.ts";
 
 const DATABASE_NAME = "ashfolk";
 const DATABASE_VERSION = 1;
@@ -41,9 +40,7 @@ const recordSchema = z.object({
 });
 
 const journalEntrySchema = z.looseObject({
-  category: z.string().refine((category) => {
-    return Object.hasOwn(CHRONICLE_ICONS, category);
-  }),
+  category: z.enum(CHRONICLE_CATEGORIES),
   day: z.number(),
   id: z.number(),
   text: z.string(),
@@ -52,15 +49,9 @@ const journalEntrySchema = z.looseObject({
   z: z.number(),
 });
 
-const journalSchema = z.array(journalEntrySchema);
-
 const storedStateSchema = z.object({
   id: z.string(),
-  journal: z
-    .custom<ChronicleEntry[]>((value) => {
-      return journalSchema.safeParse(value).success;
-    })
-    .catch([]),
+  journal: z.array(journalEntrySchema).catch([]),
   state: savedWorldStateSchema,
 });
 
@@ -171,25 +162,16 @@ async function attempt<Value>(task: () => Promise<Value>, fallback: Value, failu
 }
 
 function readListing(value: unknown): SavedWorldListing | null {
-  const result = listingSchema.safeParse(value);
+  const record = recordSchema.safeParse(value);
+  const listing = record.success ? record : listingSchema.safeParse(value);
 
-  if (!result.success) {
+  if (!listing.success) {
     return null;
   }
 
-  const { id, isLandChanged, name, savedAt, seed, shape, size, summary } = result.data;
+  const { isLandChanged, id, name, savedAt, seed, shape, size, summary } = listing.data;
 
-  return {
-    hasLandChanged: isLandChanged,
-    id,
-    isLoadable: recordSchema.safeParse(value).success,
-    name,
-    savedAt,
-    seed,
-    shape,
-    size,
-    summary,
-  };
+  return { hasLandChanged: isLandChanged, id, isLoadable: record.success, name, savedAt, seed, shape, size, summary };
 }
 
 export function listSavedWorlds(): Promise<SavedWorldListing[] | null> {

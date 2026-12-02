@@ -115,9 +115,6 @@ export class VegetationChunks {
   readonly chunksPerSide: number;
   readonly #crowns: readonly ObjectExtent[];
   readonly #dirtyChunks = new Set<number>();
-  readonly #footprints: readonly number[] = mapPlantSpecies((species) => {
-    return footprintRadius(species.index);
-  });
   readonly #mirror: WorldMirror;
   readonly #touchedBuckets: Set<number>[] = [];
   #bucketOfPlant = new Int32Array(0);
@@ -327,13 +324,13 @@ export class VegetationChunks {
 
     const x = vegetation.x[plant];
     const z = vegetation.z[plant];
-    const species = vegetation.species[plant];
+    const species = plantSpeciesDefinition(vegetation.species[plant]).index;
 
     writePlantLook(vegetation, plant, target, offset + 4);
 
     const scale = target[offset + 4];
-    const height = scale * canonicalHeight(plantSpeciesDefinition(species).index);
-    const footprint = this.#footprints[species] * scale;
+    const height = scale * canonicalHeight(species);
+    const footprint = footprintRadius(species) * scale;
     const y = isMonumentSpecies(species) ? this.#groundAround(x, z, footprint) : this.#groundUnder(x, z, footprint);
 
     target[offset] = x;

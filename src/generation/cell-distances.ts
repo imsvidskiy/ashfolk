@@ -1,48 +1,54 @@
 import type { WorldGrid } from "../world/world-grid.ts";
 
-const DIAGONAL = Math.SQRT2;
-
-export function distancesFromCells(grid: WorldGrid, isSource: (cell: number) => boolean): Float32Array {
-  const size = grid.cellsPerSide;
-  const distances = new Float32Array(grid.cellCount).fill(Number.POSITIVE_INFINITY);
-
-  for (let cell = 0; cell < grid.cellCount; cell += 1) {
-    if (isSource(cell)) {
-      distances[cell] = 0;
-    }
-  }
-
-  function relax(cell: number, column: number, row: number, cost: number): void {
-    if (!grid.contains(column, row)) {
-      return;
-    }
-
-    distances[cell] = Math.min(distances[cell], distances[grid.index(column, row)] + cost);
-  }
+function scanDistances(values: Float32Array, size: number, step: 1 | -1, cost: number): void {
+  const diagonal = cost * Math.SQRT2;
+  let cell = step === 1 ? 0 : values.length - 1;
 
   for (let row = 0; row < size; row += 1) {
     for (let column = 0; column < size; column += 1) {
-      const cell = grid.index(column, row);
+      let value = values[cell];
 
-      relax(cell, column - 1, row, 1);
-      relax(cell, column, row - 1, 1);
-      relax(cell, column - 1, row - 1, DIAGONAL);
-      relax(cell, column + 1, row - 1, DIAGONAL);
+      if (column > 0) {
+        value = Math.min(value, values[cell - step] + cost);
+      }
+
+      if (row > 0) {
+        const previousRowCell = cell - step * size;
+
+        value = Math.min(value, values[previousRowCell] + cost);
+
+        if (column > 0) {
+          value = Math.min(value, values[previousRowCell - step] + diagonal);
+        }
+
+        if (column + 1 < size) {
+          value = Math.min(value, values[previousRowCell + step] + diagonal);
+        }
+      }
+
+      values[cell] = value;
+      cell += step;
     }
   }
+}
 
-  for (let row = size - 1; row >= 0; row -= 1) {
-    for (let column = size - 1; column >= 0; column -= 1) {
-      const cell = grid.index(column, row);
+export function applyDistanceTransform(values: Float32Array, size: number, stepCost: number): void {
+  scanDistances(values, size, 1, stepCost);
+  scanDistances(values, size, -1, stepCost);
+}
 
-      relax(cell, column + 1, row, 1);
-      relax(cell, column, row + 1, 1);
-      relax(cell, column + 1, row + 1, DIAGONAL);
-      relax(cell, column - 1, row + 1, DIAGONAL);
-    }
+export function distancesFromCells(grid: WorldGrid, isSource: (cell: number) => boolean): Float32Array {
+  const distances = new Float32Array(grid.cellCount);
+
+  for (let cell = 0; cell < grid.cellCount; cell += 1) {
+    distances[cell] = isSource(cell) ? 0 : Number.POSITIVE_INFINITY;
   }
 
-  return distances.map((distance) => {
-    return distance * grid.cellSize;
-  });
+  applyDistanceTransform(distances, grid.cellsPerSide, 1);
+
+  for (let cell = 0; cell < grid.cellCount; cell += 1) {
+    distances[cell] *= grid.cellSize;
+  }
+
+  return distances;
 }

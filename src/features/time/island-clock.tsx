@@ -1,13 +1,12 @@
 import { type ChangeEvent, type PointerEvent, useId, useLayoutEffect, useRef } from "react";
 import { useSendCommand } from "../../app/use-engine.ts";
 import { cn } from "../../design/cn.ts";
-import { clockMinutes, formatClock } from "../../design/format.ts";
+import { clockMinutes, formatClockMinutes, MINUTES_PER_DAY } from "../../design/format.ts";
 import { GameIcon } from "../../design/game-icon.tsx";
 import type { GameIconName } from "../../design/game-icon-sources.ts";
 import { useHeldDraft } from "../../design/use-held-draft.ts";
 import type { CalendarView } from "../../simulation/nature/calendar.ts";
 
-const MINUTES_PER_DAY = 24 * 60;
 const MINUTES_PER_PIXEL = 2;
 
 const RING_RADIUS = 21;
@@ -129,7 +128,7 @@ export function IslandClock({ calendar, isCompact = false }: IslandClockProps) {
   );
   const dateId = useId();
   const hours = minute / 60;
-  const clock = formatClock(hours);
+  const clock = formatClockMinutes(minute);
 
   return (
     <div className={cn("flex items-center", isCompact ? "@container min-w-0 flex-1 gap-2" : "gap-3")}>

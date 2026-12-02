@@ -16,6 +16,27 @@ const LAVA_GLOW = 1.4;
 
 export type BurningCells = Pick<SimulationFrame, "burningCells" | "burningIntensity" | "lava">;
 
+function hasFireChanged(previous: BurningCells | null, frame: BurningCells): boolean {
+  if (previous === null) {
+    return frame.burningCells.length > 0;
+  }
+
+  if (frame.burningCells.length !== previous.burningCells.length) {
+    return true;
+  }
+
+  for (let index = 0; index < frame.burningCells.length; index += 1) {
+    if (
+      frame.burningCells[index] !== previous.burningCells[index] ||
+      frame.burningIntensity[index] !== previous.burningIntensity[index]
+    ) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
 function blur(source: Float32Array, target: Float32Array, step: number, resolution: number): void {
   for (let texel = 0; texel < target.length; texel += 1) {
     const along = Math.floor(texel / step) % resolution;
@@ -47,7 +68,6 @@ export class FireGlow {
   readonly #scratch: Float32Array;
   #frame: BurningCells | null = null;
   #lava: LavaView = { cells: new Int32Array(0), heat: new Uint8Array(0) };
-  #litTexels = 0;
 
   constructor(grid: WorldGrid) {
     const resolution = Math.ceil(grid.cellsPerSide / CELLS_PER_TEXEL);
@@ -65,13 +85,21 @@ export class FireGlow {
       return;
     }
 
-    this.#frame = frame;
+    const lava = frame.lava === null ? this.#lava : frame.lava;
+    const hasLavaChanged = lava !== this.#lava && (lava.cells.length > 0 || this.#lava.cells.length > 0);
+    const shouldPaint = hasLavaChanged || hasFireChanged(this.#frame, frame);
 
-    if (frame.lava !== null) {
-      this.#lava = frame.lava;
+    this.#frame = frame;
+    this.#lava = lava;
+
+    if (!shouldPaint) {
+      return;
     }
 
-    if (frame.burningCells.length === 0 && this.#lava.cells.length === 0 && this.#litTexels === 0) {
+    if (frame.burningCells.length === 0 && lava.cells.length === 0) {
+      this.#data.fill(0);
+      this.texture.needsUpdate = true;
+
       return;
     }
 
@@ -116,19 +144,10 @@ export class FireGlow {
   #writeTexture(): void {
     const accumulated = this.#accumulated;
 
-    let litTexels = 0;
-
     for (let texel = 0; texel < accumulated.length; texel += 1) {
-      const byte = Math.round(Math.min(1, accumulated[texel] / FULL_GLOW) * BYTE);
-
-      this.#data[texel] = byte;
-
-      if (byte > 0) {
-        litTexels += 1;
-      }
+      this.#data[texel] = Math.round(Math.min(1, accumulated[texel] / FULL_GLOW) * BYTE);
     }
 
-    this.#litTexels = litTexels;
     this.texture.needsUpdate = true;
   }
 }

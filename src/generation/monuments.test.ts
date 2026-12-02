@@ -9,7 +9,7 @@ import { isWaterCell } from "../world/terrain-sampling.ts";
 import { createTerrainData } from "../world/testing/terrain-fixtures.ts";
 import { WorldGrid } from "../world/world-grid.ts";
 import { planMonuments } from "./monuments.ts";
-import { cellMask, type GeneratedWorld, generateWorld } from "./world-generator.ts";
+import { type GeneratedWorld, generateWorld } from "./world-generator.ts";
 
 const TEST_DIMENSIONS = { cellSize: 40, cellsPerSide: 128 };
 const DRY_REACH = 30;
@@ -91,7 +91,11 @@ describe.each(["round", "square"] as const)("monuments on a %s island", (shape) 
     const { monuments, vegetation } = worldOf(shape);
 
     const grid = new WorldGrid(TEST_DIMENSIONS);
-    const ground = cellMask(grid.cellCount, monuments);
+    const ground = new Set(
+      monuments.flatMap((monument) => {
+        return monument.cells;
+      })
+    );
 
     let stones = 0;
 
@@ -99,7 +103,7 @@ describe.each(["round", "square"] as const)("monuments on a %s island", (shape) 
       const cell = grid.cellAt(vegetation.x[plant], vegetation.z[plant]);
       const isMonument = isMonumentSpecies(vegetation.species[plant]);
 
-      expect(ground[cell] === 1, plantSpeciesDefinition(vegetation.species[plant]).name).toBe(isMonument);
+      expect(ground.has(cell), plantSpeciesDefinition(vegetation.species[plant]).name).toBe(isMonument);
 
       stones += isMonument ? 1 : 0;
     }

@@ -54,12 +54,15 @@ describe("weather section", () => {
     await expect.element(screen.getByText("SW · 225°")).toBeVisible();
   });
 
-  it("rounds the wind direction to the nearest compass point", async () => {
-    showWorld({ weather: createWeather({ windDirection: 350 }) });
+  it("wraps and rounds the wind direction to the nearest compass point", async () => {
+    showWorld({ weather: createWeather({ windDirection: -10.2 }) });
 
     const screen = await render(<WeatherSection />);
+    const direction = screen.getByRole("slider", { name: "Wind from" });
 
     await expect.element(screen.getByText("N · 350°")).toBeVisible();
+    await expect.element(direction).toHaveValue("350");
+    await expect.element(direction).toHaveAttribute("aria-valuetext", "N · 350°");
   });
 
   it("shows the base wind speed and the temperature change", async () => {

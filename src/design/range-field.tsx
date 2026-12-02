@@ -1,41 +1,32 @@
 import { Slider } from "@base-ui/react/slider";
-import { useId } from "react";
+import { useCallback, useId } from "react";
+import type { ParameterUnit } from "../content/parameters.ts";
+import { formatParameterValue } from "./format.ts";
 import { useHeldDraft } from "./use-held-draft.ts";
 
 interface RangeFieldProps {
   readonly description?: string | undefined;
+  readonly format: ParameterUnit | ((value: number) => string);
   readonly label: string;
   readonly maximum: number;
   readonly minimum: number;
   readonly onChange: (value: number) => void;
   readonly step: number;
   readonly value: number;
-  readonly valueText: string;
 }
 
-function useHeldRange(value: number, onChange: (value: number) => void) {
-  const [shown, hold] = useHeldDraft(value);
-
-  function handleChange(next: number): void {
-    hold(next);
-    onChange(next);
-  }
-
-  return { handleChange, shown };
-}
-
-export function RangeField({
-  description,
-  label,
-  maximum,
-  minimum,
-  onChange,
-  step,
-  value,
-  valueText,
-}: RangeFieldProps) {
+export function RangeField({ description, format, label, maximum, minimum, onChange, step, value }: RangeFieldProps) {
   const labelId = useId();
-  const { handleChange, shown } = useHeldRange(value, onChange);
+  const [shown, hold] = useHeldDraft(value);
+  const valueText = typeof format === "function" ? format(shown) : formatParameterValue(shown, format, step);
+
+  const handleChange = useCallback(
+    (next: number) => {
+      hold(next);
+      onChange(next);
+    },
+    [hold, onChange]
+  );
 
   return (
     <div className="flex flex-col gap-1" title={description}>
@@ -62,6 +53,7 @@ export function RangeField({
 
             <Slider.Thumb
               aria-label={label}
+              aria-valuetext={valueText}
               className="shadow-thumb has-focus-visible:ring-dawn bg-paper size-3.5 rounded-full transition-[scale,box-shadow] duration-100 has-focus-visible:ring-4 data-dragging:scale-115 pointer-coarse:size-5"
             />
           </Slider.Track>

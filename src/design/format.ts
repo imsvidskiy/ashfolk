@@ -1,5 +1,7 @@
 import type { ParameterUnit } from "../content/parameters.ts";
 
+export const MINUTES_PER_DAY = 24 * 60;
+
 const LARGEST_DECIMALS = 3;
 
 export function decimalsOf(step: number): number {
@@ -44,11 +46,10 @@ export function formatParameterValue(value: number, unit: ParameterUnit, step = 
 }
 
 export function clockMinutes(hours: number): number {
-  return Math.floor(hours * 60 + 1e-7) % (24 * 60);
+  return Math.floor(hours * 60 + 1e-7) % MINUTES_PER_DAY;
 }
 
-export function formatClock(hours: number): string {
-  const wholeMinutes = clockMinutes(hours);
+export function formatClockMinutes(wholeMinutes: number): string {
   const hour = Math.floor(wholeMinutes / 60);
   const minute = wholeMinutes % 60;
 
