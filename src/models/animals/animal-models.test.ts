@@ -189,6 +189,24 @@ describe.each(ANIMAL_KINDS)("%s model", (kind) => {
   });
 });
 
+describe("hare silhouette", () => {
+  it.each(LEVELS)("joins the muzzle to the back and each paw to its leg at %s detail", (level) => {
+    const [body] = buildAnimalParts("hare", level);
+    const pieces = meshPieces(body);
+    const torso = pieces.find(isTorso);
+    const legs = pieces.filter((piece) => {
+      return piece.minimum[1] < 0.02;
+    });
+
+    expect(torso?.maximum[2]).toBeGreaterThan(0.28);
+    expect(legs).toHaveLength(4);
+
+    for (const leg of legs) {
+      expect(leg.maximum[1]).toBeGreaterThan(0.15);
+    }
+  });
+});
+
 describe("deer antlers", () => {
   function sinksInto(mesh: MeshData, tine: MeshPiece, beams: readonly MeshPiece[]): boolean {
     return tine.vertices.some((vertex) => {

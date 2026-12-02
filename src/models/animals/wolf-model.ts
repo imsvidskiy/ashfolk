@@ -4,16 +4,16 @@ import { segmentsAtLeast, segmentsUpTo } from "../level-of-detail.ts";
 import { MaterialSlot, type MaterialSlotIndex } from "../materials.ts";
 import type { MeshBuilder, SurfacePoint } from "../mesh/mesh-builder.ts";
 import { deformShape, type Shape, transformShape } from "../mesh/shape.ts";
-import { type BodySection, cone, sphere } from "../mesh/shapes.ts";
-import { combine, SIDES, sideMirror, type Triple, transformOf } from "../mesh/transforms.ts";
+import { type BodySection, cone } from "../mesh/shapes.ts";
+import { combine, SIDES, sideMirror, transformOf } from "../mesh/transforms.ts";
 import { type TubePoint, tube } from "../mesh/tubes.ts";
 import { degrees } from "../rig/curves.ts";
 import { rigidStyle } from "../rig/skin-weights.ts";
 import type { AnimalDetail } from "./animal-detail.ts";
 import type { GaitStyle } from "./quadruped-clips.ts";
 import { addLegs, addMuzzleFace, bodyShape, legPath, muzzleShape } from "./quadruped-parts.ts";
-import { bodyStyle, legStyle, neckStyle, tailStyle } from "./quadruped-rigging.ts";
-import { LEG_ENDS, type LegEnd, QuadrupedBone, type QuadrupedFrame } from "./quadruped-skeleton.ts";
+import { bodyStyle, neckStyle, tailStyle } from "./quadruped-rigging.ts";
+import { type LegEnd, QuadrupedBone, type QuadrupedFrame } from "./quadruped-skeleton.ts";
 
 export const WOLF_FRAME: QuadrupedFrame = {
   bodyContacts: [
@@ -73,37 +73,35 @@ const BODY: readonly BodySection[] = [
 
 const LEGS: Readonly<Record<LegEnd, readonly TubePoint[]>> = {
   front: legPath(0.11, [
-    [0.035, 0.84, 0.36, 0.005],
+    [0, 0.86, 0.36, 0.022],
     [0.072, 0.68, 0.355],
     [0.056, 0.56, 0.35],
     [0.044, 0.44, 0.34],
     [0.034, 0.26, 0.36],
     [0.031, 0.14, 0.37],
     [0.033, 0.06, 0.38],
-    [0.022, 0.03, 0.385],
+    [0.034, 0.031, 0.39],
+    [0.028, 0.026, 0.433],
+    [0, 0.021, 0.463],
   ]),
   hind: legPath(0.11, [
-    [0.04, 0.86, -0.48, 0.03],
+    [0, 0.88, -0.48, 0.032],
     [0.085, 0.7, -0.46],
     [0.062, 0.58, -0.42],
     [0.047, 0.48, -0.36],
     [0.04, 0.36, -0.46],
     [0.034, 0.2, -0.56],
     [0.033, 0.06, -0.54],
-    [0.022, 0.03, -0.535],
+    [0.034, 0.031, -0.529],
+    [0.028, 0.026, -0.49],
+    [0, 0.021, -0.454],
   ]),
-};
-
-const PAWS: Readonly<Record<LegEnd, Triple>> = {
-  front: [0.11, 0.026, 0.405],
-  hind: [0.11, 0.026, -0.515],
 };
 
 const BODY_SEAM = 0.08;
 const NECK_SEAM = 0.07;
 const HEAD_SEAM = 0.05;
 const LEG_SEAM = 0.07;
-const PAW_SEAM = 0.04;
 const TAIL_SEAM = 0.05;
 const EAR_SEAM = 0.02;
 const RUFF_SEAM = 0.08;
@@ -134,20 +132,6 @@ function coatSlot(point: SurfacePoint): MaterialSlotIndex {
   const isBelly = y < 0.7 && z > -0.55 && z < 0.45;
 
   return isBelly ? MaterialSlot.CoatLight : MaterialSlot.Coat;
-}
-
-function addPaws(builder: MeshBuilder, detail: AnimalDetail, segments: number): void {
-  const paw = sphere(0.042, segments, segmentsAtLeast(detail, 4, segments - 2));
-
-  for (const side of SIDES) {
-    for (const end of LEG_ENDS) {
-      builder.add(paw, {
-        seam: PAW_SEAM,
-        style: { ...legStyle(WOLF_FRAME, end, side, BLEND), slot: MaterialSlot.Coat },
-        transform: combine(sideMirror(side), transformOf({ position: PAWS[end], scale: [0.88, 0.62, 1.45] })),
-      });
-    }
-  }
 }
 
 function neckShape(detail: AnimalDetail): Shape {
@@ -232,7 +216,6 @@ export function addWolfBody(builder: MeshBuilder, detail: AnimalDetail): void {
     segments: legSegments,
     slot: MaterialSlot.Coat,
   });
-  addPaws(builder, detail, segmentsAtLeast(detail, 5, detail.segments - 4));
   builder.add(tube(TAIL, { hasEndCap: false, radialSegments: segmentsAtLeast(detail, 5, detail.segments - 3) }), {
     seam: TAIL_SEAM,
     style: {
