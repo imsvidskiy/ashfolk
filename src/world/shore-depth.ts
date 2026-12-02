@@ -21,23 +21,28 @@ export function isWet(level: number): boolean {
   return level > PRESENT_LEVEL;
 }
 
-function bankLevel(source: ShoreTerrain, column: number, row: number): number {
-  const { levels, size } = source;
+function waterBeside(source: ShoreTerrain, column: number, row: number) {
+  const { heights, levels, size } = source;
 
   let highestBeside = NO_WATER;
   let highest = NO_WATER;
+  let lowest = Number.POSITIVE_INFINITY;
+  let deepest = 0;
 
   for (let rowOffset = -1; rowOffset <= 1; rowOffset += 1) {
     for (let columnOffset = -1; columnOffset <= 1; columnOffset += 1) {
       const neighborColumn = clamp(column + columnOffset, 0, size - 1);
       const neighborRow = clamp(row + rowOffset, 0, size - 1);
-      const level = levels[neighborRow * size + neighborColumn];
+      const cell = neighborRow * size + neighborColumn;
+      const level = levels[cell];
 
       if (!isWet(level)) {
         continue;
       }
 
       highest = Math.max(highest, level);
+      lowest = Math.min(lowest, level);
+      deepest = Math.max(deepest, level - heights[cell]);
 
       if (Math.abs(rowOffset) + Math.abs(columnOffset) === 1) {
         highestBeside = Math.max(highestBeside, level);
@@ -45,7 +50,10 @@ function bankLevel(source: ShoreTerrain, column: number, row: number): number {
     }
   }
 
-  return isWet(highestBeside) ? highestBeside : highest;
+  return {
+    level: isWet(highestBeside) ? highestBeside : highest,
+    sink: highest > lowest ? Math.max(BANK_SINK, deepest) : BANK_SINK,
+  };
 }
 
 function wetDepth(source: ShoreTerrain, column: number, row: number): number {
@@ -64,18 +72,6 @@ function wetDepth(source: ShoreTerrain, column: number, row: number): number {
   return Math.max(0, levels[cell] - heights[cell]);
 }
 
-function deepestBeside(source: ShoreTerrain, column: number, row: number): number {
-  let deepest = 0;
-
-  for (let rowOffset = -1; rowOffset <= 1; rowOffset += 1) {
-    for (let columnOffset = -1; columnOffset <= 1; columnOffset += 1) {
-      deepest = Math.max(deepest, wetDepth(source, column + columnOffset, row + rowOffset));
-    }
-  }
-
-  return deepest;
-}
-
 function cornerDepth(source: ShoreTerrain, column: number, row: number): number {
   const west = wetDepth(source, column - 1, row);
   const east = wetDepth(source, column + 1, row);
@@ -86,13 +82,15 @@ function cornerDepth(source: ShoreTerrain, column: number, row: number): number 
 }
 
 export function bankDepthAt(source: ShoreTerrain, column: number, row: number, pondDepth: number): number {
-  const bank = bankLevel(source, column, row);
-  if (!isWet(bank)) {
+  const bank = waterBeside(source, column, row);
+
+  if (!isWet(bank.level)) {
     return DRY_DEPTH;
   }
-  const sink = pondDepth === NOT_POND ? Math.max(BANK_SINK, deepestBeside(source, column, row)) : SOFT_SHORE_SINK;
+
+  const sink = pondDepth === NOT_POND ? bank.sink : SOFT_SHORE_SINK;
   const ground = source.heights[row * source.size + column];
-  const bankDepth = Math.min(bank - ground, -sink, pondDepth);
+  const bankDepth = Math.min(bank.level - ground, -sink, pondDepth);
   const corner = cornerDepth(source, column, row);
 
   return corner > 0 ? Math.max(bankDepth, -CORNER_BRIDGE * corner) : bankDepth;

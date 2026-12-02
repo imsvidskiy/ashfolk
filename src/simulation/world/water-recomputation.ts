@@ -1,11 +1,12 @@
-import { refreshCrossings } from "../../generation/crossings.ts";
+import { gradeBridgeApproaches } from "../../generation/bridge-approaches.ts";
+import { planCrossings } from "../../generation/crossings.ts";
 import { NO_CELL, RESHAPED_LAND_HYDROLOGY } from "../../generation/drainage.ts";
 import { computeHydrology } from "../../generation/hydrology.ts";
 import { type CellRegion, regionOfCells } from "../../world/change-tracking.ts";
 import { hasWater, type Lake, NO_WATER } from "../../world/water.ts";
 import { NEIGHBOR_OFFSETS } from "../../world/world-grid.ts";
 import { applySparse, type SparseValues, sparseDifference } from "./sparse-values.ts";
-import type { WorldState } from "./world-state.ts";
+import { NO_BUILDING, type WorldState } from "./world-state.ts";
 
 const QUIET_SECONDS_BEFORE_RECOMPUTE = 0.7;
 const PATCH_MARGIN_CELLS = 2;
@@ -131,6 +132,31 @@ export class WaterRecomputation {
       RESHAPED_LAND_HYDROLOGY
     );
 
+    const riverTerrain = {
+      ...terrain,
+      carving: hydrology.carving,
+      height: carvedHeights,
+      riverStrength: hydrology.riverStrength,
+      waterSurface: hydrology.waterSurface,
+    };
+    const crossings = planCrossings(
+      {
+        bankClearance: this.#world.bridgeBankClearance,
+        grid,
+        isBlocked: (cell) => {
+          return this.#world.isObstructed(cell);
+        },
+        lakeIds: hydrology.lakeIds,
+        terrain: riverTerrain,
+        water: hydrology.features,
+      },
+      this.#world.crossings
+    );
+
+    gradeBridgeApproaches(grid, riverTerrain, crossings, this.#world.bridgeBankClearance, (cell) => {
+      return this.#world.occupancy[cell] !== NO_BUILDING;
+    });
+
     const changedRegion = this.#applyCarving(hydrology.carving, carvedHeights);
     const isSameRaster =
       changedRegion === null &&
@@ -141,19 +167,6 @@ export class WaterRecomputation {
     terrain.riverStrength.set(hydrology.riverStrength);
     this.#filling = this.#startFilling(hydrology.lakeIds, hydrology.features.lakes, previousLevels);
     this.#settleWater();
-
-    const crossings = refreshCrossings(
-      {
-        grid,
-        isBlocked: (cell) => {
-          return this.#world.isObstructed(cell);
-        },
-        lakeIds: hydrology.lakeIds,
-        terrain,
-        water: hydrology.features,
-      },
-      this.#world.crossings
-    );
 
     const hasNewWater =
       !isSameRaster ||

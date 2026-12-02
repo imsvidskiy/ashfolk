@@ -243,7 +243,7 @@ function sectionLengths(sections: readonly LoftSection[]): number[] {
   return lengths;
 }
 
-function loftRing(writer: ShapeWriter, section: LoftSection, along: number, segments: number): Ring {
+function loftRing(writer: ShapeWriter, section: LoftSection, along: number, columns: readonly number[]): Ring {
   const { centerX = 0, centerZ = 0, ripple = noRipple } = section;
 
   if (section.radiusX <= POLE_RADIUS && section.radiusZ <= POLE_RADIUS) {
@@ -252,9 +252,7 @@ function loftRing(writer: ShapeWriter, section: LoftSection, along: number, segm
 
   const ring: number[] = [];
 
-  for (let segment = 0; segment < segments; segment += 1) {
-    const around = segment / segments;
-
+  for (const around of columns) {
     const angle = around * FULL_TURN;
     const scale = ripple(around);
 
@@ -270,7 +268,7 @@ function loftRing(writer: ShapeWriter, section: LoftSection, along: number, segm
   return ring;
 }
 
-export function loft(sections: readonly LoftSection[], segments: number): Shape {
+export function loft(sections: readonly LoftSection[], segments: number, extraColumns: readonly number[] = []): Shape {
   if (sections.length < 2) {
     throw new RangeError("A loft needs at least two sections");
   }
@@ -279,10 +277,21 @@ export function loft(sections: readonly LoftSection[], segments: number): Shape 
   const lengths = sectionLengths(sections);
   const rings: Ring[] = [];
 
+  const columns = Array.from({ length: segments }, (_value, index) => {
+    return index / segments;
+  });
+
+  if (extraColumns.length > 0) {
+    columns.push(...extraColumns);
+    columns.sort((left, right) => {
+      return left - right;
+    });
+  }
+
   const totalLength = totalLengthOf(lengths);
 
   for (const [index, section] of sections.entries()) {
-    rings.push(loftRing(writer, section, lengths[index] / totalLength, segments));
+    rings.push(loftRing(writer, section, lengths[index] / totalLength, columns));
   }
 
   connectRingChain(writer, rings);

@@ -90,7 +90,25 @@ describe("buildShoreField", () => {
     expect(field[(size * size - 1) * SHORE_CHANNELS + ShoreChannel.Reach]).toBe(MAXIMUM_REACH);
   });
 
-  it("puts the shore of deep water halfway to a low bank instead of against it", () => {
+  it("keeps a lake level until its surface meets the bank", () => {
+    const source = createSource();
+    const lakeLevel = 10;
+
+    for (let column = 0; column < SIZE; column += 1) {
+      const lake = RIVER_ROW * SIZE + column;
+
+      source.levels[lake] = lakeLevel;
+      source.heights[lake] = lakeLevel - 6;
+      source.heights[lake - SIZE] = lakeLevel + 1;
+    }
+
+    const field = build(source);
+
+    expect(valueAt(field, 3, RIVER_ROW, ShoreChannel.Depth)).toBe(6);
+    expect(valueAt(field, 3, RIVER_ROW - 1, ShoreChannel.Depth)).toBe(-1);
+  });
+
+  it("puts the shore of a deep flowing channel halfway to a low bank", () => {
     const source = createSource();
 
     for (let column = 0; column < SIZE; column += 1) {

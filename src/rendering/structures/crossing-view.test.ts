@@ -55,7 +55,7 @@ describe("crossing view", () => {
     expect(mesh.castShadow).toBe(true);
     mesh.geometry.computeBoundingBox();
     expect(mesh.geometry.boundingBox.min.y).toBeLessThan(GROUND);
-    expect(mesh.geometry.boundingBox.max.y).toBeGreaterThan(GROUND + RIVER_DEPTH);
+    expect(mesh.geometry.boundingBox.max.y).toBeCloseTo(mirror.crossings[0].spanDeck);
     const closeVertices = mesh.geometry.getAttribute("position").count;
 
     viewFrom(800);

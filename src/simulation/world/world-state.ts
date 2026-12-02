@@ -148,6 +148,7 @@ function createSurfaceFields(cellCount: number, ground: Uint8Array): SurfaceFiel
 }
 
 export class WorldState {
+  readonly bridgeBankClearance: number;
   readonly canopyFuel: Float32Array;
   readonly cropCodes: Uint8Array;
   readonly disturbedDay: Float32Array;
@@ -178,14 +179,17 @@ export class WorldState {
   waterVersion = 0;
   readonly #generatedTerrain: GeneratedTerrain;
   readonly #lowestHeight: number;
+  readonly #shrubDensity: number;
   #crossingIndex: CrossingIndex;
   #hasSuddenHeightEdit = false;
 
   constructor(generated: GeneratedWorld) {
+    this.bridgeBankClearance = generated.bridgeBankClearance;
     this.generationFingerprint = generationFingerprint(generated);
     this.legacyFingerprint = generated.legacyFingerprint;
     this.grid = new WorldGrid(generated.dimensions);
     this.seed = generated.seed;
+    this.#shrubDensity = generated.shrubDensity;
     this.shape = generated.shape;
     this.terrain = generated.terrain;
     this.#generatedTerrain = copyTerrain(generated.terrain);
@@ -377,7 +381,7 @@ export class WorldState {
       return false;
     }
 
-    return canGrowWild(this.terrain, this.grid, cell, species);
+    return canGrowWild(this.terrain, this.grid, cell, species, this.#shrubDensity);
   }
 
   isTrodden(cell: number): boolean {

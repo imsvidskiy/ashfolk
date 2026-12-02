@@ -1,13 +1,13 @@
 import type { RenderTarget } from "three/webgpu";
 import { expect, it as test, vi } from "vitest";
-import { Ground } from "../../content/grounds.ts";
+import { GROUNDS, Ground } from "../../content/grounds.ts";
 import { GROUND_CHANNELS, GroundChannel } from "../../world/agent-buffers.ts";
 import { createGraphics } from "../create-graphics.ts";
 import { RENDER_QUALITY } from "../render-quality.ts";
 import { createVegetatedMirror } from "../testing/vegetated-mirror.ts";
 import { GroundAlbedo } from "./ground-albedo.ts";
 
-test("repaints the dirty rows and their farm neighbors while preserving the rest of the island", async () => {
+test("blends ground and grass cover across boundaries and repaints changed rows and their neighbors", async () => {
   const mirror = createVegetatedMirror();
   const { cellsPerSide } = mirror.grid;
   const { renderer } = await createGraphics(document.createElement("canvas"), RENDER_QUALITY.low);
@@ -42,8 +42,44 @@ test("repaints the dirty rows and their farm neighbors while preserving the rest
       paintCell(10, row, Ground.Farm);
     }
 
+    const boundary = cellsPerSide / 2;
+    const bandHeight = 3;
+
+    for (const { index } of GROUNDS) {
+      for (let row = index * bandHeight; row < (index + 1) * bandHeight; row += 1) {
+        for (let column = boundary; column < cellsPerSide; column += 1) {
+          paintCell(column, row, index);
+        }
+      }
+    }
+
     local.paint(renderer, 0.2, []);
     const initial = await pixels(local);
+
+    for (const { index, name } of GROUNDS) {
+      if (index === Ground.Farm) {
+        continue;
+      }
+
+      const row = index * bandHeight + 1;
+      for (let channel = 0; channel < 4; channel += 1) {
+        const pixel = (row * cellsPerSide + boundary) * 4 + channel;
+        const meadow = initial[pixel - 8];
+        const interior = initial[pixel + 4];
+        const change = interior - meadow;
+
+        if (Math.abs(change) <= 12) {
+          continue;
+        }
+
+        const outside = (initial[pixel - 4] - meadow) / change;
+        const inside = (initial[pixel] - meadow) / change;
+
+        expect(outside, name).toBeGreaterThan(0);
+        expect(outside, name).toBeLessThan(inside);
+        expect(inside, name).toBeLessThan(1);
+      }
+    }
 
     paintCell(10, 16, Ground.Snow);
     local.groundChanged();

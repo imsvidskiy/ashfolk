@@ -2,7 +2,6 @@ import { clamp, lerp, smoothstep } from "../shared/math.ts";
 import type { WorldGrid } from "./world-grid.ts";
 
 export const FOOTBRIDGE_HALF_WIDTH = 0.85;
-const FOOTBRIDGE_RAMP_LENGTH = 3;
 const STEP_OFF = 0.6;
 const CELL_SAMPLE_SPACING = 0.5;
 const CELL_SAMPLES_ACROSS = 5;
@@ -87,10 +86,6 @@ export function crossingBanks(crossing: Crossing): readonly [Point, Point] {
   return [pointOnCrossing(crossing, deckStart(crossing), 0), pointOnCrossing(crossing, deckEnd(crossing), 0)];
 }
 
-export function footbridgeRampLength(length: number): number {
-  return Math.min(FOOTBRIDGE_RAMP_LENGTH, length / 3);
-}
-
 export function isOnCrossing(crossing: Crossing, x: number, z: number, margin = 0): boolean {
   const { across, along } = crossingPointOf(crossing, x, z);
 
@@ -102,16 +97,12 @@ export function isOnCrossing(crossing: Crossing, x: number, z: number, margin = 
 }
 
 export function deckHeightAt(crossing: Crossing, along: number): number {
-  const length = spanLength(crossing);
-  const fromStart = along + crossing.startExtension;
-  const toEnd = length + crossing.endExtension - along;
-  const ramp = footbridgeRampLength(length + crossing.startExtension + crossing.endExtension);
+  const start = deckStart(crossing);
+  const length = Math.max(SHORTEST_SPAN, deckEnd(crossing) - start);
+  const fraction = clamp((along - start) / length, 0, 1);
+  const crown = crossing.spanDeck - (crossing.startDeck + crossing.endDeck) / 2;
 
-  if (fromStart < ramp) {
-    return lerp(crossing.startDeck, crossing.spanDeck, clamp(fromStart / ramp, 0, 1));
-  }
-
-  return lerp(crossing.endDeck, crossing.spanDeck, clamp(toEnd / ramp, 0, 1));
+  return lerp(crossing.startDeck, crossing.endDeck, fraction) + 4 * fraction * (1 - fraction) * crown;
 }
 
 export function footingOn(crossing: Crossing, x: number, z: number, ground: number): number {

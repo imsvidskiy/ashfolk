@@ -44,6 +44,12 @@ export const PLANTING_SLOTS = BIOMES.map(({ index }) => {
   return slots;
 });
 
+interface PlantingOptions {
+  readonly legacy?: LegacyVegetation | undefined;
+  readonly reserved: Uint8Array;
+  readonly shrubDensity: number;
+}
+
 function skipPlacement(random: RandomSource): void {
   for (let draw = 0; draw < DRAWS_PER_PLACEMENT; draw += 1) {
     random.next();
@@ -116,7 +122,7 @@ function plantWildBerries(
   grid: WorldGrid,
   terrain: TerrainData,
   seed: number,
-  reserved: Uint8Array
+  { reserved, shrubDensity }: PlantingOptions
 ): void {
   const berries = createRandom(seed * 3 + 3);
 
@@ -140,7 +146,7 @@ function plantWildBerries(
 
       const plant = sow(rule, berries, grid, cell);
 
-      if (hasRoomToGrow(terrain, grid, plant.x, plant.z, plant.species)) {
+      if (hasRoomToGrow(terrain, grid, plant.x, plant.z, plant.species, shrubDensity)) {
         store.add(plant);
       }
     }
@@ -152,9 +158,9 @@ export function plantInitialVegetation(
   grid: WorldGrid,
   terrain: TerrainData,
   seed: number,
-  reserved: Uint8Array = new Uint8Array(grid.cellCount),
-  legacy?: LegacyVegetation
+  options: PlantingOptions = { reserved: new Uint8Array(grid.cellCount), shrubDensity: 1 }
 ): void {
+  const { legacy, reserved, shrubDensity } = options;
   const random = createRandom(seed * 3 + 1);
 
   function retirePlacement(rule: number, biome: BiomeIndex, cell: number): void {
@@ -170,7 +176,7 @@ export function plantInitialVegetation(
   }
 
   function plantWhereRoom(plant: PlantPlacement, cell: number): void {
-    if (reserved[cell] !== 0 || !hasRoomToGrow(terrain, grid, plant.x, plant.z, plant.species)) {
+    if (reserved[cell] !== 0 || !hasRoomToGrow(terrain, grid, plant.x, plant.z, plant.species, shrubDensity)) {
       return;
     }
 
@@ -206,5 +212,5 @@ export function plantInitialVegetation(
     legacy?.recordSandstone(biome, cell, store.count);
   }
 
-  plantWildBerries(store, grid, terrain, seed, reserved);
+  plantWildBerries(store, grid, terrain, seed, options);
 }

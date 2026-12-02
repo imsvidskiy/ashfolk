@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Ground, groundDefinition } from "../../content/grounds.ts";
 import { PlantSpecies, plantSpeciesDefinition } from "../../content/plants.ts";
+import { deckHeightAt } from "../../world/crossings.ts";
 import { NO_PLANT } from "../../world/vegetation-store.ts";
 import type { Spring } from "../../world/water.ts";
 import { WorldGrid } from "../../world/world-grid.ts";
@@ -245,13 +246,22 @@ describe("world state", () => {
 
       expect(loaded.occupancy[loaded.grid.cellAt(0, 0)]).toBe(NO_BUILDING);
       expect(loaded.occupancy[loaded.grid.cellAt(24, 0)]).toBe(CROSSING_GROUND);
-      expect(loaded.crossingAt(0, 0)).toMatchObject({
+      const [refitted] = loaded.crossings;
+
+      expect(loaded.crossingAt(0, 0)).toBe(refitted);
+      expect(refitted).toMatchObject({
         ...bridge,
         endExtension: expect.any(Number),
         id: 3,
         seed: 0.73,
+        spanDeck: expect.any(Number),
         startExtension: expect.any(Number),
       });
+      for (let x = -19.5; x < 20; x += 0.5) {
+        expect(deckHeightAt(refitted, x - refitted.startX)).toBeGreaterThan(
+          loaded.terrain.waterSurface[loaded.grid.cellAt(x, 0)]
+        );
+      }
       expect(loaded.generationFingerprint).toBe(world.generationFingerprint);
       const resaved = loaded.snapshot();
       expect(resaved.crossings).toEqual(loaded.crossings);

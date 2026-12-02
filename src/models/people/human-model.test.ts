@@ -4,6 +4,7 @@ import { WEAPON_KINDS } from "../../content/weapons.ts";
 import { CARRIED_ITEMS, type CarriedItem, PERSON_POSES, type PersonPose } from "../../world/agent-poses.ts";
 import { MaterialSlot } from "../materials.ts";
 import { type MeshData, mergeMeshes, triangleCount, VERTEX_CHANNELS } from "../mesh/mesh-data.ts";
+import { outermostHit } from "../mesh/surface-probe.ts";
 import { Pose } from "../rig/pose.ts";
 import { SkeletonPoser } from "../rig/skeleton-poser.ts";
 import { meshProblems, openEdgeCount, thinnestPiece, verticesWhere } from "../testing/mesh-checks.ts";
@@ -18,6 +19,7 @@ import {
 import { posedMesh } from "../testing/moved-mesh.ts";
 import { humanPartsMesh, TRIBE } from "../testing/posed-human.ts";
 import { type PersonAppearance, personAppearance } from "./appearance.ts";
+import { headShape } from "./human-anatomy.ts";
 import { applyHumanClip } from "./human-clips.ts";
 import { HUMAN_DETAILS } from "./human-detail.ts";
 import {
@@ -149,6 +151,19 @@ describe("human model", () => {
     expect(body.bounds.minimum[1]).toBeCloseTo(0, 1);
     expect(body.bounds.maximum[1]).toBeGreaterThan(1.7);
     expect(body.bounds.maximum[1]).toBeLessThan(1.8);
+  });
+
+  it.each([HUMAN_DETAILS.high, HUMAN_DETAILS.low])("shapes the nose into the face at $headSegments sides", (detail) => {
+    const head = headShape(detail);
+    const forward = new Vector3(0, 0, 1);
+
+    const tip = outermostHit(head, new Vector3(0, 1.598, 0), forward);
+    const cheek = outermostHit(head, new Vector3(0.024, 1.598, 0), forward);
+    const bridge = outermostHit(head, new Vector3(0, 1.632, 0), forward);
+
+    expect(tip?.point.z).toBeGreaterThan(0.125);
+    expect(cheek?.point.z).toBeLessThan(0.113);
+    expect(bridge?.point.z).toBeLessThan(0.12);
   });
 
   it("closes the body so no hole opens at a shoulder or a joint", () => {

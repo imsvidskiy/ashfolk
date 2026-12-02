@@ -36,9 +36,9 @@ describe("world status", () => {
 
     const screen = await render(<WorldStatus />);
     const clock = screen.getByRole("slider", { name: "Island clock" });
-    const { left, top } = clock.element().getBoundingClientRect();
-    const x = Math.round(left + 38);
-    const y = Math.round(top + 10);
+    const { left, top, height } = screen.getByText("00:15").element().getBoundingClientRect();
+    const x = Math.ceil(left) + 1;
+    const y = Math.round(top + height / 2);
 
     await userEvent.pointer([{ coords: { x, y }, keys: "[MouseLeft]" }]);
 
@@ -57,6 +57,35 @@ describe("world status", () => {
     await expect.element(clock).toHaveAttribute("aria-valuetext", "00:45");
   });
 
+  it.each([
+    { Clock: WorldStatus, layout: "full" },
+    { Clock: CompactClock, layout: "compact" },
+  ])("ignores drags from the date and beside the digits in the $layout clock", async ({ Clock }) => {
+    const { send } = await startTestEngine();
+
+    showWorld({ calendar: createCalendar({ hours: 10 }), isPaused: true });
+
+    const screen = await render(<Clock />);
+    const time = screen.getByText("10:00").element().getBoundingClientRect();
+    const date = screen.getByText("Day 1", { exact: false }).element().getBoundingClientRect();
+    const x = Math.ceil(time.left) + 1;
+    const y = Math.round(time.top + time.height / 2);
+
+    const besideTime = { x: Math.floor(date.right) - 1, y };
+    const onDate = { x: Math.round(date.left + date.width / 2), y: Math.round(date.top + date.height / 2) };
+
+    await userEvent.pointer([
+      { coords: besideTime, keys: "[MouseLeft>]" },
+      { coords: { x, y } },
+      "[/MouseLeft]",
+      { coords: onDate, keys: "[MouseLeft>]" },
+      { coords: { x, y } },
+      "[/MouseLeft]",
+    ]);
+
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it("continues from the visible time when the clock advances during a drag", async () => {
     const { send } = await startTestEngine();
 
@@ -64,9 +93,9 @@ describe("world status", () => {
 
     const screen = await render(<WorldStatus />);
     const clock = screen.getByRole("slider", { name: "Island clock" });
-    const { left, top } = clock.element().getBoundingClientRect();
-    const x = Math.round(left + 38);
-    const y = Math.round(top + 10);
+    const { left, top, width, height } = screen.getByText("10:00").element().getBoundingClientRect();
+    const x = Math.round(left + width / 2);
+    const y = Math.round(top + height / 2);
 
     await userEvent.pointer([{ coords: { x, y }, keys: "[MouseLeft>]" }, { coords: { x: x + 10, y } }]);
     showWorld({ calendar: createCalendar({ hours: 12 }) });

@@ -108,7 +108,7 @@ const BLEND = 0.2;
 
 const LEGS: Readonly<Record<LegEnd, readonly TubePoint[]>> = {
   front: legPath(0.45, [
-    [0.24, 2.25, 0.6],
+    [0, 2.4, 0.6, 0.12],
     [0.37, 1.7, 0.6],
     [0.32, 1.25, 0.6],
     [0.27, 0.6, 0.63],
@@ -116,7 +116,7 @@ const LEGS: Readonly<Record<LegEnd, readonly TubePoint[]>> = {
     [0.3, 0, 0.66],
   ]),
   hind: legPath(0.48, [
-    [0.26, 2.15, -0.98],
+    [0, 2.33, -0.98, 0.12],
     [0.38, 1.66, -0.93],
     [0.31, 1.2, -0.86],
     [0.26, 0.6, -1],

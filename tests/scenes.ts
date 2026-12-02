@@ -77,6 +77,10 @@ export const SCENES: readonly Scene[] = [
     query: "seed=7&shape=round&quality=high&paused=1&hours=11&camera=-320,-2212,375,0.74,0.52",
   },
   {
+    name: "lake-bank-contact",
+    query: "seed=7&shape=round&quality=high&paused=1&hours=11&camera=-410,-415,22,0.2,-0.82",
+  },
+  {
     name: "lake-shore-swash",
     query: "seed=7&shape=round&quality=high&paused=1&hours=11&camera=-375,-2140,75,0.78,0.52",
   },
@@ -98,11 +102,15 @@ export const SCENES: readonly Scene[] = [
   },
   {
     name: "narrow-river-footbridge",
-    query: "seed=7&shape=round&quality=high&paused=1&hours=11&camera=-482.6,1885.6,38,0.58,-0.3",
+    query: "seed=7&shape=round&quality=high&paused=1&hours=11&camera=-435.2,1725.2,65,0.64,0.39",
   },
   {
     name: "timber-footbridge",
-    query: "seed=7&shape=round&quality=high&paused=1&hours=11&camera=224.9,1817.7,50,0.58,-0.3",
+    query: "seed=7&shape=round&quality=high&paused=1&hours=11&camera=150.1,1675.5,90,0.64,1.23",
+  },
+  {
+    name: "bridge-bank-profile",
+    query: "seed=7&shape=round&quality=high&paused=1&hours=11&camera=150.1,1675.5,87,0.32,0.44",
   },
   {
     name: "far-rivers",

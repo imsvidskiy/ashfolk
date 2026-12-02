@@ -41,7 +41,10 @@ describe("crossings", () => {
     expect(footingOn(BRIDGE, 0, 10, 97)).toBeCloseTo(BRIDGE.spanDeck);
     expect(footingOn(BRIDGE, -30, 10, 100)).toBeCloseTo(BRIDGE.startDeck);
     expect(footingOn(BRIDGE, 30, 10, 100)).toBeCloseTo(BRIDGE.endDeck);
-    expect(footingOn(BRIDGE, -28.5, 10, 100)).toBeCloseTo((BRIDGE.startDeck + BRIDGE.spanDeck) / 2);
+    const quarter = footingOn(BRIDGE, -15, 10, 100);
+
+    expect(quarter).toBeCloseTo(BRIDGE.startDeck + (BRIDGE.spanDeck - BRIDGE.startDeck) * 0.75);
+    expect(footingOn(BRIDGE, 15, 10, 100)).toBeCloseTo(quarter);
     expect(footingOn(BRIDGE, 0, 12, 97)).toBeCloseTo(97);
   });
 

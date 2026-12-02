@@ -79,7 +79,7 @@ const BODY: readonly BodySection[] = [
 
 const LEGS: Readonly<Record<LegEnd, readonly TubePoint[]>> = {
   front: legPath(0.125, [
-    [0.045, 0.88, 0.32, 0.01],
+    [0, 0.91, 0.32, 0.027],
     [0.09, 0.72, 0.315],
     [0.07, 0.6, 0.31],
     [0.058, 0.5, 0.3],
@@ -90,7 +90,7 @@ const LEGS: Readonly<Record<LegEnd, readonly TubePoint[]>> = {
     [0.044, 0, 0.35],
   ]),
   hind: legPath(0.125, [
-    [0.05, 0.9, -0.44, 0.01],
+    [0, 0.93, -0.44, 0.034],
     [0.112, 0.72, -0.4],
     [0.085, 0.6, -0.34],
     [0.065, 0.52, -0.3],

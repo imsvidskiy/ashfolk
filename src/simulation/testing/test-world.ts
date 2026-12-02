@@ -2,6 +2,7 @@ import { Biome, type BiomeIndex } from "../../content/biomes.ts";
 import type { DepositKind } from "../../content/deposits.ts";
 import { Ground, type GroundIndex } from "../../content/grounds.ts";
 import { type PlantSpeciesIndex, plantSpeciesDefinition } from "../../content/plants.ts";
+import { BRIDGE_BANK_CLEARANCE } from "../../generation/generation-options.ts";
 import { plantInitialVegetation } from "../../generation/vegetation.ts";
 import type { GeneratedWorld } from "../../generation/world-generator.ts";
 import type { Crossing } from "../../world/crossings.ts";
@@ -55,12 +56,14 @@ export function createTestGeneratedWorld(overrides: Partial<TestWorldOptions>): 
   terrain.waterSurface.fill(NO_WATER);
 
   return {
+    bridgeBankClearance: BRIDGE_BANK_CLEARANCE,
     crossings: options.crossings,
     deposits: options.deposits,
     dimensions: options.dimensions,
     monuments: options.monuments,
     seed: 1,
     shape: "square",
+    shrubDensity: 1,
     terrain,
     vegetation: new VegetationStore(grid, grid.cellCount * 2),
     water: { lakes: [], rivers: [], springs: [], waterfalls: [] },

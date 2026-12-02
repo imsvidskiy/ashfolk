@@ -25,7 +25,7 @@ function passagesWithRiver(river: Passage): Passage[] {
 
 describe("bank regions", () => {
   it("part the land a river cuts in two", () => {
-    const regions = new BankRegions(grid, passagesWithRiver(Passage.Blocked), []);
+    const regions = new BankRegions(grid, passagesWithRiver(Passage.Blocked));
 
     expect(regions.isGround(LEFT)).toBe(true);
     expect(regions.isGround(grid.cellAt(-5, 0))).toBe(false);
@@ -44,24 +44,24 @@ describe("bank regions", () => {
     const north = grid.index(7, 7);
     const south = grid.index(8, 8);
 
-    expect(new BankRegions(grid, passages, []).separates(north, south)).toBe(true);
+    expect(new BankRegions(grid, passages).separates(north, south)).toBe(true);
 
     passages[grid.index(7, 8)] = Passage.Ground;
 
-    expect(new BankRegions(grid, passages, []).separates(north, south)).toBe(false);
+    expect(new BankRegions(grid, passages).separates(north, south)).toBe(false);
   });
 
   it("join the two banks across a crossing", () => {
-    const regions = new BankRegions(grid, passagesWithRiver(Passage.Blocked), []);
+    const regions = new BankRegions(grid, passagesWithRiver(Passage.Blocked));
 
     regions.join(BRIDGE);
 
     expect(regions.separates(LEFT, RIGHT)).toBe(false);
-    expect(new BankRegions(grid, passagesWithRiver(Passage.Blocked), [BRIDGE]).wouldJoin(BRIDGE)).toBe(false);
+    expect(regions.wouldJoin(BRIDGE)).toBe(false);
   });
 
   it("join the two banks of a brook that can be hopped", () => {
-    const regions = new BankRegions(grid, passagesWithRiver(Passage.Brook), []);
+    const regions = new BankRegions(grid, passagesWithRiver(Passage.Brook));
 
     expect(regions.separates(LEFT, RIGHT)).toBe(false);
   });

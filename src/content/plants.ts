@@ -397,13 +397,15 @@ export function isMonumentSpecies(index: number): boolean {
   return plantSpeciesDefinition(index).form === "monument";
 }
 
-export function woodlandShare(index: number, woodland: number): number {
+export function woodlandShare(index: number, woodland: number, shrubDensity = 1): number {
   if (isTreeSpecies(index)) {
     return woodland;
   }
 
   if (isShrubSpecies(index)) {
-    return lerp(UNDERGROWTH_IN_CLEARINGS, 1, woodland);
+    const density = plantSpeciesDefinition(index).form === "shrub" ? shrubDensity : 1;
+
+    return lerp(UNDERGROWTH_IN_CLEARINGS, 1, woodland) * density;
   }
 
   return 1;
