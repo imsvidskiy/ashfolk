@@ -1,9 +1,9 @@
+import { lerp } from "../shared/math.ts";
 import {
   type Crossing,
   type CrossingSpan,
   crossingLength,
   FOOTBRIDGE_HALF_WIDTH,
-  footbridgeRampLength,
   pointOnCrossing,
 } from "./crossings.ts";
 import { type ShoreTerrain, sampleRiverShore } from "./shore-depth.ts";
@@ -13,6 +13,7 @@ import type { WorldGrid } from "./world-grid.ts";
 export const PLANK_THICKNESS = 0.16;
 const WATER_CLEARANCE = 0.85;
 
+const BANK_OVERLAP = 3;
 const SHORE_MARGIN = 0.45;
 const BANK_STEP = 0.5;
 const DECK_SIDES = [-FOOTBRIDGE_HALF_WIDTH, 0, FOOTBRIDGE_HALF_WIDTH] as const;
@@ -26,7 +27,7 @@ function bankExtension(
   canLand: BankCheck
 ): number {
   const length = crossingLength(span);
-  const inner = (sign < 0 ? 0 : length) - sign * footbridgeRampLength(length);
+  const inner = (sign < 0 ? 0 : length) - sign * Math.min(BANK_OVERLAP, length / 3);
   const limit = grid.cellSize * 2;
 
   for (let extension = 0; extension <= limit; extension += BANK_STEP) {
@@ -87,7 +88,28 @@ export function fitFootbridge(
 
   const startDeck = landingHeight(start.x, start.z);
   const endDeck = landingHeight(end.x, end.z);
-  const spanDeck = Math.max(startDeck, endDeck, waterLevel + WATER_CLEARANCE);
+  const middle = (startDeck + endDeck) / 2;
+  const fullLength = length + startExtension + endExtension;
+  let crown = 0;
+
+  for (let along = 0; along <= length; along += BANK_STEP) {
+    const { x, z } = pointOnCrossing(span, along, 0);
+    const cell = grid.cellAt(x, z);
+
+    if (cell < 0 || !isWaterCell(terrain, cell)) {
+      continue;
+    }
+
+    const fraction = (along + startExtension) / fullLength;
+    const arch = 4 * fraction * (1 - fraction);
+    if (arch > 0) {
+      const clearance = PLANK_THICKNESS + arch * (WATER_CLEARANCE - PLANK_THICKNESS);
+      const rise = terrain.waterSurface[cell] + clearance - lerp(startDeck, endDeck, fraction);
+      crown = Math.max(crown, rise / arch);
+    }
+  }
+
+  const spanDeck = middle + crown;
 
   return { ...span, endDeck, endExtension, kind: "footbridge", spanDeck, startDeck, startExtension };
 }

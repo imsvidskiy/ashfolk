@@ -10,7 +10,7 @@ export class BankRegions {
   readonly #parent: Int32Array;
   readonly #size: Int32Array;
 
-  constructor(grid: WorldGrid, passages: readonly Passage[], crossings: readonly CrossingSpan[]) {
+  constructor(grid: WorldGrid, passages: readonly Passage[]) {
     function passageOf(cell: number): Passage {
       return passages[cell];
     }
@@ -42,14 +42,14 @@ export class BankRegions {
         this.#union(cell, target);
       }
     }
-
-    for (const crossing of crossings) {
-      this.join(crossing);
-    }
   }
 
   isGround(cell: number): boolean {
     return cell >= 0 && this.#isGround[cell] === 1;
+  }
+
+  hasWideBank(cell: number): boolean {
+    return this.isGround(cell) && this.#size[this.#find(cell)] >= SMALLEST_LINKED_REGION;
   }
 
   separates(first: number, second: number): boolean {

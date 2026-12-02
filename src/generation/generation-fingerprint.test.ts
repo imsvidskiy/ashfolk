@@ -9,6 +9,8 @@ const ORIGINAL_OPTIONS: GenerationOptions = {
   shape: "round",
 };
 
+const ROUNDED_OPTIONS: GenerationOptions = { ...ORIGINAL_OPTIONS, slopeRounding: 0.55 };
+
 const OPTIONS = { ...DEFAULT_GENERATION_OPTIONS, dimensions: ORIGINAL_OPTIONS.dimensions };
 
 function replacedFirst<T>(items: readonly T[], change: (item: T) => T): T[] {
@@ -36,8 +38,13 @@ describe("generation fingerprints", () => {
   }, 60_000);
 
   it("keeps the fingerprints of known islands until generation is meant to change", () => {
-    expect(generationFingerprint(world)).toBe(2_752_448_331);
-    expect(generationFingerprint(generateWorld(7, { ...OPTIONS, shape: "square" }))).toBe(1_606_742_984);
+    expect(generationFingerprint(world)).toBe(3_828_136_273);
+    expect(generationFingerprint(generateWorld(7, { ...OPTIONS, shape: "square" }))).toBe(2_017_010_289);
+  }, 60_000);
+
+  it("recreates saved islands with their previous hillsides, shrubs and bridge sites", () => {
+    expect(generationFingerprint(generateWorld(7, ROUNDED_OPTIONS))).toBe(2_752_448_331);
+    expect(generationFingerprint(generateWorld(7, { ...ROUNDED_OPTIONS, shape: "square" }))).toBe(1_606_742_984);
   }, 60_000);
 
   it("regenerates the original slopes when the saved request predates rounding", () => {

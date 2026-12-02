@@ -76,20 +76,39 @@ export function canStandOn(terrain: FootingTerrain, grid: WorldGrid, cell: numbe
   return isOpenGround(terrain, grid, cell) && slopeAt(terrain.height, grid, cell) <= steepestSlope;
 }
 
-export function admitsWildPlant(terrain: WildTerrain, grid: WorldGrid, cell: number, species: number): boolean {
-  const share = woodlandShare(species, terrain.woodland[cell]);
+export function admitsWildPlant(
+  terrain: WildTerrain,
+  grid: WorldGrid,
+  cell: number,
+  species: number,
+  shrubDensity = 1
+): boolean {
+  const share = woodlandShare(species, terrain.woodland[cell], shrubDensity);
 
   return hashToUnit(grid.columnOf(cell), grid.rowOf(cell), STAND_SALT) < share;
 }
 
-export function canGrowWild(terrain: WildTerrain, grid: WorldGrid, cell: number, species: number): boolean {
+export function canGrowWild(
+  terrain: WildTerrain,
+  grid: WorldGrid,
+  cell: number,
+  species: number,
+  shrubDensity = 1
+): boolean {
   const { steepestSlope } = plantSpeciesDefinition(species);
 
-  return canStandOn(terrain, grid, cell, steepestSlope) && admitsWildPlant(terrain, grid, cell, species);
+  return canStandOn(terrain, grid, cell, steepestSlope) && admitsWildPlant(terrain, grid, cell, species, shrubDensity);
 }
 
-export function hasRoomToGrow(terrain: WildTerrain, grid: WorldGrid, x: number, z: number, species: number): boolean {
+export function hasRoomToGrow(
+  terrain: WildTerrain,
+  grid: WorldGrid,
+  x: number,
+  z: number,
+  species: number,
+  shrubDensity = 1
+): boolean {
   const cell = grid.cellAt(x, z);
 
-  return canGrowWild(terrain, grid, cell, species) && hasRoomFromCoast(terrain.coastDistance, grid, x, z);
+  return canGrowWild(terrain, grid, cell, species, shrubDensity) && hasRoomFromCoast(terrain.coastDistance, grid, x, z);
 }

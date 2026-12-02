@@ -9,16 +9,20 @@ import {
   crossingDirection,
   crossingLength,
   crossingMiddle,
+  deckHeightAt,
+  FOOTBRIDGE_HALF_WIDTH,
   type Point,
   pointOnCrossing,
 } from "../world/crossings.ts";
 import { fitFootbridge } from "../world/footbridge.ts";
 import { isWalkableGround, slopeAt } from "../world/footing.ts";
-import { isWaterCell, sampleHeight } from "../world/terrain-sampling.ts";
+import { sampleRiverShore } from "../world/shore-depth.ts";
+import { isWaterCell, sampleHeight, touchesWaterCell } from "../world/terrain-sampling.ts";
 import type { WaterFeatures } from "../world/water.ts";
 import type { WorldGrid } from "../world/world-grid.ts";
 import { BankRegions } from "./bank-regions.ts";
 import { isNearLake, NO_CELL } from "./drainage.ts";
+import { BRIDGE_BANK_CLEARANCE } from "./generation-options.ts";
 import { RiverCourse } from "./river-course.ts";
 
 const SHORTEST_RIVER = 220;
@@ -45,6 +49,8 @@ const WIDEST_HALF_SPAN = 30;
 const LANDING_LENGTH = 3;
 const APPROACH_LENGTH = 7;
 const BANK_SUPPORT_REACH = 4.5;
+const MAX_APPROACH_SLOPE = 0.45;
+const MAX_DECK_PITCH = 0.28;
 
 const WATERFALL_CLEARANCE = 120;
 const LAKE_CLEARANCE = 30;
@@ -90,6 +96,7 @@ interface CrossingTerrain {
 }
 
 interface CrossingSurvey {
+  readonly bankClearance?: number;
   readonly grid: WorldGrid;
   readonly isBlocked: (cell: number) => boolean;
   readonly lakeIds: Int32Array;
@@ -133,8 +140,8 @@ interface Site {
 
 interface Candidate {
   readonly along: number;
+  readonly crossing: Crossing;
   readonly score: number;
-  readonly span: CrossingSpan;
 }
 
 interface Stretch {
@@ -402,6 +409,68 @@ function fitFootbridgeAt(survey: CrossingSurvey, span: CrossingSpan): Crossing {
   });
 }
 
+function hasSoundApproaches(survey: CrossingSurvey, crossing: Crossing, regions: BankRegions): boolean {
+  const { bankClearance = BRIDGE_BANK_CLEARANCE, grid, terrain } = survey;
+
+  if (bankClearance === 0) {
+    return true;
+  }
+
+  const from = -crossing.startExtension;
+  const to = crossingLength(crossing) + crossing.endExtension;
+  const crown = crossing.spanDeck - (crossing.startDeck + crossing.endDeck) / 2;
+  const steepestPitch = (Math.abs(crossing.endDeck - crossing.startDeck) + 4 * Math.abs(crown)) / (to - from);
+  const center = crossingMiddle(crossing);
+
+  if (
+    steepestPitch > MAX_DECK_PITCH ||
+    isNearLake(grid, survey.lakeIds, center.x, center.z, LAKE_CLEARANCE + bankClearance)
+  ) {
+    return false;
+  }
+
+  const shore = { heights: terrain.height, levels: terrain.waterSurface, size: grid.cellsPerSide };
+
+  for (const [landing, inland] of [
+    [from, from - bankClearance],
+    [to, to + bankClearance],
+  ]) {
+    for (const across of [-FOOTBRIDGE_HALF_WIDTH, 0, FOOTBRIDGE_HALF_WIDTH]) {
+      const corner = pointOnCrossing(crossing, landing, across);
+
+      if (sampleRiverShore(shore, grid, corner.x, corner.z) >= 0) {
+        return false;
+      }
+    }
+
+    const bank = pointOnCrossing(crossing, landing, 0);
+    const beyond = pointOnCrossing(crossing, inland, 0);
+    const cell = grid.cellAt(beyond.x, beyond.z);
+
+    if (!regions.hasWideBank(cell) || touchesWaterCell(terrain, grid, cell)) {
+      return false;
+    }
+
+    const hasApproach = grid.traceAlong(bank.x, bank.z, beyond.x, beyond.z, (step) => {
+      return regions.isGround(step) && slopeAt(terrain.height, grid, step) <= MAX_APPROACH_SLOPE;
+    });
+
+    if (!hasApproach) {
+      return false;
+    }
+  }
+
+  for (let along = from; along <= to; along += MARCH_STEP) {
+    const { x, z } = pointOnCrossing(crossing, along, 0);
+
+    if (deckHeightAt(crossing, along) < sampleHeight(terrain.height, grid, x, z)) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
 function bankTerrainScore(survey: CrossingSurvey, cell: number): number {
   const { terrain } = survey;
 
@@ -426,6 +495,7 @@ function channelUnder(survey: CrossingSurvey, crossing: Crossing): ChannelSectio
 
   let first = Number.POSITIVE_INFINITY;
   let last = Number.NEGATIVE_INFINITY;
+  let hasLeftChannel = false;
   let deepest = 0;
   let highest = Number.NEGATIVE_INFINITY;
   let lowest = Number.POSITIVE_INFINITY;
@@ -441,10 +511,11 @@ function channelUnder(survey: CrossingSurvey, crossing: Crossing): ChannelSectio
     }
 
     if (!isWaterCell(terrain, cell)) {
+      hasLeftChannel = last >= first;
       continue;
     }
 
-    if (!isRiverWater(survey, cell)) {
+    if (hasLeftChannel || !isRiverWater(survey, cell)) {
       return null;
     }
 
@@ -503,9 +574,11 @@ function remeasure(survey: CrossingSurvey, crossing: Crossing): Crossing | null 
 class CrossingPlanner {
   readonly placed: Crossing[];
   readonly survey: CrossingSurvey;
+  readonly #regions: BankRegions;
   #nextId: number;
 
-  constructor(survey: CrossingSurvey, kept: readonly Crossing[]) {
+  constructor(survey: CrossingSurvey, regions: BankRegions, kept: readonly Crossing[]) {
+    this.#regions = regions;
     this.survey = survey;
     this.placed = [...kept];
     this.#nextId = kept.reduce((highest, crossing) => {
@@ -561,20 +634,7 @@ class CrossingPlanner {
   }
 
   linkBanks(courses: readonly RiverCourse[]): void {
-    const { grid } = this.survey;
-
-    const hasReachableBanks = courses.some((course) => {
-      return course.length >= SOURCE_MARGIN + MOUTH_MARGIN;
-    });
-
-    if (!hasReachableBanks) {
-      return;
-    }
-
-    const passages = Array.from({ length: grid.cellCount }, (_, cell) => {
-      return passageIn(this.survey, cell);
-    });
-    const regions = new BankRegions(grid, passages, this.placed);
+    const regions = this.#regions;
 
     for (const course of courses) {
       for (let along = SOURCE_MARGIN; along <= course.length - MOUTH_MARGIN; along += LINK_STEP) {
@@ -599,13 +659,13 @@ class CrossingPlanner {
         }
 
         this.#place(best);
-        regions.join(best.span);
       }
     }
   }
 
-  #place({ span }: Candidate): void {
-    this.placed.push(fitFootbridgeAt(this.survey, span));
+  #place({ crossing }: Candidate): void {
+    this.placed.push(crossing);
+    this.#regions.join(crossing);
     this.#nextId += 1;
   }
 
@@ -648,8 +708,14 @@ class CrossingPlanner {
 
         const score = candidate.score - Math.abs(turn);
 
-        if (best === null || score > best.score) {
-          best = { ...candidate, along, score };
+        if (best !== null && score <= best.score) {
+          continue;
+        }
+
+        const crossing = fitFootbridgeAt(this.survey, candidate.span);
+
+        if (hasSoundApproaches(this.survey, crossing, this.#regions)) {
+          best = { along, crossing, score };
         }
       }
     }
@@ -665,7 +731,7 @@ class CrossingPlanner {
     );
   }
 
-  #candidateAt(center: Point, across: number, stretch: Stretch): Omit<Candidate, "along"> | null {
+  #candidateAt(center: Point, across: number, stretch: Stretch): { score: number; span: CrossingSpan } | null {
     const site = measureSite(this.survey, {
       center,
       directionX: Math.cos(across),
@@ -715,11 +781,34 @@ class CrossingPlanner {
   }
 }
 
-export function planCrossings(survey: CrossingSurvey, kept: readonly Crossing[] = []): Crossing[] {
-  const planner = new CrossingPlanner(survey, kept);
+export function planCrossings(survey: CrossingSurvey, existing: readonly Crossing[] = []): Crossing[] {
   const courses = survey.water.rivers.map((river) => {
     return new RiverCourse(river.points);
   });
+  const hasReachableBanks = courses.some((course) => {
+    return course.length >= SOURCE_MARGIN + MOUTH_MARGIN;
+  });
+
+  if (!hasReachableBanks && existing.length === 0) {
+    return [];
+  }
+
+  const passages = Array.from({ length: survey.grid.cellCount }, (_, cell) => {
+    return passageIn(survey, cell);
+  });
+  const regions = new BankRegions(survey.grid, passages);
+  const kept = existing.flatMap((crossing) => {
+    const fitted = stillStands(survey, crossing) ? fitFootbridgeAt(survey, crossing) : remeasure(survey, crossing);
+
+    if (fitted === null || !hasSoundApproaches(survey, fitted, regions)) {
+      return [];
+    }
+
+    regions.join(fitted);
+
+    return [fitted];
+  });
+  const planner = new CrossingPlanner(survey, regions, kept);
 
   for (const limits of [STRICT_BANKS, LENIENT_BANKS]) {
     for (const course of courses) {
@@ -730,18 +819,4 @@ export function planCrossings(survey: CrossingSurvey, kept: readonly Crossing[] 
   planner.linkBanks(courses);
 
   return planner.placed;
-}
-
-export function refreshCrossings(survey: CrossingSurvey, existing: readonly Crossing[]): Crossing[] {
-  const kept = existing.flatMap((crossing) => {
-    if (stillStands(survey, crossing)) {
-      return [fitFootbridgeAt(survey, crossing)];
-    }
-
-    const refreshed = remeasure(survey, crossing);
-
-    return refreshed === null ? [] : [refreshed];
-  });
-
-  return planCrossings(survey, kept);
 }

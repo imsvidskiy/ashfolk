@@ -91,6 +91,16 @@ describe("plants", () => {
     expect(woodlandShare(PlantSpecies.Bush, 0)).toBeLessThan(1);
   });
 
+  it("thins wild shrubs and berries independently of trees and cacti", () => {
+    for (const species of [PlantSpecies.Bush, PlantSpecies.DesertShrub, PlantSpecies.Blueberry]) {
+      expect(woodlandShare(species, 0.4, 0.6)).toBeCloseTo(woodlandShare(species, 0.4) * 0.6);
+    }
+
+    for (const species of [PlantSpecies.Oak, PlantSpecies.Cactus]) {
+      expect(woodlandShare(species, 0.4, 0.6)).toBe(woodlandShare(species, 0.4));
+    }
+  });
+
   it("keeps warm-weather trees out of cold places", () => {
     expect(regrowingSpecies(Biome.Beach, 15)).toContain(PlantSpecies.Palm);
     expect(regrowingSpecies(Biome.Beach, 5)).not.toContain(PlantSpecies.Palm);

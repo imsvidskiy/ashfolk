@@ -11,6 +11,7 @@ import type { TerrainData } from "../world/terrain-data.ts";
 import { VegetationStore } from "../world/vegetation-store.ts";
 import type { WaterFeatures } from "../world/water.ts";
 import { type GridDimensions, WorldGrid } from "../world/world-grid.ts";
+import { gradeBridgeApproaches } from "./bridge-approaches.ts";
 import { distancesFromCells } from "./cell-distances.ts";
 import { buildClimate } from "./climate.ts";
 import { planCrossings } from "./crossings.ts";
@@ -57,6 +58,7 @@ const VALLEY_DROPLETS_PER_CELL = 1.6;
 const GULLY_DROPLETS_PER_CELL = 1.2;
 
 export interface GeneratedWorld {
+  bridgeBankClearance: number;
   crossings: readonly Crossing[];
   deposits: readonly Deposit[];
   dimensions: GridDimensions;
@@ -64,6 +66,7 @@ export interface GeneratedWorld {
   monuments: readonly Monument[];
   seed: number;
   shape: IslandShapeKind;
+  shrubDensity: number;
   terrain: TerrainData;
   vegetation: VegetationStore;
   water: WaterFeatures;
@@ -274,7 +277,9 @@ export function generateWorld(
 
   const ruins = planMonuments(grid, terrain, seed);
   const ruinGround = cellMask(grid.cellCount, ruins.monuments);
+  const { bridgeBankClearance = 0, shrubDensity = 1 } = options;
   const crossings = planCrossings({
+    bankClearance: bridgeBankClearance,
     grid,
     isBlocked: (cell) => {
       return ruinGround[cell] === 1;
@@ -283,13 +288,16 @@ export function generateWorld(
     terrain,
     water: hydrology.features,
   });
-  const vegetation = new VegetationStore(grid, Math.round(grid.cellCount * VEGETATION_CAPACITY_PER_CELL));
 
   const reserved = cellMask(grid.cellCount, [...ruins.monuments, ...hydrology.features.springs]);
+  gradeBridgeApproaches(grid, terrain, crossings, bridgeBankClearance, (cell) => {
+    return reserved[cell] === 1;
+  });
 
+  const vegetation = new VegetationStore(grid, Math.round(grid.cellCount * VEGETATION_CAPACITY_PER_CELL));
   const legacy = shouldCheckLegacyFingerprint ? new LegacyVegetation(grid, terrain, seed, reserved) : undefined;
 
-  plantInitialVegetation(vegetation, grid, terrain, seed, reserved, legacy);
+  plantInitialVegetation(vegetation, grid, terrain, seed, { legacy, reserved, shrubDensity });
 
   for (const piece of ruins.pieces) {
     vegetation.add(piece);
@@ -301,12 +309,14 @@ export function generateWorld(
   vegetation.discardChanges();
 
   const world: GeneratedWorld = {
+    bridgeBankClearance,
     crossings,
     deposits,
     dimensions: options.dimensions,
     monuments: ruins.monuments,
     seed,
     shape: options.shape,
+    shrubDensity,
     terrain,
     vegetation,
     water: hydrology.features,

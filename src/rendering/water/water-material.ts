@@ -14,7 +14,6 @@ import {
   max,
   min,
   mix,
-  mx_noise_float,
   normalize,
   positionWorld,
   pow,
@@ -24,11 +23,13 @@ import {
   textureLoad,
   transformNormalToView,
   uniform,
+  varying,
   vec2,
   vec3,
+  vec4,
 } from "three/tsl";
 import { Color, MeshPhysicalNodeMaterial, type MeshStandardNodeMaterial, type Node } from "three/webgpu";
-import { BANK_SINK, PRESENT_LEVEL } from "../../world/shore-depth.ts";
+import { PRESENT_LEVEL } from "../../world/shore-depth.ts";
 import type { WorldGrid } from "../../world/world-grid.ts";
 import { mapCoordinatesNode, sampleCellsNode } from "../terrain/height-sampling.ts";
 import type { TerrainTextures } from "../terrain/terrain-textures.ts";
@@ -39,12 +40,8 @@ import { shoreSwash } from "./shore-swash.ts";
 
 const HIDDEN_DEPTH = 40;
 const SHORE_FADE = 0.2;
-const SHORE_WOBBLE = 0.32;
-const FINE_WOBBLE_NEAR = 500;
-const FINE_WOBBLE_FAR = 1500;
-const STILL_DEPTH = 9;
-const STILL_DEPTH_PER_SLOPE = 3;
-const COARSE_LIFT = 0.4;
+const MINIMUM_VIEW_COSINE = 0.08;
+const COARSE_LIFT = 0.1;
 const COARSE_REACH_MARGIN = 2;
 const RIPPLE_NEAR = 200;
 const RIPPLE_FAR = 650;
@@ -67,30 +64,7 @@ const NO_LOWER_WATER = 1e6;
 const BESIDE_OFFSETS = [vec2(1, 0), vec2(-1, 0), vec2(0, 1), vec2(0, -1)];
 const DIAGONAL_OFFSETS = [vec2(1, 1), vec2(-1, -1), vec2(1, -1), vec2(-1, 1)];
 
-function shoreWobble(depth: Node<"float">, viewDistance: Node<"float">): Node<"float"> {
-  const point = positionWorld.xz;
-  const fineWobble = float(1)
-    .sub(smoothstep(FINE_WOBBLE_NEAR, FINE_WOBBLE_FAR, viewDistance))
-    .mul(0.35);
-
-  const isStill = depth.greaterThan(fwidth(depth).mul(STILL_DEPTH_PER_SLOPE).add(STILL_DEPTH));
-
-  return Fn(() => {
-    const wobble = float(0).toVar();
-
-    If(isStill.not(), () => {
-      wobble.assign(mx_noise_float(vec3(point.mul(0.09), 3.7)));
-
-      If(fineWobble.greaterThan(0), () => {
-        wobble.addAssign(mx_noise_float(vec3(point.mul(0.37), 8.1)).mul(fineWobble));
-      });
-    });
-
-    return wobble.mul(SHORE_WOBBLE);
-  })();
-}
-
-function waterPosition(textures: TerrainTextures, grid: WorldGrid): Node<"vec3"> {
+function waterPlacement(textures: TerrainTextures, grid: WorldGrid): Node<"vec4"> {
   const last = grid.cellsPerSide - 1;
   const cellSize = float(grid.cellSize);
   const halfSize = float(grid.halfSize);
@@ -120,14 +94,14 @@ function waterPosition(textures: TerrainTextures, grid: WorldGrid): Node<"vec3">
     return select(lowest.lessThan(NO_LOWER_WATER), min(highest, lowest.add(BANK_STEP)), float(NO_LOWER_WATER));
   }
 
-  function vertexLevel(vertex: Node<"vec2">): Node<"float"> {
+  function levelAndDepthAt(vertex: Node<"vec2">): Node<"vec2"> {
     const ownCell = ivec2(vertex);
     const own = textureLoad(textures.water, ownCell).x;
     const ground = textureLoad(textures.height, ownCell).x;
-    const reach = textureLoad(textures.shore, ownCell).w;
+    const shore = textureLoad(textures.shore, ownCell);
 
     const isCoarse = step.greaterThan(1.5);
-    const isCoarseShore = isCoarse.and(reach.lessThanEqual(step.add(COARSE_REACH_MARGIN)));
+    const isCoarseShore = isCoarse.and(shore.w.lessThanEqual(step.add(COARSE_REACH_MARGIN)));
     const coarseGround = ground.add(COARSE_LIFT);
     const level = ground.sub(HIDDEN_DEPTH).toVar();
 
@@ -142,11 +116,11 @@ function waterPosition(textures: TerrainTextures, grid: WorldGrid): Node<"vec3">
         const nearest = select(beside.lessThan(NO_LOWER_WATER), beside, bankAround(vertex, DIAGONAL_OFFSETS));
 
         If(nearest.lessThan(NO_LOWER_WATER), () => {
-          level.assign(min(nearest, ground.sub(BANK_SINK)));
+          level.assign(min(nearest, ground.add(shore.x)));
         });
       });
 
-    return level;
+    return vec2(level, level.sub(ground));
   }
 
   function cornerOf(column: number, row: number): Node<"vec2"> {
@@ -155,20 +129,29 @@ function waterPosition(textures: TerrainTextures, grid: WorldGrid): Node<"vec3">
 
   return Fn(() => {
     const point = cell.toVar();
-    const level = float(0).toVar();
+    const levelAndDepth = vec2(0).toVar();
 
     If(isCenter, () => {
       const [first, right, below, diagonal] = [cornerOf(0, 0), cornerOf(1, 0), cornerOf(0, 1), cornerOf(1, 1)];
 
       point.assign(first.add(diagonal).mul(0.5));
-      level.assign(
-        vertexLevel(first).add(vertexLevel(right)).add(vertexLevel(below)).add(vertexLevel(diagonal)).mul(0.25)
+      levelAndDepth.assign(
+        levelAndDepthAt(first)
+          .add(levelAndDepthAt(right))
+          .add(levelAndDepthAt(below))
+          .add(levelAndDepthAt(diagonal))
+          .mul(0.25)
       );
     }).Else(() => {
-      level.assign(vertexLevel(cell));
+      levelAndDepth.assign(levelAndDepthAt(cell));
     });
 
-    return vec3(point.x.add(0.5).mul(cellSize).sub(halfSize), level, point.y.add(0.5).mul(cellSize).sub(halfSize));
+    return vec4(
+      point.x.add(0.5).mul(cellSize).sub(halfSize),
+      levelAndDepth.x,
+      point.y.add(0.5).mul(cellSize).sub(halfSize),
+      levelAndDepth.y
+    );
   })();
 }
 
@@ -179,7 +162,9 @@ export function createWaterMaterial(
 ): MeshStandardNodeMaterial {
   const material = new MeshPhysicalNodeMaterial({ transparent: true });
 
-  material.positionNode = waterPosition(textures, grid);
+  const placement = waterPlacement(textures, grid);
+
+  material.positionNode = placement.xyz;
 
   const shore = sampleCellsNode(textures.shore, grid, positionWorld.xz);
   const viewDistance = distance(positionWorld, cameraPosition);
@@ -189,12 +174,12 @@ export function createWaterMaterial(
   const outlet = textures.caveOutlets.outletAt(positionWorld.xz);
   const flow = mix(shore.yz, outlet.direction.mul(max(length(shore.yz), OUTLET_FLOW)), outlet.share);
   const ice = smoothstep(THIN_ICE, SOLID_ICE, texture(textures.surface, mapCoordinates).r);
-  const bedDepth = mix(shore.x, outlet.depth, outlet.share);
-  const shoreDepth = bedDepth.add(shoreWobble(shore.x, viewDistance).mul(outlet.share.oneMinus()));
+  const bankDepth = select(attribute("patchStep", "float").greaterThan(1), shore.x, varying(placement.w));
+  const contactDepth = mix(bankDepth, outlet.depth, outlet.share);
+  const shoreDepth = mix(shore.x, outlet.depth, outlet.share);
 
-  const isWet = shoreDepth.greaterThan(0);
-  const depth = max(bedDepth, 0);
-  const shoreEdge = max(fwidth(shoreDepth), SHORE_FADE);
+  const isWet = contactDepth.greaterThan(0);
+  const depth = max(shoreDepth, 0);
   const flowSpeed = length(flow);
 
   const normal = normalize(
@@ -205,7 +190,11 @@ export function createWaterMaterial(
     textures.outline.coast === null ? isWet : isWet.and(textures.outline.insideNode(positionWorld.xz));
   material.normalNode = transformNormalToView(normal);
 
-  const fresnel = pow(float(1).sub(max(dot(normal, viewDirection), 0)), 4);
+  const viewCosine = max(dot(normal, viewDirection), 0);
+  const pathCosine = max(viewCosine, MINIMUM_VIEW_COSINE);
+  const opticalDepth = depth.div(pathCosine);
+  const shoreEdge = max(fwidth(contactDepth), pathCosine.mul(SHORE_FADE));
+  const fresnel = pow(viewCosine.oneMinus(), 4);
   const rippleDetail = float(1).sub(smoothstep(RIPPLE_NEAR, RIPPLE_FAR, viewDistance));
   const ripple = rippleAt(positionWorld.xz, flow, flowSpeed, rippleDetail);
   const rapids = smoothstep(RAPIDS_START, 0.3, flowSpeed);
@@ -234,13 +223,13 @@ export function createWaterMaterial(
     .mul(float(1).sub(look.precipitation.mul(RAIN_SKY_DAMPING)))
     .mul(caveShade);
   material.opacityNode = clamp(
-    mix(float(0.48), float(0.95), smoothstep(0.1, 1.65, depth))
+    mix(float(0.48), float(0.95), smoothstep(0.1, 1.65, opticalDepth))
       .add(foam.mul(0.5))
       .add(fresnel.mul(0.3))
       .add(ice),
     0,
     1
-  ).mul(smoothstep(0, shoreEdge, shoreDepth));
+  ).mul(smoothstep(0, shoreEdge, contactDepth));
   material.roughnessNode = mix(
     mix(mix(float(0.58), float(RAIN_ROUGHNESS), look.precipitation), float(0.8), foam),
     float(0.42),

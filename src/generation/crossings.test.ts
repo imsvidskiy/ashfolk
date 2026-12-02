@@ -8,13 +8,14 @@ import {
   crossingPointOf,
   deckHeightAt,
   isOnCrossing,
+  pointOnCrossing,
 } from "../world/crossings.ts";
 import { sampleRiverShore } from "../world/shore-depth.ts";
-import { isWaterCell } from "../world/terrain-sampling.ts";
+import { isWaterCell, touchesWaterCell } from "../world/terrain-sampling.ts";
 import { createTerrainData } from "../world/testing/terrain-fixtures.ts";
 import { NO_WATER, type River } from "../world/water.ts";
 import { WorldGrid } from "../world/world-grid.ts";
-import { planCrossings, refreshCrossings } from "./crossings.ts";
+import { planCrossings } from "./crossings.ts";
 import { RESHAPED_LAND_HYDROLOGY } from "./drainage.ts";
 import { computeHydrology } from "./hydrology.ts";
 import { FULL_SIZE_TIMEOUT, fullSizeWorld } from "./testing/generated-worlds.ts";
@@ -240,6 +241,19 @@ describe.each([
         expect(sampleRiverShore(shore, grid, bank.x, bank.z)).toBeLessThan(0);
       }
 
+      const from = -crossing.startExtension;
+      const to = crossingLength(crossing) + crossing.endExtension;
+
+      for (const along of [from - generated.bridgeBankClearance, to + generated.bridgeBankClearance]) {
+        const point = pointOnCrossing(crossing, along, 0);
+        expect(touchesWaterCell(terrain, grid, grid.cellAt(point.x, point.z))).toBe(false);
+      }
+
+      for (let along = from; along < to; along += 0.5) {
+        const rise = Math.abs(deckHeightAt(crossing, along + 0.5) - deckHeightAt(crossing, along));
+        expect(rise / 0.5).toBeLessThanOrEqual(0.28);
+      }
+
       const overWater = samplesAlong(crossing).filter((point) => {
         return isWaterCell(terrain, grid.cellAt(point.x, point.z));
       });
@@ -272,7 +286,7 @@ describe.each([
     });
     const hydrology = computeHydrology(heights, grid, terrain.dryness, terrain.coastDistance, RESHAPED_LAND_HYDROLOGY);
 
-    const refreshed = refreshCrossings(
+    const refreshed = planCrossings(
       {
         grid,
         isBlocked: () => {
@@ -301,7 +315,7 @@ describe.each([
 });
 
 describe("crossings on land a river cuts in two", () => {
-  it.each([0.5, 5])("join the banks of a short river with a %s-meter-deep channel", (depth) => {
+  function riverSurvey(depth: number) {
     const dimensions = { cellSize: 10, cellsPerSide: 48 };
     const grid = new WorldGrid(dimensions);
     const terrain = createTerrainData(dimensions);
@@ -328,7 +342,7 @@ describe("crossings on land a river cuts in two", () => {
       };
     });
 
-    const survey = {
+    return {
       grid,
       isBlocked: () => {
         return false;
@@ -337,11 +351,34 @@ describe("crossings on land a river cuts in two", () => {
       terrain,
       water: { lakes: [], rivers: [{ id: 0, points, reachesEdge: false }], springs: [], waterfalls: [] },
     };
+  }
+
+  it("rejects a bridge ending on a strip of sand between two channels", () => {
+    const survey = riverSurvey(1);
+    const { grid, terrain } = survey;
+    for (let cell = 0; cell < grid.cellCount; cell += 1) {
+      const x = grid.cellCenterX(cell);
+      if (x > 30 && x < 70) {
+        terrain.height[cell] = 99;
+        terrain.waterSurface[cell] = 100;
+        terrain.riverStrength[cell] = 120;
+      }
+    }
+
+    const original = planCrossings({ ...survey, bankClearance: 0 });
+
+    expect(original).toHaveLength(1);
+    expect(planCrossings(survey)).toHaveLength(0);
+    expect(planCrossings(survey, original)).toHaveLength(0);
+  });
+
+  it.each([0.5, 5])("join the banks of a short river with a %s-meter-deep channel", (depth) => {
+    const survey = riverSurvey(depth);
     const crossings = planCrossings(survey);
     const [crossing] = crossings;
 
     expect(crossings).toHaveLength(1);
-    expect(refreshCrossings(survey, crossings)).toEqual(crossings);
+    expect(planCrossings(survey, crossings)).toEqual(crossings);
     expect(Math.sign(crossing.startX)).not.toBe(Math.sign(crossing.endX));
     expect(deckHeightAt(crossing, crossingLength(crossing) / 2)).toBeGreaterThan(100);
   });

@@ -59,12 +59,14 @@ const OLDER_SAVE_PLANT_SPECIES = [
 
 const worldRequestSchema = z.object({
   options: z.object({
+    bridgeBankClearance: z.number().nonnegative().optional(),
     dimensions: z.object({
       cellSize: z.number().positive(),
       cellsPerSide: z.number().int().positive().max(LARGEST_CELLS_PER_SIDE),
     }),
     erosionStrength: z.number().nonnegative(),
     shape: z.enum(ISLAND_SHAPES),
+    shrubDensity: z.number().min(0).max(1).optional(),
     slopeRounding: z.number().min(0).max(1).optional(),
   }),
   seed: z.number().int(),

@@ -1,6 +1,8 @@
 import type { IslandShapeKind } from "../world/island-shape.ts";
 import { DEFAULT_GRID_DIMENSIONS, type GridDimensions } from "../world/world-grid.ts";
 
+export const BRIDGE_BANK_CLEARANCE = 32;
+
 export type GenerationStage = "climate" | "erosion" | "relief" | "vegetation" | "water";
 
 export interface IslandSketch {
@@ -18,17 +20,21 @@ export interface GenerationProgress {
 }
 
 export interface GenerationOptions {
+  bridgeBankClearance?: number | undefined;
   dimensions: GridDimensions;
   erosionStrength: number;
   shape: IslandShapeKind;
+  shrubDensity?: number | undefined;
   slopeRounding?: number | undefined;
 }
 
 export const DEFAULT_GENERATION_OPTIONS: GenerationOptions = {
+  bridgeBankClearance: BRIDGE_BANK_CLEARANCE,
   dimensions: DEFAULT_GRID_DIMENSIONS,
   erosionStrength: 1,
   shape: "round",
-  slopeRounding: 0.55,
+  shrubDensity: 0.6,
+  slopeRounding: 0.82,
 };
 
 export interface WorldRequest {

@@ -44,6 +44,7 @@ import { cellByteTexture, floatDataTexture } from "../data-textures.ts";
 const BYTE = 255;
 
 const COVER_REACH = 2;
+const GROUND_CENTER_WEIGHT = 8;
 
 interface AlbedoSources {
   readonly ground: DataTexture;
@@ -101,26 +102,32 @@ function albedoNode({ ground, lushness, palette, size }: AlbedoSources): Node<"v
     return { color: vec4(color, cover), isOpen: select(groundIndex.equal(int(Ground.Farm)), float(0), float(1)) };
   }
 
-  return Fn(() => {
-    const own = lookAt(0, 0);
-    const result = own.color.toVar();
+  function blendNeighbors(own: CellLook, reach: number, centerWeight: number): Node<"vec4"> {
+    let sum = own.color.mul(centerWeight);
+    let weight: Node<"float"> = float(centerWeight);
 
-    If(own.isOpen.equal(0), () => {
-      let around: Node<"vec4"> = vec4(0);
-      let weight: Node<"float"> = float(0);
+    for (let row = -reach; row <= reach; row += 1) {
+      for (let column = -reach; column <= reach; column += 1) {
+        if (column !== 0 || row !== 0) {
+          const neighbor = lookAt(column, row);
 
-      for (let row = -COVER_REACH; row <= COVER_REACH; row += 1) {
-        for (let column = -COVER_REACH; column <= COVER_REACH; column += 1) {
-          if (column !== 0 || row !== 0) {
-            const neighbor = lookAt(column, row);
-
-            around = around.add(neighbor.color.mul(neighbor.isOpen));
-            weight = weight.add(neighbor.isOpen);
-          }
+          sum = sum.add(neighbor.color.mul(neighbor.isOpen));
+          weight = weight.add(neighbor.isOpen);
         }
       }
+    }
 
-      result.assign(select(weight.greaterThan(0), around.div(max(weight, 1)), own.color));
+    return select(weight.greaterThan(0), sum.div(max(weight, 1)), own.color);
+  }
+
+  return Fn(() => {
+    const own = lookAt(0, 0);
+    const result = vec4(0).toVar();
+
+    If(own.isOpen.equal(0), () => {
+      result.assign(blendNeighbors(own, COVER_REACH, 0));
+    }).Else(() => {
+      result.assign(blendNeighbors(own, 1, GROUND_CENTER_WEIGHT));
     });
 
     const levels = floor(result.mul(BYTE).add(0.5)).div(BYTE);
