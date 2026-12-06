@@ -2,9 +2,11 @@ import { uniform } from "three/tsl";
 import { Color, type DataTexture, RedFormat, RGBAFormat, RGFormat, type WebGPURenderer } from "three/webgpu";
 import { Ground, isPoolGround } from "../../content/grounds.ts";
 import type { WorldMirror } from "../../game/world-mirror.ts";
+import { lerp, smoothstep } from "../../shared/math.ts";
 import type { CellRegion, RowRun } from "../../world/change-tracking.ts";
 import { measureWaterShores } from "../../world/shore-depth.ts";
 import { sampleCells } from "../../world/terrain-sampling.ts";
+import { POND_SHORE_SLOPE } from "../../world/water.ts";
 import { byteTexture, floatDataTexture } from "../data-textures.ts";
 import { CaveOutlets } from "../water/cave-outlets.ts";
 import {
@@ -15,6 +17,7 @@ import {
   updateShoreDepths,
   updateShoreField,
 } from "../water/shore-field.ts";
+import { CONTOUR_RANGE, WaterContours } from "../water/water-contours.ts";
 import type { WorldChanges } from "../world-changes.ts";
 import { FieldPlan } from "./field-plan.ts";
 import { bloomFor } from "./fireweed.ts";
@@ -26,6 +29,7 @@ import { PATCH_CELLS, PATCH_STEPS } from "./terrain-patches.ts";
 const SEASON_STEP = 0.01;
 const BYTE = 255;
 const WETLAND_CHANNELS = 2;
+const LAKE_SHARE_EDGE = 0.02;
 
 export class TerrainTextures {
   readonly bloom = uniform(0);
@@ -42,6 +46,7 @@ export class TerrainTextures {
   readonly skyColor = uniform(new Color(0x9c_c0_e0));
   readonly surface: DataTexture;
   readonly water: DataTexture;
+  readonly waterContours: WaterContours;
   readonly wetland: DataTexture;
   readonly #mirror: WorldMirror;
   readonly #patchStepData: Float32Array;
@@ -73,7 +78,8 @@ export class TerrainTextures {
       size,
     };
     this.shore = floatDataTexture(this.#shoreData, size, size, RGBAFormat);
-    this.#buildShore();
+    this.waterContours = new WaterContours(mirror);
+    this.#buildShore(false);
     this.surface = byteTexture(mirror.surface, size, RGBAFormat);
     this.#wetlandData = new Uint8Array(size * size * WETLAND_CHANNELS);
     this.#paintWetland({ firstRow: 0, rowCount: size });
@@ -83,7 +89,17 @@ export class TerrainTextures {
   }
 
   shoreDepthAt(x: number, z: number): number {
-    return sampleCells(this.#shoreData, this.#mirror.grid, x, z, SHORE_CHANNELS, ShoreChannel.Depth);
+    const contourDepth = this.waterContours.reachAtPoint(x, z) * POND_SHORE_SLOPE;
+    const unshaped = this.waterContours.unshapedAtPoint(x, z);
+
+    if (unshaped <= 0) {
+      return contourDepth;
+    }
+
+    const bankDepth = sampleCells(this.#shoreData, this.#mirror.grid, x, z, SHORE_CHANNELS, ShoreChannel.Depth);
+    const lakeShare = smoothstep(0, LAKE_SHARE_EDGE, unshaped);
+
+    return Math.max(contourDepth, lerp(-CONTOUR_RANGE, bankDepth, lakeShare));
   }
 
   followPatchLevels(levels: Readonly<Int8Array>): void {
@@ -116,7 +132,7 @@ export class TerrainTextures {
     }
 
     if (changes.hasWaterChanged) {
-      this.#buildShore();
+      this.#buildShore(true);
       this.caveOutlets.rebuild(this.#mirror.water.springs);
     } else {
       this.#updateShore(changes.waterLevelRegion, changes.heightRegion);
@@ -155,6 +171,7 @@ export class TerrainTextures {
     this.patchSteps.dispose();
     this.surface.dispose();
     this.water.dispose();
+    this.waterContours.dispose();
     this.shore.dispose();
     this.wetland.dispose();
   }
@@ -174,20 +191,32 @@ export class TerrainTextures {
     }
   }
 
-  #buildShore(): void {
+  #buildShore(shouldRebuildContours: boolean): void {
+    if (shouldRebuildContours) {
+      this.waterContours.rebuild(this.#mirror);
+    }
+
     measureWaterShores(this.#mirror.grid, this.#mirror.water, this.#shapedDepths);
     buildShoreField(this.#shoreSource, this.#shoreData);
+    this.waterContours.applyFlow(this.#shoreData);
     this.shore.needsUpdate = true;
   }
 
   #updateShore(levelRegion: CellRegion | null, heightRegion: CellRegion | null): void {
     if (levelRegion !== null) {
       updateShoreField(this.#shoreSource, levelRegion, this.#shoreData);
+      this.waterContours.updateRegion(
+        levelRegion,
+        this.#mirror.terrain.waterSurface,
+        this.#mirror.terrain.riverStrength
+      );
+      this.waterContours.applyFlow(this.#shoreData);
       this.shore.needsUpdate = true;
     }
 
     if (heightRegion !== null) {
       updateShoreDepths(this.#shoreSource, heightRegion, this.#shoreData);
+      this.waterContours.applyFlow(this.#shoreData);
       this.shore.needsUpdate = true;
     }
   }

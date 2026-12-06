@@ -29,6 +29,7 @@ import {
   vec3,
 } from "three/tsl";
 import { MeshStandardNodeMaterial, type Node } from "three/webgpu";
+import { POND_SHORE_SLOPE } from "../../world/water.ts";
 import type { WorldGrid } from "../../world/world-grid.ts";
 import { type FireGlow, fireLightAt } from "../effects/fire-glow.ts";
 import { unitNoise } from "../node-helpers.ts";
@@ -224,8 +225,12 @@ function underwaterDepth(textures: TerrainTextures, grid: WorldGrid): Node<"floa
   return Fn(() => {
     const depth = float(0).toVar();
 
-    If(reach.lessThan(1.5), () => {
-      depth.assign(max(sampleCellsNode(textures.shore, grid, positionWorld.xz).x, 0));
+    If(reach.lessThan(2.5), () => {
+      const contour = max(textures.waterContours.reachAt(positionWorld.xz).mul(POND_SHORE_SLOPE), 0);
+      const lakeShare = smoothstep(0, 0.02, textures.waterContours.unshapedAt(positionWorld.xz));
+      const lakeDepth = max(sampleCellsNode(textures.shore, grid, positionWorld.xz).x, 0).mul(lakeShare);
+
+      depth.assign(max(contour, lakeDepth));
     });
 
     return depth;
