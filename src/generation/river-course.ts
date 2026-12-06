@@ -1,4 +1,4 @@
-import { clamp, lerp } from "../shared/math.ts";
+import { clamp, lerp, saturate } from "../shared/math.ts";
 import type { Point } from "../world/crossings.ts";
 
 export class RiverCourse {
@@ -44,7 +44,7 @@ export class RiverCourse {
       const segmentX = end.x - start.x;
       const segmentZ = end.z - start.z;
       const lengthSquared = Math.max(1e-6, segmentX * segmentX + segmentZ * segmentZ);
-      const amount = clamp(((point.x - start.x) * segmentX + (point.z - start.z) * segmentZ) / lengthSquared, 0, 1);
+      const amount = saturate(((point.x - start.x) * segmentX + (point.z - start.z) * segmentZ) / lengthSquared);
       const distance = Math.hypot(start.x + segmentX * amount - point.x, start.z + segmentZ * amount - point.z);
 
       if (distance < best.distance) {

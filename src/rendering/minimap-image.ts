@@ -2,8 +2,8 @@ import { type Color, GROUNDS, seasonalGroundColor } from "../content/grounds.ts"
 import type { WorldMirror } from "../game/world-mirror.ts";
 import type { IslandSketch } from "../generation/generation-options.ts";
 import { clamp, lerp, saturate } from "../shared/math.ts";
-import { GROUND_CHANNELS, GroundChannel } from "../world/agent-buffers.ts";
 import { isOnIsland } from "../world/coast.ts";
+import { GROUND_CHANNELS, GroundChannel } from "../world/terrain-data.ts";
 import { hasWater } from "../world/water.ts";
 
 const BYTE = 255;

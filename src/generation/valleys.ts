@@ -121,12 +121,18 @@ function widestAlongRows(levels: Float32Array, size: number, reach: number): Flo
 }
 
 function protectLakeRims(carving: ValleyCarving, basins: DrainageBasins): void {
+  if (basins.lakes.length === 0) {
+    return;
+  }
+
   const { grid, heights, original } = carving;
 
   const levels = new Float32Array(grid.cellCount).fill(Number.NEGATIVE_INFINITY);
   const reach = Math.ceil(WIDEST_HALF_WIDTH / grid.cellSize);
 
-  for (const [cell, lakeId] of basins.lakeIds.entries()) {
+  for (let cell = 0; cell < basins.lakeIds.length; cell += 1) {
+    const lakeId = basins.lakeIds[cell];
+
     if (lakeId !== NO_CELL) {
       levels[cell] = basins.lakes[lakeId].level + LAKE_MARGIN;
     }
@@ -134,8 +140,8 @@ function protectLakeRims(carving: ValleyCarving, basins: DrainageBasins): void {
 
   const guarded = widestAlongRows(widestAlongRows(levels, grid.cellsPerSide, reach), grid.cellsPerSide, reach);
 
-  for (const [cell, level] of guarded.entries()) {
-    heights[cell] = Math.max(heights[cell], Math.min(original[cell], level));
+  for (let cell = 0; cell < guarded.length; cell += 1) {
+    heights[cell] = Math.max(heights[cell], Math.min(original[cell], guarded[cell]));
   }
 }
 
@@ -151,7 +157,11 @@ export function carveValleys(
   const belowLakes = cellsBelowLakes(basins);
   const smallestFlow = SMALLEST_VALLEY_FLOW * basins.riverThreshold;
 
-  for (const [cell, flow] of basins.network.accumulation.entries()) {
+  const { accumulation } = basins.network;
+
+  for (let cell = 0; cell < accumulation.length; cell += 1) {
+    const flow = accumulation[cell];
+
     if (flow < smallestFlow || basins.lakeIds[cell] !== NO_CELL) {
       continue;
     }

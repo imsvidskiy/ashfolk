@@ -347,6 +347,7 @@ export class BuildingView {
   readonly #fadingPlinths: readonly InstanceBatch[];
   readonly #footings = new Map<ModelKey, Footing>();
   readonly #instance = new Float32Array(FLOATS_PER_INSTANCE);
+  readonly #materials: readonly MeshStandardNodeMaterial[];
   readonly #plinths: readonly InstanceBatch[];
   readonly #tribes: TribeLooks;
   #laidOutFrame: SimulationFrame | null = null;
@@ -373,6 +374,8 @@ export class BuildingView {
 
     const plinthMaterial = createPlinthMaterial(textures, grid, false);
     const fadingPlinthMaterial = createPlinthMaterial(textures, grid, true);
+
+    this.#materials = [material, fadingMaterial, plinthMaterial, fadingPlinthMaterial];
 
     this.#plinths = [
       createPlinthBatch(new BoxGeometry(1, 1, 1), plinthMaterial),
@@ -409,6 +412,10 @@ export class BuildingView {
   dispose(): void {
     for (const batch of this.#all) {
       batch.dispose();
+    }
+
+    for (const material of this.#materials) {
+      material.dispose();
     }
   }
 

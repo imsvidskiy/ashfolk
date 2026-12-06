@@ -1,9 +1,10 @@
+import { useCallback } from "react";
 import { FOOD_KINDS, RESOURCES, type ResourceKind } from "../../content/resources.ts";
 import { GameIcon } from "../../design/game-icon.tsx";
 import type { GameIconName } from "../../design/game-icon-sources.ts";
 import { RowButton, RowCount } from "../../design/row-button.tsx";
 import type { TribeSummary } from "../../simulation/frame.ts";
-import { useShowTribe } from "../inspector/use-focus-camera.ts";
+import { focusTribe } from "../inspector/use-focus-camera.ts";
 import { GoalNeed } from "../tribes/goal-need.tsx";
 import { RESOURCE_ICONS } from "../tribes/tribe-icons.ts";
 import { useWorldStore } from "../world/world-store.ts";
@@ -70,14 +71,16 @@ function StockLine({ tribe }: { readonly tribe: TribeSummary }) {
 }
 
 function TribeCard({ tribe }: { readonly tribe: TribeSummary }) {
-  const showTribe = useShowTribe(tribe);
+  const handleClick = useCallback(() => {
+    focusTribe(tribe);
+  }, [tribe]);
 
   return (
     <RowButton
       leading={
         <span aria-hidden="true" className="size-9 shrink-0 rounded-xl" style={{ backgroundColor: tribe.color }} />
       }
-      onClick={showTribe}
+      onClick={handleClick}
       trailing={<RowCount count={tribe.population} unit="people" />}
     >
       <span className="text-ink truncate text-sm font-semibold">{tribe.name}</span>

@@ -1,5 +1,5 @@
 import { ChevronLeft, Crosshair, X } from "lucide-react";
-import { useSyncExternalStore } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 import { useEngine } from "../../app/use-engine.ts";
 import { type AgeGroup, ageGroupOf } from "../../content/life-stages.ts";
 import { IconButton, TextButton } from "../../design/buttons.tsx";
@@ -71,21 +71,24 @@ function isFollowable(inspection: Inspection): boolean {
 function useFollowing() {
   const engine = useEngine();
 
-  function subscribe(onChange: () => void): () => void {
-    if (engine === null) {
-      return ignore;
-    }
+  const subscribe = useCallback(
+    (onChange: () => void): (() => void) => {
+      if (engine === null) {
+        return ignore;
+      }
 
-    return engine.subscribeToRenders(onChange);
-  }
+      return engine.subscribeToRenders(onChange);
+    },
+    [engine]
+  );
 
-  function isFollowingNow(): boolean {
+  const isFollowingNow = useCallback((): boolean => {
     if (engine === null) {
       return false;
     }
 
     return engine.camera.isFollowing;
-  }
+  }, [engine]);
 
   const isFollowing = useSyncExternalStore(subscribe, isFollowingNow);
 
@@ -123,12 +126,8 @@ function InspectionDetails({ inspection }: { readonly inspection: Inspection }) 
   }
 }
 
-function FollowButton({ inspection }: { readonly inspection: Inspection }) {
+function FollowButton() {
   const { handleFollow, isFollowing } = useFollowing();
-
-  if (!isFollowable(inspection)) {
-    return null;
-  }
 
   return (
     <IconButton
@@ -184,7 +183,7 @@ export function InspectorCard({ inspection, onBack, onClose }: InspectorCardProp
           <p className="text-ink-muted truncate text-xs">{subtitleOf(inspection)}</p>
         </div>
 
-        <FollowButton inspection={inspection} />
+        {isFollowable(inspection) ? <FollowButton /> : null}
 
         {onBack === undefined ? <CloseButton onClose={onClose} /> : null}
       </header>

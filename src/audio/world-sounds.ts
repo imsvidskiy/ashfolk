@@ -69,10 +69,17 @@ function lavaEmitters(
   volcanoes: readonly VolcanoView[],
   view: HearingView
 ): Emitter[] {
+  const hasLava = lava !== null && lava.cells.length > 0;
+
+  if (!hasLava && volcanoes.length === 0) {
+    return [];
+  }
+
+  const hot = hasLava ? hotLava(lava) : [];
   const flows =
-    lava === null
+    hot.length === 0
       ? []
-      : groupCells(grid, hotLava(lava), {
+      : groupCells(grid, hot, {
           bucketSize: FIRE_BUCKET,
           focusX: view.focusX,
           focusZ: view.focusZ,
@@ -184,12 +191,14 @@ export function connectWorldSounds(engine: WorldEngine, sound: SoundEngine): () 
 
     story.hear(next.chronicle, view, now);
     fires.update(
-      groupCells(mirror.grid, next.burningCells, {
-        bucketSize: FIRE_BUCKET,
-        focusX: view.focusX,
-        focusZ: view.focusZ,
-        limit: FIRE_EMITTERS,
-      })
+      next.burningCells.length === 0
+        ? []
+        : groupCells(mirror.grid, next.burningCells, {
+            bucketSize: FIRE_BUCKET,
+            focusX: view.focusX,
+            focusZ: view.focusZ,
+            limit: FIRE_EMITTERS,
+          })
     );
     lavas.update(lavaEmitters(mirror.grid, knownLava, next.volcanoes, view));
 

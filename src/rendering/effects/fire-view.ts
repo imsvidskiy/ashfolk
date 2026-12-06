@@ -6,7 +6,7 @@ import type { WorldMirror } from "../../game/world-mirror.ts";
 import { distanceSquared, fractionalPart, hashToUnit } from "../../shared/math.ts";
 import type { BuildingView } from "../../simulation/frame.ts";
 import type { VolcanoView } from "../../simulation/powers/volcanoes.ts";
-import { GROUND_CHANNELS, GroundChannel, SURFACE_CHANNELS, SurfaceChannel } from "../../world/agent-buffers.ts";
+import { GROUND_CHANNELS, GroundChannel, SURFACE_CHANNELS, SurfaceChannel } from "../../world/terrain-data.ts";
 import { PlantState } from "../../world/vegetation-store.ts";
 import type { InstanceBatch } from "../instancing.ts";
 import { remainingCrown } from "../vegetation/plant-burning.ts";

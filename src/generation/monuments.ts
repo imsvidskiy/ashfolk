@@ -348,8 +348,8 @@ function siteReach(site: Site, pieces: readonly PlacedPiece[]): number {
 function isDry(planner: Planner, site: Site, reach: number): boolean {
   const { grid, terrain } = planner;
 
-  return grid.cellsInRadius(site.x, site.z, reach + DRY_REACH).every((cell) => {
-    return !isWaterCell(terrain, cell);
+  return !grid.someCellInRadius(site.x, site.z, reach + DRY_REACH, (cell) => {
+    return isWaterCell(terrain, cell);
   });
 }
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 const HOLD_MILLISECONDS = 700;
 
@@ -23,9 +23,9 @@ export function useHeldDraft<Value>(confirmed: Value): readonly [Value, (value: 
     };
   }, [draft]);
 
-  function hold(value: Value): void {
+  const hold = useCallback((value: Value): void => {
     setDraft({ value });
-  }
+  }, []);
 
   if (draft === null) {
     return [confirmed, hold];

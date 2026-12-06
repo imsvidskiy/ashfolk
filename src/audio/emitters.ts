@@ -50,6 +50,10 @@ export function groupCells(grid: WorldGrid, cells: Iterable<number>, options: Ce
     bucket.sumZ += z;
   }
 
+  if (buckets.size === 0) {
+    return [];
+  }
+
   const emitters = [...buckets].map(([key, bucket]) => {
     const x = bucket.sumX / bucket.count;
     const z = bucket.sumZ / bucket.count;
@@ -83,6 +87,10 @@ export class EmitterLoops {
   }
 
   update(emitters: readonly Emitter[]): void {
+    if (emitters.length === 0 && this.#loops.size === 0) {
+      return;
+    }
+
     const kept = new Set<string>();
 
     for (const emitter of emitters) {

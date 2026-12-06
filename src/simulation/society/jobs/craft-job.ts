@@ -1,13 +1,12 @@
 import { BUILDINGS } from "../../../content/buildings.ts";
 import { RECIPES } from "../../../content/recipes.ts";
-import type { ResourceAmounts } from "../../../content/resources.ts";
 import { TOOL_MATERIAL_DEFINITIONS } from "../../../content/weapons.ts";
 import type { PersonTick, SocietyContext } from "../society-context.ts";
 import { addResources, spendResources } from "../stock.ts";
 import { workSeconds } from "../tools.ts";
 import { learn, type Tribe } from "../tribe.ts";
 import { nearCamp } from "../tribe-places.ts";
-import { type CraftOrder, chooseCraft } from "../workshops.ts";
+import type { CraftOrder } from "../workshops.ts";
 import { Errand, headTo, headToWork, type Job, type WorkTarget } from "./job.ts";
 
 const WORKSHOP_SPEED = 1.6;
@@ -15,16 +14,6 @@ const CAMP_WORK_SPREAD = 5;
 const STATION_REACH = 0.7;
 const STATION_SHARE = 0.8;
 const KNOWLEDGE_PER_ORDER = 1;
-
-export function findCraftWork(tick: PersonTick, construction: ResourceAmounts): CraftJob | null {
-  const order = chooseCraft(tick.tribe, tick.context, construction);
-
-  if (order === null) {
-    return null;
-  }
-
-  return new CraftJob(tick, order);
-}
 
 function craftingSeconds(tribe: Tribe, order: CraftOrder): number {
   const seconds = workSeconds(tribe, RECIPES[order.recipe].seconds);

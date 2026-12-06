@@ -2,7 +2,7 @@ import { Select } from "@base-ui/react/select";
 import { Toggle } from "@base-ui/react/toggle";
 import { ToggleGroup } from "@base-ui/react/toggle-group";
 import { Check, ChevronsUpDown } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useCallback } from "react";
 import { cn } from "./cn.ts";
 import { FIELD_SURFACE, FOCUS_RING, PAPER_SURFACE, POPUP_MOTION, SEGMENT, SEGMENT_TRACK } from "./styles.ts";
 
@@ -14,12 +14,15 @@ export interface ChoiceOption {
   readonly value: string;
 }
 
-interface ChoiceFieldProps {
-  readonly description?: string | undefined;
+interface ChoiceControlProps {
   readonly label: string;
   readonly onChange: (value: string) => void;
   readonly options: readonly ChoiceOption[];
   readonly value: string;
+}
+
+interface ChoiceFieldProps extends ChoiceControlProps {
+  readonly description?: string | undefined;
 }
 
 function optionOf(options: readonly ChoiceOption[], value: string): ChoiceOption | undefined {
@@ -38,26 +41,17 @@ function SegmentOption({ option }: { readonly option: ChoiceOption }) {
   );
 }
 
-function useSegmentChange(onChange: (value: string) => void) {
-  return (values: string[]) => {
-    const [selected] = values;
+export function SegmentedChoice({ label, onChange, options, value }: ChoiceControlProps) {
+  const handleChange = useCallback(
+    (values: string[]) => {
+      const [selected] = values;
 
-    if (selected !== undefined) {
-      onChange(selected);
-    }
-  };
-}
-
-function useListChange(onChange: (value: string) => void) {
-  return (selected: string | null) => {
-    if (selected !== null) {
-      onChange(selected);
-    }
-  };
-}
-
-export function SegmentedChoice({ label, onChange, options, value }: ChoiceFieldProps) {
-  const handleChange = useSegmentChange(onChange);
+      if (selected !== undefined) {
+        onChange(selected);
+      }
+    },
+    [onChange]
+  );
 
   return (
     <ToggleGroup aria-label={label} className={SEGMENT_TRACK} onValueChange={handleChange} value={[value]}>
@@ -101,8 +95,15 @@ function SelectedOption({ option }: { readonly option: ChoiceOption | undefined 
   );
 }
 
-function ListChoice({ label, onChange, options, value }: ChoiceFieldProps) {
-  const handleChange = useListChange(onChange);
+function ListChoice({ label, onChange, options, value }: ChoiceControlProps) {
+  const handleChange = useCallback(
+    (selected: string | null) => {
+      if (selected !== null) {
+        onChange(selected);
+      }
+    },
+    [onChange]
+  );
 
   return (
     <Select.Root items={options} onValueChange={handleChange} value={value}>
@@ -142,22 +143,16 @@ function ListChoice({ label, onChange, options, value }: ChoiceFieldProps) {
   );
 }
 
-function ChoiceControl(props: ChoiceFieldProps) {
-  if (props.options.length <= SEGMENTED_LIMIT) {
-    return <SegmentedChoice {...props} />;
-  }
-
-  return <ListChoice {...props} />;
-}
-
-export function ChoiceField(props: ChoiceFieldProps) {
-  const { description, label } = props;
-
+export function ChoiceField({ description, label, onChange, options, value }: ChoiceFieldProps) {
   return (
     <div className="flex flex-col gap-2" title={description}>
       <span className="text-ink text-sm font-medium">{label}</span>
 
-      <ChoiceControl {...props} />
+      {options.length <= SEGMENTED_LIMIT ? (
+        <SegmentedChoice label={label} onChange={onChange} options={options} value={value} />
+      ) : (
+        <ListChoice label={label} onChange={onChange} options={options} value={value} />
+      )}
     </div>
   );
 }

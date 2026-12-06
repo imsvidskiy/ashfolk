@@ -12,7 +12,7 @@ import {
 import { Ground, groundDefinition } from "../../content/grounds.ts";
 import { isWinter, SEASON_COUNT } from "../../content/seasons.ts";
 import { FULL_TURN } from "../../shared/math.ts";
-import { ORTHOGONAL_STEPS } from "../../world/world-grid.ts";
+import { ORTHOGONAL_OFFSETS } from "../../world/world-grid.ts";
 import { aroundPoint } from "../agents/navigation.ts";
 import { NO_BUILDING, PLOT_GROUND, type WorldState } from "../world/world-state.ts";
 import { isDryWay } from "./footprints.ts";
@@ -76,16 +76,10 @@ function besideExistingField(tribe: Tribe, context: SocietyContext): number | nu
   }
 
   const field = random.pick(tribe.fields);
-  const [columnStep, rowStep] = random.pick(ORTHOGONAL_STEPS);
+  const offset = random.pick(ORTHOGONAL_OFFSETS);
+  const neighbor = grid.neighborIndex(grid.columnOf(field.cell), grid.rowOf(field.cell), offset);
 
-  const column = grid.columnOf(field.cell) + columnStep;
-  const row = grid.rowOf(field.cell) + rowStep;
-
-  if (!grid.contains(column, row)) {
-    return null;
-  }
-
-  return grid.index(column, row);
+  return neighbor < 0 ? null : neighbor;
 }
 
 function anywhereNearCamp(tribe: Tribe, context: SocietyContext): number {
@@ -226,21 +220,32 @@ export function updateFields(tribe: Tribe, context: SocietyContext, days: number
 }
 
 export function abandonFloodedFields(tribe: Tribe, world: WorldState): void {
-  const flooded = tribe.fields.filter((field) => {
-    return world.isWater(field.cell);
-  });
+  let hasFlooded = false;
 
-  if (flooded.length === 0) {
+  for (const field of tribe.fields) {
+    if (world.isWater(field.cell)) {
+      hasFlooded = true;
+      abandonField(field, world);
+    }
+  }
+
+  if (!hasFlooded) {
     return;
   }
 
-  for (const field of flooded) {
-    abandonField(field, world);
+  tribe.fields = tribe.fields.filter((field) => {
+    return !world.isWater(field.cell);
+  });
+}
+
+function hasSowableCrop(tribe: Tribe, season: number): boolean {
+  for (const kind of CROP_KINDS) {
+    if (knows(tribe, CROPS[kind].technology) && isSowingTime(kind, season)) {
+      return true;
+    }
   }
 
-  tribe.fields = tribe.fields.filter((field) => {
-    return !flooded.includes(field);
-  });
+  return false;
 }
 
 function cropToSow(tribe: Tribe, field: Field, season: number): CropKind | null {
@@ -262,7 +267,7 @@ export function fieldTask(tribe: Tribe, field: Field, season: number): FieldTask
     return "harvest";
   }
 
-  if (!field.isSown && cropToSow(tribe, field, season) !== null) {
+  if (!field.isSown && hasSowableCrop(tribe, season)) {
     return "sow";
   }
 

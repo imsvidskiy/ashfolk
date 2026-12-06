@@ -28,9 +28,11 @@ const MELEE_POSES: Readonly<Record<"none" | "spear", PersonPose>> = { none: "bra
 function isCrowded(tick: PersonTick): boolean {
   const { person } = tick;
 
-  return tick.context.people.livingWithin(person.mover.x, person.mover.z, ELBOW_ROOM).some((neighbor) => {
-    return neighbor.id < person.id;
-  });
+  return (
+    tick.context.people.nearestPerson(person.mover.x, person.mover.z, ELBOW_ROOM, (neighbor) => {
+      return neighbor.id < person.id;
+    }) !== null
+  );
 }
 
 function faceFoe(tick: PersonTick, foe: Foe): void {

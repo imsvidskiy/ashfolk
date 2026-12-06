@@ -11,7 +11,7 @@ function collectBuffers(value: unknown, found: Set<ArrayBuffer>): void {
     return;
   }
 
-  const children = value instanceof Map || value instanceof Set ? [...value.values()] : Object.values(value);
+  const children = value instanceof Map || value instanceof Set ? value.values() : Object.values(value);
 
   for (const child of children) {
     collectBuffers(child, found);

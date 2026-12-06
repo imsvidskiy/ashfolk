@@ -234,6 +234,7 @@ export class VegetationView {
   readonly #heldInstance = new Float32Array(FLOATS_PER_PLANT);
   readonly #highlight = uniform(new Vector3());
   readonly #looks: readonly SpeciesLook[];
+  readonly #materials: readonly MeshStandardNodeMaterial[];
   readonly #mirror: WorldMirror;
   readonly #shadowProxies: readonly PlantBatch[];
   #heldBatch: InstanceBatch | null = null;
@@ -268,6 +269,7 @@ export class VegetationView {
     this.#chunkLevels = new Int8Array(this.chunks.chunks.length).fill(HIDDEN_LEVEL);
     this.#chunkShadows = new Uint8Array(this.chunks.chunks.length);
 
+    const ownedMaterials: MeshStandardNodeMaterial[] = [];
     const materials = mapPlantSpecies(({ canopyFuel, index: species }) => {
       const options = {
         crown: {
@@ -283,12 +285,15 @@ export class VegetationView {
         textures,
         weather: this.weather,
       };
+      const fading = createPlantMaterial({ ...options, fadingExtent: crowns[species] });
+      const solid = createPlantMaterial({ ...options, fadingExtent: null });
 
-      return {
-        fading: createPlantMaterial({ ...options, fadingExtent: crowns[species] }),
-        solid: createPlantMaterial({ ...options, fadingExtent: null }),
-      };
+      ownedMaterials.push(fading, solid);
+
+      return { fading, solid };
     });
+
+    this.#materials = ownedMaterials;
 
     this.#batches = models.map((levelModels, levelIndex) => {
       return levelModels.map(({ buckets, mesh, species }) => {
@@ -413,6 +418,10 @@ export class VegetationView {
 
     for (const batch of this.#heldBatches.values()) {
       batch.dispose();
+    }
+
+    for (const material of this.#materials) {
+      material.dispose();
     }
   }
 

@@ -1,33 +1,30 @@
-import { Color, type Group, Sphere, Vector3 } from "three/webgpu";
-import { TOOL_MATERIALS, type ToolMaterial, WEAPON_KINDS, type WeaponKind } from "../../content/weapons.ts";
+import { Color, type Group, type MeshStandardNodeMaterial, Sphere, Vector3 } from "three/webgpu";
+import { TOOL_MATERIALS, type ToolMaterial } from "../../content/weapons.ts";
 import type { GroundPoint } from "../../game/camera/god-camera.ts";
 import { MaterialSlot } from "../../models/materials.ts";
 import { type PersonAppearance, personAppearance } from "../../models/people/appearance.ts";
-import { applyHumanClip, HUMAN_CLIPS, type HumanClipContext } from "../../models/people/human-clips.ts";
+import { applyHumanClip, HUMAN_CLIPS } from "../../models/people/human-clips.ts";
 import { HUMAN_DETAILS } from "../../models/people/human-detail.ts";
 import { activityParts, appearanceParts, buildHumanParts, humanPartIndex } from "../../models/people/human-model.ts";
 import { FIGURE_SCALE, humanBoneScales } from "../../models/people/human-proportions.ts";
 import { HUMAN_BONE_COUNT, HUMAN_SKELETON } from "../../models/people/human-skeleton.ts";
-import { Pose } from "../../models/rig/pose.ts";
 import { SkeletonPoser } from "../../models/rig/skeleton-poser.ts";
-import { smoothstep } from "../../shared/math.ts";
 import { isTarget } from "../../simulation/hand/grab-target.ts";
 import { PERSON_STRIDE, PersonField, restPositionOf } from "../../world/agent-buffers.ts";
 import { CARRIED_ITEMS, type CarriedItem, PERSON_POSES } from "../../world/agent-poses.ts";
+import { WEAPON_CHOICES } from "../../world/gear.ts";
 import type { TribeLooks } from "../tribe-looks.ts";
-import { HIDDEN_LEVEL } from "../view-input.ts";
+import { HIDDEN_LEVEL, levelWithin } from "../view-input.ts";
 import { AgentMotion } from "./agent-motion.ts";
 import { AgentPalette, NO_ROW } from "./agent-palette.ts";
 import {
   type AgentViewInput,
-  detailLevel,
-  farthestFigure,
   forgetUnseen,
   holdFigure,
-  type LevelDistances,
   liftOf,
   NO_SELECTION,
   PERSON_WADING_DEPTH,
+  PoseBlender,
   selectedAgentId,
   slopeLean,
   standingHeight,
@@ -57,10 +54,10 @@ const GEAR_COLORS: Readonly<Record<ToolMaterial, number>> = {
   wood: 0x7a_5d_3f,
 };
 
-const LEVEL_DISTANCES: LevelDistances = { far: 420 * FIGURE_SCALE, high: 70 * FIGURE_SCALE, low: 120 * FIGURE_SCALE };
+const FARTHEST_FIGURE = 420 * FIGURE_SCALE;
+const LEVEL_DISTANCES: readonly number[] = [70 * FIGURE_SCALE, 120 * FIGURE_SCALE, FARTHEST_FIGURE];
 const BOUNDING_LIFT = 0.9 * FIGURE_SCALE;
 const BOUNDING_RADIUS = 1.4 * FIGURE_SCALE;
-const WEAPON_CHOICES: readonly (WeaponKind | null)[] = [null, ...WEAPON_KINDS];
 const GEAR_COLOR_INDEX = PERSON_LAYOUT.colorSlots.indexOf(MaterialSlot.Metal);
 const LEAN_REACH = 1;
 const LEAN_SHARE = 0.3;
@@ -107,15 +104,14 @@ function colorsOf(appearance: PersonAppearance): Color[] {
 export class PeopleView {
   readonly #activityParts = activityTable();
   readonly #batches: PartBatches;
-  readonly #blendedPose = new Pose(HUMAN_BONE_COUNT);
   readonly #bounds = new Sphere(new Vector3(), BOUNDING_RADIUS);
   readonly #gearColors = gearColors();
   readonly #markerAnchor = new Vector3();
   readonly #markerStyles = new Map<number, MarkerStyle>();
+  readonly #material: MeshStandardNodeMaterial;
   readonly #palette = new AgentPalette(PERSON_LAYOUT);
-  readonly #pose = new Pose(HUMAN_BONE_COUNT);
   readonly #poser = new SkeletonPoser(HUMAN_SKELETON);
-  readonly #previousPose = new Pose(HUMAN_BONE_COUNT);
+  readonly #poses = new PoseBlender(HUMAN_BONE_COUNT);
   readonly #seen = new Set<number>();
   readonly #strides = new HumanStrides();
   readonly #tribes: TribeLooks;
@@ -126,8 +122,8 @@ export class PeopleView {
 
   constructor(tribes: TribeLooks) {
     this.#tribes = tribes;
+    this.#material = createSkinnedMaterial(this.#palette, PERSON_LAYOUT);
 
-    const material = createSkinnedMaterial(this.#palette, PERSON_LAYOUT);
     const farParts = buildHumanParts(HUMAN_DETAILS.far);
 
     this.#batches = new PartBatches(
@@ -136,7 +132,7 @@ export class PeopleView {
         { parts: buildHumanParts(HUMAN_DETAILS.low), shadowParts: null },
         { parts: farParts, shadowParts: null },
       ],
-      material
+      this.#material
     );
   }
 
@@ -187,6 +183,7 @@ export class PeopleView {
 
   dispose(): void {
     this.#batches.dispose();
+    this.#material.dispose();
     this.#palette.dispose();
   }
 
@@ -209,7 +206,7 @@ export class PeopleView {
     this.#bounds.center.set(x, y + BOUNDING_LIFT, z);
 
     const distance = input.camera.position.distanceTo(this.#bounds.center);
-    const level = detailLevel(distance, LEVEL_DISTANCES, input.detail);
+    const level = levelWithin(distance, LEVEL_DISTANCES, input.detail);
 
     this.#mark(input, offset, this.#markerAnchor.set(x, y + MARKER_LIFT, z));
 
@@ -259,7 +256,7 @@ export class PeopleView {
     const style = this.#markerStyle(people[offset + PersonField.TribeId]);
     const isSelected = people[offset + PersonField.Id] === this.#selectedId;
 
-    input.markers.add(anchor, style, farthestFigure(LEVEL_DISTANCES, input.detail), isSelected);
+    input.markers.add(anchor, style, FARTHEST_FIGURE * input.detail, isSelected);
   }
 
   #drawWarPaint(people: Float32Array, offset: number, level: number, row: number): void {
@@ -289,25 +286,16 @@ export class PeopleView {
 
     const context = { ageGroup: appearance.ageGroup, carried, motion: appearance.motion };
 
-    applyHumanClip(this.#pose, PERSON_POSES[motion.clip], motion.phase, context);
-
-    const pose = this.#blendIfNeeded(motion, context);
-
-    this.#poser.pose(pose, visual.scales);
-    this.#poser.writePalette(this.#palette.data, this.#palette.rowOffset(row));
-  }
-
-  #blendIfNeeded(motion: AgentMotion, context: HumanClipContext): Pose {
-    if (motion.blend >= 1) {
-      return this.#pose;
-    }
-
-    const eased = smoothstep(0, 1, motion.blend);
-
-    applyHumanClip(this.#previousPose, PERSON_POSES[motion.previousClip], motion.previousPhase, context);
-    this.#blendedPose.blendBetween(this.#previousPose, this.#pose, eased);
-
-    return this.#blendedPose;
+    this.#poses.write(
+      motion,
+      (pose, clip, phase) => {
+        applyHumanClip(pose, PERSON_POSES[clip], phase, context);
+      },
+      this.#poser,
+      visual.scales,
+      this.#palette,
+      row
+    );
   }
 
   #visualFor(people: Float32Array, offset: number): PersonVisual {

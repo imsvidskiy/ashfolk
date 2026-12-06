@@ -53,44 +53,90 @@ export function completedBuilding(buildings: BuildingSystem, id: number | null):
   return building;
 }
 
-export function tribeBuildings(tribe: Tribe, buildings: BuildingSystem): Building[] {
+function matchedBuilding(
+  buildings: BuildingSystem,
+  id: number | null,
+  predicate: (building: Building) => boolean
+): Building | null {
+  const building = buildings.find(id);
+
+  if (building !== null && predicate(building)) {
+    return building;
+  }
+
+  return null;
+}
+
+export function findTribeBuilding(
+  tribe: Tribe,
+  buildings: BuildingSystem,
+  predicate: (building: Building) => boolean
+): Building | null {
   const { campfireId, shelterIds, storehouseId, structureIds, totemId } = tribe.buildings;
 
-  const found: Building[] = [];
+  const campfire = matchedBuilding(buildings, campfireId, predicate);
 
-  collectBuilding(buildings, campfireId, found);
-  collectBuilding(buildings, storehouseId, found);
-  collectBuilding(buildings, totemId, found);
+  if (campfire !== null) {
+    return campfire;
+  }
+
+  const storehouse = matchedBuilding(buildings, storehouseId, predicate);
+
+  if (storehouse !== null) {
+    return storehouse;
+  }
+
+  const totem = matchedBuilding(buildings, totemId, predicate);
+
+  if (totem !== null) {
+    return totem;
+  }
 
   for (const shelterId of shelterIds) {
-    collectBuilding(buildings, shelterId, found);
+    const shelter = matchedBuilding(buildings, shelterId, predicate);
+
+    if (shelter !== null) {
+      return shelter;
+    }
   }
 
   for (const structureId of structureIds) {
-    collectBuilding(buildings, structureId, found);
+    const structure = matchedBuilding(buildings, structureId, predicate);
+
+    if (structure !== null) {
+      return structure;
+    }
   }
+
+  return null;
+}
+
+export function forEachTribeBuilding(
+  tribe: Tribe,
+  buildings: BuildingSystem,
+  visit: (building: Building) => void
+): void {
+  findTribeBuilding(tribe, buildings, (building) => {
+    visit(building);
+
+    return false;
+  });
+}
+
+export function tribeBuildings(tribe: Tribe, buildings: BuildingSystem): Building[] {
+  const found: Building[] = [];
+
+  forEachTribeBuilding(tribe, buildings, (building) => {
+    found.push(building);
+  });
 
   return found;
 }
 
-function collectBuilding(buildings: BuildingSystem, id: number | null, found: Building[]): void {
-  const building = buildings.find(id);
-
-  if (building !== null) {
-    found.push(building);
-  }
-}
-
 export function completedOfKind(tribe: Tribe, buildings: BuildingSystem, kind: BuildingKind): Building | null {
-  const building = tribeBuildings(tribe, buildings).find((candidate) => {
+  return findTribeBuilding(tribe, buildings, (candidate) => {
     return candidate.kind === kind && isComplete(candidate);
   });
-
-  if (building === undefined) {
-    return null;
-  }
-
-  return building;
 }
 
 export function sleepingSpot(person: Person, tribe: Tribe, buildings: BuildingSystem, random: RandomSource): Waypoint {

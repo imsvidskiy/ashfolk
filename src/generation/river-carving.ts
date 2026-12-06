@@ -3,6 +3,7 @@ import { MinHeap } from "../shared/min-heap.ts";
 import { isOnIsland } from "../world/coast.ts";
 import {
   hasWater,
+  isRiverWater,
   NO_WATER,
   type River,
   type RiverPoint,
@@ -12,7 +13,7 @@ import {
 } from "../world/water.ts";
 import { NEIGHBOR_OFFSETS, type WorldGrid } from "../world/world-grid.ts";
 import { NO_CELL } from "./drainage.ts";
-import { carvePond, isRiverWater } from "./ponds.ts";
+import { carvePond } from "./ponds.ts";
 import { riverStrengthFor } from "./river-chains.ts";
 import { interpolatePoint } from "./river-paths.ts";
 
@@ -323,9 +324,15 @@ function keepRiversDescending(targets: ChannelTargets, rivers: readonly River[])
 }
 
 function isRiverWaterAt(targets: ChannelTargets, column: number, row: number): boolean {
-  const { grid } = targets;
+  const { grid, heights, riverStrength, waterSurface } = targets;
 
-  return grid.contains(column, row) && isRiverWater(targets, grid.index(column, row));
+  if (!grid.contains(column, row)) {
+    return false;
+  }
+
+  const cell = grid.index(column, row);
+
+  return isRiverWater(waterSurface[cell], heights[cell], riverStrength[cell]);
 }
 
 function pinchedBank(targets: ChannelTargets, cell: number): PinchedBank | null {
@@ -357,14 +364,13 @@ function pinchedBank(targets: ChannelTargets, cell: number): PinchedBank | null 
 }
 
 function fillPinchedBanks(targets: ChannelTargets): void {
-  const { coastDistance, grid, heights, lakeIds, riverStrength, waterSurface } = targets;
+  const { grid, heights, lakeIds, riverStrength, waterSurface } = targets;
 
   for (let pass = 0; pass < PINCH_PASSES; pass += 1) {
     const pinched: PinchedBank[] = [];
 
     for (let cell = 0; cell < grid.cellCount; cell += 1) {
-      const isDryBank =
-        isOnIsland(coastDistance, cell) && lakeIds[cell] === NO_CELL && !hasWater(waterSurface[cell], heights[cell]);
+      const isDryBank = lakeIds[cell] === NO_CELL && isDryLand(targets, cell);
 
       const bank = isDryBank ? pinchedBank(targets, cell) : null;
 

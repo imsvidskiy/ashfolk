@@ -15,7 +15,7 @@ import type { StructureLevel } from "../../models/structures/structure-parts.ts"
 import { type CellRegion, regionsOverlap } from "../../world/change-tracking.ts";
 import type { Crossing } from "../../world/crossings.ts";
 import type { WorldGrid } from "../../world/world-grid.ts";
-import { geometryFromMeshData } from "../instancing.ts";
+import { bufferGeometryFromMeshData } from "../instancing.ts";
 import { SNOW_COLOR, slotColorTable, snowCoverNode } from "../node-helpers.ts";
 import { markOutlined } from "../outlines.ts";
 import { cellAtNode } from "../terrain/height-sampling.ts";
@@ -55,10 +55,8 @@ function bridgeGeometry(mirror: WorldMirror, crossing: Crossing, level: Structur
     },
     level
   );
-  const geometry = geometryFromMeshData(model, WOOD_CHANNELS);
-  geometry.instanceCount = 1;
 
-  return geometry;
+  return bufferGeometryFromMeshData(model, WOOD_CHANNELS);
 }
 
 function removeBridge(bridge: PlacedBridge): void {

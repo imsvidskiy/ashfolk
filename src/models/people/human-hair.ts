@@ -260,17 +260,20 @@ function braidPath(): TubePoint[] {
 }
 
 export function addBraids(builder: MeshBuilder, detail: HumanDetail): void {
-  const braid = alongPath(braidPath(), detail);
+  const braid = tube(alongPath(braidPath(), detail), {
+    radialSegments: segmentsAtLeast(detail, 5, detail.limbSegments - 2),
+  });
+  const tie = trimmedRing(detail, 0.016, 0.006, 8);
   const style = { ...headToChestStyle(1.58, 1.42), slot: MaterialSlot.Hair };
 
   builder.add(capShell(detail, 0.012), { style: HAIR });
 
   forEachSide((_side, mirror) => {
-    builder.add(tube(braid, { radialSegments: segmentsAtLeast(detail, 5, detail.limbSegments - 2) }), {
+    builder.add(braid, {
       style,
       transform: mirror,
     });
-    builder.add(trimmedRing(detail, 0.016, 0.006, 8), {
+    builder.add(tie, {
       style: { ...style, slot: MaterialSlot.Accent },
       transform: combine(mirror, transformOf({ position: [0.12, 1.325, 0.088], rotation: [0.3, 0, 0] })),
     });

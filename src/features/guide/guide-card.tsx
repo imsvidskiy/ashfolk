@@ -1,6 +1,6 @@
 import { ChevronDown } from "lucide-react";
 import { useId, useState } from "react";
-import { useEngine } from "../../app/use-engine.ts";
+import { currentEngine } from "../../app/use-engine.ts";
 import { POWERS, type PowerId } from "../../content/powers.ts";
 import { TextButton } from "../../design/buttons.tsx";
 import { cn } from "../../design/cn.ts";
@@ -11,7 +11,7 @@ import { FOCUS_RING } from "../../design/styles.ts";
 import { useIsTouch } from "../../design/use-media-query.ts";
 import { focusOnCamp, showTribe } from "../inspector/use-focus-camera.ts";
 import { useInterfaceStore } from "../interface/interface-store.ts";
-import { useSidePanel } from "../journal/use-side-panel.ts";
+import { closeSidePanel, openJournal } from "../journal/use-side-panel.ts";
 import { usePowerStore } from "../powers/power-store.ts";
 import { useWorldStore } from "../world/world-store.ts";
 import { useGuideStore } from "./guide-store.ts";
@@ -33,67 +33,69 @@ function initiallyExpanded(): boolean {
   return !window.matchMedia("(max-height: 32rem)").matches;
 }
 
+function equip(powerId: PowerId): GuideAction {
+  return {
+    label: `Choose ${POWERS[powerId].name}`,
+    onClick: () => {
+      if (powerId === "abundance") {
+        const engine = currentEngine();
+        const { snapshot } = useWorldStore.getState();
+        const tribe = snapshot?.inspection?.kind === "tribe" ? snapshot.inspection.summary : snapshot?.tribes[0];
+
+        if (engine !== null && tribe !== undefined) {
+          focusOnCamp(engine, tribe);
+        }
+      }
+
+      closeSidePanel();
+      usePowerStore.getState().selectPower(powerId);
+    },
+  };
+}
+
+function handleVisitCamp(): void {
+  const engine = currentEngine();
+  const tribe = useWorldStore.getState().snapshot?.tribes[0];
+
+  if (engine === null || tribe === undefined) {
+    return;
+  }
+
+  showTribe(engine, tribe);
+}
+
+function handleWatch(): void {
+  const engine = currentEngine();
+
+  if (engine === null) {
+    return;
+  }
+
+  engine.session.send({ speed: 2, type: "setSpeed" });
+
+  if (engine.session.frame.isPaused) {
+    engine.session.send({ isPaused: false, type: "setPaused" });
+  }
+}
+
+function handleChronicle(): void {
+  openJournal("chronicle");
+  useGuideStore.getState().record({ kind: "step", step: "chronicle" });
+}
+
+function handleRelations(): void {
+  openJournal("relations");
+  useGuideStore.getState().dismiss();
+}
+
 function useLesson(tip: GuideTipId): Lesson {
-  const engine = useEngine();
   const isTouch = useIsTouch();
-  const { close, openJournal } = useSidePanel();
   const selectedPower = usePowerStore((state) => {
     return state.selectedPowerId;
   });
   const tribeName = useWorldStore((state) => {
     return state.snapshot?.tribes[0]?.name;
   });
-
-  function equip(powerId: PowerId): GuideAction {
-    return {
-      label: `Choose ${POWERS[powerId].name}`,
-      onClick: () => {
-        if (powerId === "abundance") {
-          const { snapshot } = useWorldStore.getState();
-          const tribe = snapshot?.inspection?.kind === "tribe" ? snapshot.inspection.summary : snapshot?.tribes[0];
-
-          if (engine !== null && tribe !== undefined) {
-            focusOnCamp(engine, tribe);
-          }
-        }
-
-        close();
-        usePowerStore.getState().selectPower(powerId);
-      },
-    };
-  }
-
-  function handleVisitCamp(): void {
-    const tribe = useWorldStore.getState().snapshot?.tribes[0];
-
-    if (engine === null || tribe === undefined) {
-      return;
-    }
-
-    showTribe(engine, tribe);
-  }
-
-  function handleWatch(): void {
-    if (engine === null) {
-      return;
-    }
-
-    engine.session.send({ speed: 2, type: "setSpeed" });
-
-    if (engine.session.frame.isPaused) {
-      engine.session.send({ isPaused: false, type: "setPaused" });
-    }
-  }
-
-  function handleChronicle(): void {
-    openJournal("chronicle");
-    useGuideStore.getState().record({ kind: "step", step: "chronicle" });
-  }
-
-  function handleRelations(): void {
-    openJournal("relations");
-    useGuideStore.getState().dismiss();
-  }
 
   if ((tip === "follow" || tip === "use") && tribeName === undefined) {
     return {

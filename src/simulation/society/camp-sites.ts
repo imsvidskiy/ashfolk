@@ -144,7 +144,7 @@ function waterScore(world: WorldState, point: Waypoint): number {
 }
 
 function isBesideWater(world: WorldState, point: Waypoint): boolean {
-  return world.grid.cellsInRadius(point.x, point.z, TOO_CLOSE_TO_WATER).some((cell) => {
+  return world.grid.someCellInRadius(point.x, point.z, TOO_CLOSE_TO_WATER, (cell) => {
     return world.isWater(cell);
   });
 }

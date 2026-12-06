@@ -1,6 +1,6 @@
 import { ChevronDown } from "lucide-react";
-import type { ToggleEvent } from "react";
-import { useSendCommand } from "../../app/use-engine.ts";
+import { type ToggleEvent, useCallback } from "react";
+import { sendCommand } from "../../app/use-engine.ts";
 import {
   describeParameterGroups,
   type ParameterField,
@@ -46,7 +46,6 @@ function ruleValue(rules: RuleValues, groupKey: string, fieldKey: string): Param
 }
 
 function useWorldRules() {
-  const send = useSendCommand();
   const confirmedRules = useWorldStore((state) => {
     return state.snapshot?.rules;
   });
@@ -54,7 +53,7 @@ function useWorldRules() {
 
   function applyRules(next: WorldRules): void {
     holdRules(next);
-    send({ rules: next, type: "setWorldRules" });
+    sendCommand({ rules: next, type: "setWorldRules" });
   }
 
   function handleRuleChange(groupKey: string, fieldKey: string, value: ParameterValue): void {
@@ -74,14 +73,13 @@ function useWorldRules() {
   return { handleReset, handleRuleChange, rules };
 }
 
-function useRuleChange(groupKey: string, onChange: RuleChange) {
-  return (key: string, value: ParameterValue) => {
-    onChange(groupKey, key, value);
-  };
-}
-
 function RuleControl({ field, group, onChange, rules }: RuleControlProps) {
-  const handleChange = useRuleChange(group.key, onChange);
+  const handleChange = useCallback(
+    (key: string, value: ParameterValue) => {
+      onChange(group.key, key, value);
+    },
+    [group.key, onChange]
+  );
 
   return <ParameterControl field={field} onChange={handleChange} value={ruleValue(rules, group.key, field.key)} />;
 }

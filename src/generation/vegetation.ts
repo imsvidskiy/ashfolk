@@ -6,7 +6,7 @@ import {
   isTreeSpecies,
   PLANTING_RULES,
   type PlantingRule,
-  plantSpeciesDefinition,
+  plantHeight,
   TREE_SPACING,
 } from "../content/plants.ts";
 import { FULL_TURN, hashToUnit } from "../shared/math.ts";
@@ -54,12 +54,6 @@ function skipPlacement(random: RandomSource): void {
   for (let draw = 0; draw < DRAWS_PER_PLACEMENT; draw += 1) {
     random.next();
   }
-}
-
-export function plantHeight(species: number, random: RandomSource, heightScale: number): number {
-  const [shortest, tallest] = plantSpeciesDefinition(species).heightRange;
-
-  return random.between(shortest, tallest) * heightScale;
 }
 
 function blendedBiome(terrain: TerrainData, grid: WorldGrid, cell: number, seed: number): number {

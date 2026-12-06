@@ -50,12 +50,18 @@ export function nearestFoeAmong(tick: PersonTick, candidates: readonly Person[],
   return personFoe(nearest);
 }
 
-export function nearbyFighters(tick: PersonTick, tribeId: number, radius: number): Person[] {
+export function nearestStandingFighter(tick: PersonTick, tribeId: number, radius: number): Foe | null {
   const { mover } = tick.person;
 
-  return tick.context.people.livingWithin(mover.x, mover.z, radius).filter((person) => {
+  const fighter = tick.context.people.nearestPerson(mover.x, mover.z, radius, (person) => {
     return person.tribeId === tribeId && isStandingFighter(person);
   });
+
+  if (fighter === null) {
+    return null;
+  }
+
+  return personFoe(fighter);
 }
 
 export function assailantOf(tick: PersonTick, tribeId: number): Person | null {

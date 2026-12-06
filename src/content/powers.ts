@@ -554,18 +554,34 @@ export function powersInCategory(category: PowerCategory): readonly PowerId[] {
   return powerGroupsInCategory(category).flat();
 }
 
+type PowerDefinitions = { readonly [Id in PowerId]: { readonly parameters: z.ZodType<PowerParameters<Id>> } };
+
+const POWER_DEFINITIONS: PowerDefinitions = POWERS;
+
 export function defaultPowerParameters(powerId: PowerId): ParameterValueMap {
   return POWERS[powerId].parameters.parse({});
 }
 
-export function readPowerParameters(powerId: PowerId, values: unknown): ParameterValueMap {
-  const result = POWERS[powerId].parameters.safeParse(values);
+export function parsePowerParameters<Id extends PowerId>(powerId: Id, values: unknown): PowerParameters<Id> | null {
+  const schema: z.ZodType<PowerParameters<Id>> = POWER_DEFINITIONS[powerId].parameters;
+
+  const result = schema.safeParse(values);
 
   if (!result.success) {
     console.warn(`Ignoring invalid parameters for ${powerId}`, result.error.issues);
 
-    return defaultPowerParameters(powerId);
+    return null;
   }
 
   return result.data;
+}
+
+export function readPowerParameters(powerId: PowerId, values: unknown): ParameterValueMap {
+  const parsed = parsePowerParameters(powerId, values);
+
+  if (parsed === null) {
+    return defaultPowerParameters(powerId);
+  }
+
+  return parsed;
 }

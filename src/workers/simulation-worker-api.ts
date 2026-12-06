@@ -5,6 +5,7 @@ import type { InitialWorld, SimulationFrame } from "../simulation/frame.ts";
 import {
   hasLandChanged,
   type LoadedWorld,
+  needsLegacyFingerprint,
   PLANT_SPECIES_NAMES,
   restoreSavedWorld,
   SAVE_VERSION,
@@ -159,9 +160,7 @@ export function createSimulationWorkerApi(
     loadWorld: (saved, onProgress) => {
       const state = readSavedWorld(saved);
 
-      const shouldCheckLegacyFingerprint =
-        state.generationFingerprint !== null && state.plantSpecies.includes("Boulder");
-      const loaded = generateUnsettled(state.request, withSmallSketches(onProgress), shouldCheckLegacyFingerprint);
+      const loaded = generateUnsettled(state.request, withSmallSketches(onProgress), needsLegacyFingerprint(state));
 
       restoreSavedWorld(loaded, state);
 

@@ -1,12 +1,20 @@
 import { clamp, lerp, smoothstep } from "../shared/math.ts";
-import { hasWater, POND_SHORE_SLOPE, pondEdgeReach, pondOutlineExtent, type Spring } from "../world/water.ts";
+import {
+  hasWater,
+  isRiverWater,
+  POND_BEACH_WIDTH,
+  POND_SHORE_SLOPE,
+  POND_STRAND_WIDTH,
+  POND_WIDEST_BEACH,
+  pondEdgeReach,
+  pondOutlineExtent,
+  pondShoreReach,
+  type Spring,
+} from "../world/water.ts";
 import type { WorldGrid } from "../world/world-grid.ts";
 
 const DEEPEST_POND = 6.5;
 const STRAND_HEIGHT = 0.2;
-const STRAND_WIDTH = 15;
-const BEACH_WIDTH = 12;
-const WIDEST_BEACH = 56;
 const GENTLE_SHORE_SLOPE = 0.15;
 const DEEPEST_SHORE_CUT = 15;
 const WET_REACH = 0.75;
@@ -45,7 +53,7 @@ export function pondFits(grid: WorldGrid, heights: Float32Array, pond: Spring): 
   const shoreReach = grid.cellSize * SHORE_CELLS;
   const rimReach = grid.cellSize * RIM_CELLS;
 
-  for (const cell of grid.cellsInRadius(pond.x, pond.z, pondOutlineExtent(pond) + Math.max(shoreReach, rimReach))) {
+  return !grid.someCellInRadius(pond.x, pond.z, pondOutlineExtent(pond) + Math.max(shoreReach, rimReach), (cell) => {
     const x = grid.cellCenterX(cell);
     const z = grid.cellCenterZ(cell);
 
@@ -54,15 +62,11 @@ export function pondFits(grid: WorldGrid, heights: Float32Array, pond: Spring): 
     const isRim = reach < 0 && reach > -rimReach;
 
     if (reach > -shoreReach && rise > highestCuttableRise(reach)) {
-      return false;
+      return true;
     }
 
-    if (isRim && rise < -LOWEST_RIM && !isAtOutlet(pond, x, z, grid.cellSize)) {
-      return false;
-    }
-  }
-
-  return true;
+    return isRim && rise < -LOWEST_RIM && !isAtOutlet(pond, x, z, grid.cellSize);
+  });
 }
 
 export function pondCut(grid: WorldGrid, heights: Float32Array, pond: Spring): number {
@@ -75,10 +79,6 @@ export function pondCut(grid: WorldGrid, heights: Float32Array, pond: Spring): n
   }
 
   return cut;
-}
-
-export function isRiverWater(targets: PondTargets, cell: number): boolean {
-  return targets.riverStrength[cell] > 0 && hasWater(targets.waterSurface[cell], targets.heights[cell]);
 }
 
 function fillPondCell(targets: PondTargets, pond: Spring, cell: number, reach: number): void {
@@ -97,15 +97,15 @@ function fillPondCell(targets: PondTargets, pond: Spring, cell: number, reach: n
 }
 
 function shapeShore(targets: PondTargets, pond: Spring, cell: number, reach: number): void {
-  const { grid, heights, riverStrength, uncarvedHeights } = targets;
+  const { grid, heights, riverStrength, uncarvedHeights, waterSurface } = targets;
 
-  if (isRiverWater(targets, cell)) {
+  if (isRiverWater(waterSurface[cell], heights[cell], riverStrength[cell])) {
     return;
   }
 
   const riseAboveStrand = Math.max(0, uncarvedHeights[cell] - (pond.level + STRAND_HEIGHT));
-  const beachWidth = clamp(riseAboveStrand / GENTLE_SHORE_SLOPE, BEACH_WIDTH, WIDEST_BEACH);
-  const rise = smoothstep(STRAND_WIDTH, STRAND_WIDTH + beachWidth, -reach);
+  const beachWidth = clamp(riseAboveStrand / GENTLE_SHORE_SLOPE, POND_BEACH_WIDTH, POND_WIDEST_BEACH);
+  const rise = smoothstep(POND_STRAND_WIDTH, POND_STRAND_WIDTH + beachWidth, -reach);
 
   const beach = lerp(pond.level + STRAND_HEIGHT, uncarvedHeights[cell], rise);
   const deepest = uncarvedHeights[cell] - DEEPEST_SHORE_CUT * (1 - rise);
@@ -119,10 +119,6 @@ function shapeShore(targets: PondTargets, pond: Spring, cell: number, reach: num
   const bank = Math.min(pond.level + STRAND_HEIGHT, uncarvedHeights[cell]);
 
   heights[cell] = Math.max(heights[cell], bank);
-}
-
-export function pondShoreReach(pond: Spring): number {
-  return pondOutlineExtent(pond) + STRAND_WIDTH + WIDEST_BEACH;
 }
 
 export function carvePond(targets: PondTargets, pond: Spring): void {

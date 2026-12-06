@@ -1,3 +1,4 @@
+import { useCallback } from "react";
 import { useEngine } from "../../app/use-engine.ts";
 import { TextButton } from "../../design/buttons.tsx";
 import { ToggleField } from "../../design/toggle-field.tsx";
@@ -69,20 +70,13 @@ interface FilmingGroupProps {
   readonly toggles: readonly FilmingToggle[];
 }
 
-function useToggleChange(filming: Filming, key: keyof FilmingSettings) {
-  return (isChecked: boolean) => {
-    filming.set({ [key]: isChecked });
-  };
-}
-
-function useToggleAll(filming: Filming, isAllOn: boolean) {
-  return () => {
-    filming.setAll(!isAllOn);
-  };
-}
-
 function FilmingToggleField({ filming, settings, toggle }: FilmingToggleFieldProps) {
-  const handleChange = useToggleChange(filming, toggle.key);
+  const handleChange = useCallback(
+    (isChecked: boolean) => {
+      filming.set({ [toggle.key]: isChecked });
+    },
+    [filming, toggle.key]
+  );
 
   return (
     <ToggleField
@@ -110,7 +104,9 @@ function FilmingControls({ filming }: { readonly filming: Filming }) {
     return value;
   });
 
-  const handleToggleAll = useToggleAll(filming, isAllOn);
+  const handleToggleAll = useCallback(() => {
+    filming.setAll(!isAllOn);
+  }, [filming, isAllOn]);
 
   return (
     <>

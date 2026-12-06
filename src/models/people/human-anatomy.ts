@@ -220,9 +220,10 @@ function addFace(builder: MeshBuilder, detail: HumanDetail, head: Shape): void {
 
   const style = rigidStyle(HumanBone.Head);
   const segments = Math.max(5, detail.headSegments / 2);
+  const ear = sphere(0.028, segments, 5);
 
   forEachSide((_side, mirror) => {
-    builder.add(sphere(0.028, segments, 5), {
+    builder.add(ear, {
       seam: FACE_SEAM,
       style: { ...style, ...SKIN },
       transform: combine(mirror, transformOf({ position: [0.09, 1.622, -0.008], scale: [0.36, 1, 0.72] })),
@@ -233,12 +234,15 @@ function addFace(builder: MeshBuilder, detail: HumanDetail, head: Shape): void {
     return;
   }
 
+  const eye = sphere(0.0125, 6, 4);
+  const brow = tube(headStroke(head, BROW, 0.0045), { radialSegments: 4 });
+
   forEachSide((_side, mirror) => {
-    builder.add(sphere(0.0125, 6, 4), {
+    builder.add(eye, {
       style: { ...style, slot: MaterialSlot.Eye },
       transform: combine(mirror, transformOf({ position: [0.034, 1.632, 0.094] })),
     });
-    builder.add(tube(headStroke(head, BROW, 0.0045), { radialSegments: 4 }), {
+    builder.add(brow, {
       style: { ...style, slot: MaterialSlot.Hair },
       transform: mirror,
     });
@@ -270,15 +274,18 @@ function addArms(builder: MeshBuilder, detail: HumanDetail): void {
 }
 
 function addLegs(builder: MeshBuilder, detail: HumanDetail): void {
+  const leg = tube(alongPath(LEG, detail), { radialSegments: detail.limbSegments });
+  const foot = loft(alongPath(FOOT_SECTIONS, detail), detail.limbSegments);
+
   forEachSide((side, mirror) => {
     const style = { ...legStyle(side), ...SKIN };
 
-    builder.add(tube(alongPath(LEG, detail), { radialSegments: detail.limbSegments }), {
+    builder.add(leg, {
       seam: SKIN_SEAM,
       style,
       transform: mirror,
     });
-    builder.add(loft(alongPath(FOOT_SECTIONS, detail), detail.limbSegments), {
+    builder.add(foot, {
       seam: SKIN_SEAM,
       style,
       transform: footTransform(side),

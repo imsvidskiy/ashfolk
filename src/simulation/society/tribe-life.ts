@@ -12,7 +12,7 @@ import { considerMoving, considerSplit, updateMigration } from "./settlement.ts"
 import type { SocietyContext } from "./society-context.ts";
 import { type Storage, spoilFood, totalFood } from "./stock.ts";
 import { FAITH_BASELINE, knows, learn, type Tribe, upcomingTechnology } from "./tribe.ts";
-import { completedOfKind, tribeBuildings } from "./tribe-places.ts";
+import { completedOfKind, forEachTribeBuilding } from "./tribe-places.ts";
 
 const BASE_LEARNING_PER_DAY = 24;
 const ADULT_LEARNING = 4.5;
@@ -113,22 +113,30 @@ function discoverUpcoming(tribe: Tribe, context: SocietyContext): void {
 }
 
 function storageOf(tribe: Tribe, context: SocietyContext): Storage {
-  const stores = tribeBuildings(tribe, context.buildings).filter((building) => {
-    return isComplete(building) && BUILDINGS[building.kind].storage > 0;
-  });
+  let extra = 0;
+  let hasGranary = false;
+  let hasStorehouse = false;
 
-  const extra = stores.reduce((total, building) => {
-    return total + BUILDINGS[building.kind].storage;
-  }, 0);
+  forEachTribeBuilding(tribe, context.buildings, (building) => {
+    const { storage } = BUILDINGS[building.kind];
+
+    if (!isComplete(building) || storage <= 0) {
+      return;
+    }
+
+    extra += storage;
+
+    if (building.kind === "granary") {
+      hasGranary = true;
+    } else if (building.kind === "storehouse") {
+      hasStorehouse = true;
+    }
+  });
 
   return {
     foodCapacity: OPEN_FOOD_STORAGE + extra,
-    hasGranary: stores.some((building) => {
-      return building.kind === "granary";
-    }),
-    hasStorehouse: stores.some((building) => {
-      return building.kind === "storehouse";
-    }),
+    hasGranary,
+    hasStorehouse,
     pottery: tribe.stock.pottery,
   };
 }

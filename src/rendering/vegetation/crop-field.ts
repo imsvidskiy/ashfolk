@@ -27,8 +27,8 @@ import {
   CROP_HEAD_PART,
 } from "../../models/plants/crop-models.ts";
 import { FULL_TURN, hashToUnit } from "../../shared/math.ts";
-import { GROUND_CHANNELS, GroundChannel } from "../../world/agent-buffers.ts";
 import type { CellRegion, RowRun } from "../../world/change-tracking.ts";
+import { GROUND_CHANNELS, GroundChannel } from "../../world/terrain-data.ts";
 import { geometryFromMeshData, InstanceBatch } from "../instancing.ts";
 import { rotateAroundUp, slotColorTable } from "../node-helpers.ts";
 import { markOutlined } from "../outlines.ts";
@@ -218,6 +218,7 @@ export class CropField {
   readonly #cropBatches: readonly (readonly InstanceBatch[])[];
   readonly #fenceBatches: readonly InstanceBatch[];
   readonly #grownKinds = new Set<number>();
+  readonly #materials: readonly MeshStandardNodeMaterial[];
   readonly #mirror: WorldMirror;
   readonly #plan: FieldPlan;
   #isDirty = true;
@@ -230,6 +231,8 @@ export class CropField {
 
     const cropMaterial = createCropMaterial(weather);
     const fenceMaterial = createFenceMaterial(mirror.grid.cellSize);
+
+    this.#materials = [cropMaterial, fenceMaterial];
 
     this.#cropBatches = CROP_KINDS.map((kind) => {
       return CROP_DETAIL_LEVELS.map((level, levelIndex) => {
@@ -271,6 +274,10 @@ export class CropField {
   dispose(): void {
     for (const batch of [...this.#cropBatches.flat(), ...this.#fenceBatches]) {
       batch.dispose();
+    }
+
+    for (const material of this.#materials) {
+      material.dispose();
     }
   }
 

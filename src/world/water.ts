@@ -3,9 +3,14 @@ import { clamp, FULL_TURN, hashToUnit, lerp, smoothstep, wrapAngle } from "../sh
 export const NO_WATER = -10_000;
 
 export const POND_SHORE_SLOPE = 0.3;
-const RIVER_CHANNEL_CELLS = 0.75;
+export const POND_STRAND_WIDTH = 15;
+export const POND_BEACH_WIDTH = 12;
+export const POND_WIDEST_BEACH = 56;
 
 export const SPRING_KINDS = ["pond", "cave"] as const;
+
+const SHALLOWEST_WATER = 0.05;
+const RIVER_CHANNEL_CELLS = 0.75;
 
 const POND_STRETCH = 1.7;
 const POND_STRETCH_SKEW = 1.6;
@@ -33,8 +38,6 @@ const POND_EXTENT_SLACK = 1.02;
 const POND_FEATURE_SALT = 59.3;
 const POND_DRAWS_PER_FEATURE = 7;
 const REMEMBERED_POND_SHAPES = 1024;
-
-const SHALLOWEST_WATER = 0.05;
 
 const NARROWEST_RIVER = 3.5;
 const WIDEST_RIVER = 26;
@@ -236,12 +239,12 @@ function pondShapeOf(spring: Spring): PondShape {
   }
 
   const key = `${spring.seed},${spring.directionX},${spring.directionZ}`;
+  const remembered = pondShapesByKey.get(key);
 
-  if (pondShapesByKey.size >= REMEMBERED_POND_SHAPES) {
+  if (remembered === undefined && pondShapesByKey.size >= REMEMBERED_POND_SHAPES) {
     pondShapesByKey.clear();
   }
 
-  const remembered = pondShapesByKey.get(key);
   const shape = remembered === undefined ? shapeOf(spring) : remembered;
 
   pondShapesByKey.set(key, shape);
@@ -258,6 +261,10 @@ export function pondOutlineExtent(spring: Spring): number {
   return spring.radius * pondShapeOf(spring).extent;
 }
 
+export function pondShoreReach(pond: Spring): number {
+  return pondOutlineExtent(pond) + POND_STRAND_WIDTH + POND_WIDEST_BEACH;
+}
+
 export function pondEdgeReach(spring: Spring, x: number, z: number): number {
   const angle = Math.atan2(z - spring.z, x - spring.x);
 
@@ -266,6 +273,10 @@ export function pondEdgeReach(spring: Spring, x: number, z: number): number {
 
 export function hasWater(waterSurface: number, ground: number): boolean {
   return waterSurface !== NO_WATER && waterSurface > ground + SHALLOWEST_WATER;
+}
+
+export function isRiverWater(waterSurface: number, ground: number, riverStrength: number): boolean {
+  return riverStrength > 0 && hasWater(waterSurface, ground);
 }
 
 export function riverWidthOfStrength(strength: number): number {

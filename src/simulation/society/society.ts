@@ -114,7 +114,14 @@ function settleFall(person: Person): void {
 }
 
 function isLivingWithin(person: Person, x: number, z: number, radius: number): boolean {
-  return person.isAlive && Math.hypot(person.mover.x - x, person.mover.z - z) < radius;
+  if (!person.isAlive) {
+    return false;
+  }
+
+  const offsetX = person.mover.x - x;
+  const offsetZ = person.mover.z - z;
+
+  return Math.abs(offsetX) < radius && Math.abs(offsetZ) < radius && Math.hypot(offsetX, offsetZ) < radius;
 }
 
 function newcomerAge(isGrownUp: boolean, random: RandomSource): number {
@@ -389,8 +396,23 @@ export class SocietySystem {
   }
 
   damageArea(x: number, z: number, radius: number, damage: number, cause: DeathCause): void {
-    for (const person of this.livingWithin(x, z, radius)) {
-      const distance = Math.hypot(person.mover.x - x, person.mover.z - z);
+    for (const person of this.#people) {
+      if (!person.isAlive || this.isHeld(person)) {
+        continue;
+      }
+
+      const offsetX = person.mover.x - x;
+      const offsetZ = person.mover.z - z;
+
+      if (Math.abs(offsetX) >= radius || Math.abs(offsetZ) >= radius) {
+        continue;
+      }
+
+      const distance = Math.hypot(offsetX, offsetZ);
+
+      if (distance >= radius) {
+        continue;
+      }
 
       person.health -= damage * (1 - distance / radius);
 
@@ -467,7 +489,7 @@ export class SocietySystem {
       updateTribe({ context, days, members: members[position], seconds, tribe });
     }
 
-    for (const person of [...this.#people]) {
+    for (const person of this.#people) {
       this.#updatePerson(person, seconds, days, context);
     }
 

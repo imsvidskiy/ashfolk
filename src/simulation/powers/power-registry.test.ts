@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { POWER_ORDER, POWERS } from "../../content/powers.ts";
-import { parsePowerParameters } from "./power-registry.ts";
+import { POWER_ORDER, POWERS, parsePowerParameters } from "../../content/powers.ts";
 
 describe("power registry", () => {
   it("accepts the defaults of every power", () => {

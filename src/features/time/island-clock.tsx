@@ -1,5 +1,5 @@
 import { type ChangeEvent, type PointerEvent, useId, useLayoutEffect, useRef } from "react";
-import { useSendCommand } from "../../app/use-engine.ts";
+import { sendCommand } from "../../app/use-engine.ts";
 import { cn } from "../../design/cn.ts";
 import { clockMinutes, formatClockMinutes, MINUTES_PER_DAY } from "../../design/format.ts";
 import { GameIcon } from "../../design/game-icon.tsx";
@@ -64,7 +64,6 @@ function DayRing({ hours }: { readonly hours: number }) {
 }
 
 function useClockScrub(hours: number) {
-  const send = useSendCommand();
   const [minute, hold] = useHeldDraft(clockMinutes(hours));
   const input = useRef<HTMLInputElement>(null);
   const drag = useRef<ClockDrag | null>(null);
@@ -77,7 +76,7 @@ function useClockScrub(hours: number) {
 
   function changeMinute(next: number): void {
     hold(next);
-    send({ hours: next / 60, type: "setHours" });
+    sendCommand({ hours: next / 60, type: "setHours" });
   }
 
   function handleChange(event: ChangeEvent<HTMLInputElement>): void {

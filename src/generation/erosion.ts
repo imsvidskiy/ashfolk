@@ -255,18 +255,19 @@ function simulateDroplet(terrain: DropletTerrain, random: RandomSource): void {
 
 function erodeHydraulically(
   heights: Float32Array,
+  size: number,
   resistance: Float32Array,
   random: RandomSource,
   dropletCount: number
 ): void {
-  const size = Math.round(Math.sqrt(heights.length));
-  const map = Float32Array.from(heights, (height) => {
-    return height / HEIGHT_SCALE;
-  });
+  for (let index = 0; index < heights.length; index += 1) {
+    heights[index] /= HEIGHT_SCALE;
+  }
+
   const terrain: DropletTerrain = {
     brush: createBrush(BRUSH_RADIUS, size),
     depositBrush: createBrush(DEPOSIT_BRUSH_RADIUS, size),
-    map,
+    map: heights,
     resistance,
     size,
   };
@@ -275,8 +276,8 @@ function erodeHydraulically(
     simulateDroplet(terrain, random);
   }
 
-  for (let index = 0; index < map.length; index += 1) {
-    heights[index] = map[index] * HEIGHT_SCALE;
+  for (let index = 0; index < heights.length; index += 1) {
+    heights[index] *= HEIGHT_SCALE;
   }
 }
 
@@ -361,7 +362,7 @@ export function erodeAcrossScales(
     const dropletCount = Math.round(coarseSize * coarseSize * scale.dropletsPerCell);
 
     if (scale.factor === 1) {
-      erodeHydraulically(heights, resistance, random, dropletCount);
+      erodeHydraulically(heights, size, resistance, random, dropletCount);
 
       continue;
     }
@@ -369,15 +370,12 @@ export function erodeAcrossScales(
     const coarse = downsample(heights, size, scale.factor);
     const before = Float32Array.from(coarse);
 
-    erodeHydraulically(coarse, downsample(resistance, size, scale.factor), random, dropletCount);
-    addUpsampledChange(
-      heights,
-      size,
-      coarse.map((height, cell) => {
-        return height - before[cell];
-      }),
-      scale.factor,
-      coarseReach
-    );
+    erodeHydraulically(coarse, coarseSize, downsample(resistance, size, scale.factor), random, dropletCount);
+
+    for (let cell = 0; cell < coarse.length; cell += 1) {
+      coarse[cell] -= before[cell];
+    }
+
+    addUpsampledChange(heights, size, coarse, scale.factor, coarseReach);
   }
 }

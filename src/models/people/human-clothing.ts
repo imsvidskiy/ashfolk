@@ -173,19 +173,18 @@ export function addDress(builder: MeshBuilder, detail: HumanDetail): void {
   builder.add(shape, { style: { ...garmentStyle(0.6, 0.5), slot: MaterialSlot.Hide } });
   addBelt(builder, detail, { depthRatio: 0.72, radius: 0.158, y: 1.03 });
 
+  const strap = tube(
+    [
+      { radius: 0.016, x: 0.1, y: 1.33, z: 0.1 },
+      { radius: 0.016, x: 0.12, y: 1.445, z: 0.03 },
+      { radius: 0.016, x: 0.12, y: 1.445, z: -0.06 },
+      { radius: 0.016, x: 0.1, y: 1.33, z: -0.1 },
+    ],
+    { radialSegments: trimSegments(detail, 5) }
+  );
+
   forEachSide((_side, mirror) => {
-    builder.add(
-      tube(
-        [
-          { radius: 0.016, x: 0.1, y: 1.33, z: 0.1 },
-          { radius: 0.016, x: 0.12, y: 1.445, z: 0.03 },
-          { radius: 0.016, x: 0.12, y: 1.445, z: -0.06 },
-          { radius: 0.016, x: 0.1, y: 1.33, z: -0.1 },
-        ],
-        { radialSegments: trimSegments(detail, 5) }
-      ),
-      { style: { ...FLEXIBLE_TORSO_STYLE, slot: MaterialSlot.Hide }, transform: mirror }
-    );
+    builder.add(strap, { style: { ...FLEXIBLE_TORSO_STYLE, slot: MaterialSlot.Hide }, transform: mirror });
   });
 }
 
@@ -234,9 +233,9 @@ export function addCloak(builder: MeshBuilder, detail: HumanDetail): void {
 }
 
 export function addBoots(builder: MeshBuilder, detail: HumanDetail): void {
-  forEachSide((side, mirror) => {
-    const style = { ...legStyle(side), slot: MaterialSlot.Fur };
-    const wrap = loft(
+  const foot = loft(alongPath(FOOT_SECTIONS, detail), detail.limbSegments);
+  const wrap = jaggedTop(
+    loft(
       [
         { radiusX: 0, radiusZ: 0, y: 0.05 },
         { centerZ: -0.008, radiusX: 0.04, radiusZ: 0.042, y: 0.06 },
@@ -246,13 +245,20 @@ export function addBoots(builder: MeshBuilder, detail: HumanDetail): void {
         { centerZ: -0.006, radiusX: 0, radiusZ: 0, y: 0.302 },
       ],
       detail.limbSegments
-    );
+    ),
+    0.28,
+    7,
+    0.025
+  );
 
-    builder.add(loft(alongPath(FOOT_SECTIONS, detail), detail.limbSegments), {
+  forEachSide((side, mirror) => {
+    const style = { ...legStyle(side), slot: MaterialSlot.Fur };
+
+    builder.add(foot, {
       style,
       transform: combine(footTransform(side), transformOf({ position: [0, -0.003, -0.003], scale: [1.16, 1.1, 1.14] })),
     });
-    builder.add(jaggedTop(wrap, 0.28, 7, 0.025), {
+    builder.add(wrap, {
       style,
       transform: combine(mirror, transformOf({ position: [0.1, 0, 0] })),
     });

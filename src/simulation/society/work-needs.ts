@@ -17,10 +17,14 @@ const SEARCH_PATIENCE_DAYS: Readonly<Record<ScarceResource, number>> = {
   wood: 0.4,
 };
 
+export interface WorkOffer {
+  readonly start: () => Job | null;
+  readonly weight: number;
+}
+
 export interface WorkOption {
-  kind: JobKind;
-  start: (tick: PersonTick, construction: ResourceAmounts) => Job | null;
-  weight: (tick: PersonTick, construction: ResourceAmounts) => number;
+  readonly kind: JobKind;
+  readonly offer: (tick: PersonTick, construction: ResourceAmounts) => WorkOffer | null;
 }
 
 export function foodNeed(tick: PersonTick): number {

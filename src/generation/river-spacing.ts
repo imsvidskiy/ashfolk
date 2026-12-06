@@ -86,18 +86,9 @@ function spacingBetween(spacing: Spacing, cell: number, other: number): number {
 }
 
 function riverCellAt(spacing: Spacing, column: number, row: number, offset: NearbyOffset): number {
-  const { grid, owners } = spacing;
+  const other = spacing.grid.neighborIndex(column, row, offset);
 
-  const otherColumn = column + offset.column;
-  const otherRow = row + offset.row;
-
-  if (!grid.contains(otherColumn, otherRow)) {
-    return NO_CELL;
-  }
-
-  const other = grid.index(otherColumn, otherRow);
-
-  return owners[other] === NO_CELL ? NO_CELL : other;
+  return other < 0 || spacing.owners[other] === NO_CELL ? NO_CELL : other;
 }
 
 function nearestRiver(
@@ -210,6 +201,10 @@ function junctionFor(spacing: Spacing, cell: number): number {
 
   if (nearest === null || nearest.distance >= spacingBetween(spacing, cell, nearest.cell)) {
     return NO_CELL;
+  }
+
+  if (heights[nearest.cell] <= heights[cell]) {
+    return nearest.cell;
   }
 
   const lower = nearestRiver(spacing, cell, spacing.reach, (other) => {

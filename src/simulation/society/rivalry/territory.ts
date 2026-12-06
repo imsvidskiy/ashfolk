@@ -1,4 +1,4 @@
-import { clamp } from "../../../shared/math.ts";
+import { clamp, saturate } from "../../../shared/math.ts";
 import type { Waypoint } from "../../agents/navigation.ts";
 import type { Building } from "../buildings.ts";
 import type { Tribe } from "../tribe.ts";
@@ -49,16 +49,16 @@ function distanceBetween(first: Claim, second: Claim): number {
   return Math.hypot(first.x - second.x, first.z - second.z);
 }
 
-export function claimOverlap(first: Claim, second: Claim): number {
-  const overlap = first.radius + second.radius - distanceBetween(first, second);
+function circleOverlap(firstRadius: number, secondRadius: number, distance: number): number {
+  return saturate((firstRadius + secondRadius - distance) / Math.min(firstRadius, secondRadius));
+}
 
-  return clamp(overlap / Math.min(first.radius, second.radius), 0, 1);
+export function claimOverlap(first: Claim, second: Claim): number {
+  return circleOverlap(first.radius, second.radius, distanceBetween(first, second));
 }
 
 export function rangeOverlap(first: Claim, second: Claim): number {
-  const overlap = first.range + second.range - distanceBetween(first, second);
-
-  return clamp(overlap / Math.min(first.range, second.range), 0, 1);
+  return circleOverlap(first.range, second.range, distanceBetween(first, second));
 }
 
 export function isInsideClaim(claim: Claim, point: Waypoint): boolean {

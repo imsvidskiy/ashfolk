@@ -1,8 +1,7 @@
 import { WOODED_BIOMES } from "../../content/biomes.ts";
 import { Ground, type GroundIndex, groundDefinition } from "../../content/grounds.ts";
-import { PlantSpecies, type PlantSpeciesIndex, plantSpeciesDefinition } from "../../content/plants.ts";
+import { PlantSpecies, type PlantSpeciesIndex, plantHeight, plantSpeciesDefinition } from "../../content/plants.ts";
 import type { PowerParameters } from "../../content/powers.ts";
-import { plantHeight } from "../../generation/vegetation.ts";
 import { FULL_TURN } from "../../shared/math.ts";
 import type { RandomSource } from "../../shared/random.ts";
 import { NO_PLANT } from "../../world/vegetation-store.ts";

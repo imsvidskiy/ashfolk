@@ -1,7 +1,7 @@
 import type { RenderTarget } from "three/webgpu";
 import { expect, it as test, vi } from "vitest";
 import { GROUNDS, Ground } from "../../content/grounds.ts";
-import { GROUND_CHANNELS, GroundChannel } from "../../world/agent-buffers.ts";
+import { GROUND_CHANNELS, GroundChannel } from "../../world/terrain-data.ts";
 import { createGraphics } from "../create-graphics.ts";
 import { RENDER_QUALITY } from "../render-quality.ts";
 import { createVegetatedMirror } from "../testing/vegetated-mirror.ts";

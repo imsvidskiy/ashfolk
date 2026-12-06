@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { cropCode, FENCED_CROP_OFFSET } from "../../content/crops.ts";
 import { Ground } from "../../content/grounds.ts";
 import type { WorldMirror } from "../../game/world-mirror.ts";
-import { GROUND_CHANNELS, GroundChannel } from "../../world/agent-buffers.ts";
+import { GROUND_CHANNELS, GroundChannel } from "../../world/terrain-data.ts";
 import { FieldPlan } from "../terrain/field-plan.ts";
 import { cameraAbove } from "../testing/camera-above.ts";
 import { drawnInstances, drawnMeshes } from "../testing/drawn-meshes.ts";

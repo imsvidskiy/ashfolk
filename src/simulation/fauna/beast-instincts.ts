@@ -97,7 +97,7 @@ export interface Pack {
   readonly memberIds: readonly number[];
 }
 
-interface PackHunt {
+export interface PackHunt {
   hasDrawnBlood: boolean;
   readonly preyId: number;
   seconds: number;
@@ -297,19 +297,9 @@ export class BeastInstincts {
 
   steerPacks(packs: readonly Pack[], tick: FaunaTick): void {
     for (const pack of packs) {
-      if (pack.kind !== "wolf") {
-        continue;
+      if (pack.kind === "wolf") {
+        this.#steerPack(pack, tick);
       }
-
-      const members = pack.memberIds
-        .map((id) => {
-          return this.#prey.find(id);
-        })
-        .filter((animal) => {
-          return animal !== null;
-        });
-
-      this.#steerPack(pack, members, tick);
     }
 
     this.#updateFlinches(tick.seconds);
@@ -416,20 +406,34 @@ export class BeastInstincts {
     this.#callOffHunt(mood, members, from);
   }
 
-  #steerPack(pack: Pack, members: readonly Animal[], tick: FaunaTick): void {
+  #packMembers(pack: Pack): Animal[] {
+    const members: Animal[] = [];
+
+    for (const id of pack.memberIds) {
+      const member = this.#prey.find(id);
+
+      if (member !== null) {
+        members.push(member);
+      }
+    }
+
+    return members;
+  }
+
+  #steerPack(pack: Pack, tick: FaunaTick): void {
     const mood = this.#moodOf(pack.id);
 
     mood.hunger = Math.min(1, mood.hunger + tick.days * HUNGER_PER_DAY);
     mood.restDays -= tick.days;
 
     if (mood.hunt !== null) {
-      this.#followHunt(mood, mood.hunt, members, tick);
+      this.#followHunt(mood, mood.hunt, this.#packMembers(pack), tick);
 
       return;
     }
 
     if (mood.chase !== null) {
-      this.#followChase(mood, mood.chase, members, tick);
+      this.#followChase(mood, mood.chase, this.#packMembers(pack), tick);
 
       return;
     }
@@ -439,6 +443,8 @@ export class BeastInstincts {
     if (mood.checkSeconds > 0 || mood.restDays > 0) {
       return;
     }
+
+    const members = this.#packMembers(pack);
 
     mood.checkSeconds = HUNT_CHECK_SECONDS;
     this.#considerHunt(mood, members, tick);

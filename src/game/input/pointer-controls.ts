@@ -253,13 +253,13 @@ export class PointerControls {
   }
 
   #onlyPointer(): TrackedPointer | null {
-    const [pointer, other] = [...this.#pointers.values()];
-
-    if (pointer === undefined || other !== undefined) {
+    if (this.#pointers.size !== 1) {
       return null;
     }
 
-    return pointer;
+    const pointer = this.#pointers.values().next().value;
+
+    return pointer === undefined ? null : pointer;
   }
 
   #commitTool(pointer: TrackedPointer | null): void {
@@ -424,8 +424,7 @@ export class PointerControls {
     const pointer = this.#pointers.get(event.pointerId);
 
     this.#pointers.delete(event.pointerId);
-    this.#pickedScreen = null;
-    this.#carriedX = Number.NaN;
+    this.rehover();
 
     if (pointer === undefined) {
       return;

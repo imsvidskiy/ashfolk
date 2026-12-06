@@ -1,11 +1,11 @@
 import { Menu } from "@base-ui/react/menu";
 import { BookOpen, Check, Download, Ellipsis, Map as MapIcon, Menu as MenuIcon, Settings } from "lucide-react";
-import { type ReactNode, useCallback } from "react";
+import type { ReactNode } from "react";
 import { IconButton } from "../../design/buttons.tsx";
 import { cn } from "../../design/cn.ts";
 import { MENU_ITEM, MENU_POPUP } from "../../design/styles.ts";
 import { useInstall } from "../install/install-store.ts";
-import { useSidePanel } from "../journal/use-side-panel.ts";
+import { openJournal } from "../journal/use-side-panel.ts";
 import { useInterfaceStore } from "./interface-store.ts";
 import { useFullscreen } from "./use-fullscreen.ts";
 
@@ -28,18 +28,17 @@ function MenuEntry({ children, icon, onClick }: MenuEntryProps) {
   );
 }
 
+function handleJournal(): void {
+  openJournal("tribes");
+}
+
 function WorldViews() {
-  const { openJournal } = useSidePanel();
   const isMapOpen = useInterfaceStore((state) => {
     return state.isMapOpen;
   });
   const toggleMap = useInterfaceStore((state) => {
     return state.toggleMap;
   });
-
-  const handleJournal = useCallback(() => {
-    openJournal("tribes");
-  }, [openJournal]);
 
   return (
     <>

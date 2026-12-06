@@ -71,11 +71,13 @@ export function watchTrespass(
   context: SocietyContext
 ): void {
   const weight = context.rules.life.rivalry * days;
+  const tribes = context.people.tribes();
+  const membersByTribe = context.people.membersOfEach(tribes);
 
-  for (const tribe of context.people.tribes()) {
-    const home = claims.get(tribe.id);
+  for (let index = 0; index < tribes.length; index += 1) {
+    const home = claims.get(tribes[index].id);
 
-    for (const person of context.people.membersOf(tribe)) {
+    for (const person of membersByTribe[index]) {
       const kind = person.job?.kind;
 
       if (kind === undefined || !WORK_JOBS.has(kind) || isChild(person)) {

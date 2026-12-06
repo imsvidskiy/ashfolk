@@ -1,4 +1,4 @@
-import { useSendCommand } from "../../app/use-engine.ts";
+import { sendCommand } from "../../app/use-engine.ts";
 import {
   MAXIMUM_TEMPERATURE_OFFSET,
   MAXIMUM_WIND_SPEED,
@@ -46,22 +46,25 @@ function isWeatherChoice(value: string): value is WeatherKind | typeof AUTOMATIC
   );
 }
 
-function useWeatherSettings(weather: WeatherView) {
-  const send = useSendCommand();
+function handleWeatherChange(value: string): void {
+  if (isWeatherChoice(value)) {
+    sendCommand({ type: "setWeather", weather: value });
+  }
+}
+
+function handleTemperatureChange(offset: number): void {
+  sendCommand({ offset, type: "setTemperatureOffset" });
+}
+
+function useWindSettings(weather: WeatherView) {
   const [wind, holdWind] = useHeldDraft<WindSetting>({
     direction: weather.windDirection,
     speed: weather.windBaseSpeed,
   });
 
-  function handleWeatherChange(value: string): void {
-    if (isWeatherChoice(value)) {
-      send({ type: "setWeather", weather: value });
-    }
-  }
-
   function changeWind(next: WindSetting): void {
     holdWind(next);
-    send({ ...next, type: "setWind" });
+    sendCommand({ ...next, type: "setWind" });
   }
 
   function handleDirectionChange(direction: number): void {
@@ -72,16 +75,11 @@ function useWeatherSettings(weather: WeatherView) {
     changeWind({ ...wind, speed });
   }
 
-  function handleTemperatureChange(offset: number): void {
-    send({ offset, type: "setTemperatureOffset" });
-  }
-
-  return { handleDirectionChange, handleSpeedChange, handleTemperatureChange, handleWeatherChange, wind };
+  return { handleDirectionChange, handleSpeedChange, wind };
 }
 
 function WeatherSettings({ weather }: { readonly weather: WeatherView }) {
-  const { handleDirectionChange, handleSpeedChange, handleTemperatureChange, handleWeatherChange, wind } =
-    useWeatherSettings(weather);
+  const { handleDirectionChange, handleSpeedChange, wind } = useWindSettings(weather);
 
   const choice = weather.isAutomatic ? AUTOMATIC : weather.kind;
   const temperatureOffset = Math.round(weather.userTemperatureOffset);

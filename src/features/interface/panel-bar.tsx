@@ -2,7 +2,7 @@ import { BookOpen, Map as MapIcon } from "lucide-react";
 import { TextButton } from "../../design/buttons.tsx";
 import { Island } from "../../design/island.tsx";
 import { WithTooltip } from "../../design/tooltip.tsx";
-import { useSidePanel } from "../journal/use-side-panel.ts";
+import { toggleJournal } from "../journal/use-side-panel.ts";
 import { GameMenu } from "./game-menu.tsx";
 import { useInterfaceStore } from "./interface-store.ts";
 
@@ -10,7 +10,9 @@ const VIEW_BUTTON =
   "h-10 gap-1.5 px-3 font-semibold aria-pressed:bg-dawn-soft aria-pressed:text-ink aria-pressed:[&_svg]:text-dawn pointer-coarse:h-11";
 
 export function PanelBar() {
-  const { isJournalOpen, toggleJournal } = useSidePanel();
+  const isJournalOpen = useInterfaceStore((state) => {
+    return state.isJournalOpen;
+  });
   const isMapOpen = useInterfaceStore((state) => {
     return state.isMapOpen;
   });

@@ -1,5 +1,4 @@
-import type { z } from "zod";
-import { POWERS, type PowerId, type PowerParameters } from "../../content/powers.ts";
+import type { PowerId, PowerParameters } from "../../content/powers.ts";
 import {
   earthquakePower,
   explosionPower,
@@ -65,24 +64,6 @@ const POWER_HANDLERS: PowerHandlers = {
   volcano: volcanoPower,
   wolf: wolfPower,
 };
-
-type PowerDefinitions = { readonly [Id in PowerId]: { readonly parameters: z.ZodType<PowerParameters<Id>> } };
-
-const POWER_DEFINITIONS: PowerDefinitions = POWERS;
-
-export function parsePowerParameters<Id extends PowerId>(powerId: Id, values: unknown): PowerParameters<Id> | null {
-  const schema: z.ZodType<PowerParameters<Id>> = POWER_DEFINITIONS[powerId].parameters;
-
-  const result = schema.safeParse(values);
-
-  if (!result.success) {
-    console.warn(`Ignoring invalid parameters for ${powerId}`, result.error.issues);
-
-    return null;
-  }
-
-  return result.data;
-}
 
 export function applyPower<Id extends PowerId>(
   powerId: Id,

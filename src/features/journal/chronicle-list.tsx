@@ -1,20 +1,23 @@
+import { useCallback } from "react";
 import { GameIcon } from "../../design/game-icon.tsx";
 import { RowButton } from "../../design/row-button.tsx";
 import type { ChronicleEntry } from "../../simulation/chronicle.ts";
-import { useShowSpot } from "../inspector/use-focus-camera.ts";
+import { showSpot } from "../inspector/use-focus-camera.ts";
 import { useWorldStore } from "../world/world-store.ts";
 import { CHRONICLE_ICONS } from "./chronicle-icons.ts";
 
 const SHOWN_ENTRIES = 120;
 
 function ChronicleItem({ entry }: { readonly entry: ChronicleEntry }) {
-  const showSpot = useShowSpot(entry.x, entry.z);
+  const handleClick = useCallback(() => {
+    showSpot(entry.x, entry.z);
+  }, [entry.x, entry.z]);
 
   return (
     <RowButton
       className="items-start rounded-xl py-2"
       leading={<GameIcon name={CHRONICLE_ICONS[entry.category]} />}
-      onClick={showSpot}
+      onClick={handleClick}
     >
       <span className="text-ink text-sm leading-snug">{entry.text}</span>
 

@@ -10,9 +10,15 @@ export class BankRegions {
   readonly #parent: Int32Array;
   readonly #size: Int32Array;
 
-  constructor(grid: WorldGrid, passages: readonly Passage[]) {
+  constructor(grid: WorldGrid, passages: Uint8Array) {
     function passageOf(cell: number): Passage {
-      return passages[cell];
+      const value = passages[cell];
+
+      if (value === Passage.Ground) {
+        return Passage.Ground;
+      }
+
+      return value === Passage.Brook ? Passage.Brook : Passage.Blocked;
     }
 
     const banks = brookBankMask(grid, passageOf);

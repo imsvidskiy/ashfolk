@@ -1,12 +1,12 @@
 import { GROWTH_FACTOR } from "../shared/growth.ts";
 import { clamp, MILLISECONDS_PER_SECOND } from "../shared/math.ts";
 import type { InitialWorld, PackedRows, RegionPatch, SimulationFrame, TerrainSnapshot } from "../simulation/frame.ts";
-import { GROUND_CHANNELS, GroundChannel } from "../world/agent-buffers.ts";
 import { isBrookCell } from "../world/brooks.ts";
 import { RegionChangeTracker, RowChangeTracker } from "../world/change-tracking.ts";
 import { type Crossing, CrossingIndex } from "../world/crossings.ts";
 import type { IslandShapeKind } from "../world/island-shape.ts";
 import type { Monument } from "../world/monuments.ts";
+import { GROUND_CHANNELS, GroundChannel } from "../world/terrain-data.ts";
 import { isWaterAtPoint, sampleHeight, sampleSurface } from "../world/terrain-sampling.ts";
 import {
   createVegetationChannels,

@@ -1,9 +1,10 @@
 import { ArrowRight } from "lucide-react";
+import { useCallback } from "react";
 import { GameIcon } from "../../design/game-icon.tsx";
 import { RowButton, RowCount } from "../../design/row-button.tsx";
 import type { TribeSummary } from "../../simulation/frame.ts";
 import type { RaidView, RelationView } from "../../simulation/society/rivalry/rivalry-system.ts";
-import { useShowSpot } from "../inspector/use-focus-camera.ts";
+import { showSpot } from "../inspector/use-focus-camera.ts";
 import { TribeDot } from "../tribes/tribe-dot.tsx";
 import { useWorldStore } from "../world/world-store.ts";
 import { RAID_PHASE_LABELS } from "./rivalry-labels.ts";
@@ -44,13 +45,15 @@ function tribePairs<Item>(
 function RaidRow({ entry }: { readonly entry: TribePair<RaidView> }) {
   const { first: attacker, item: raid, second: defender } = entry;
 
-  const showCamp = useShowSpot(defender.campX, defender.campZ);
+  const handleClick = useCallback(() => {
+    showSpot(defender.campX, defender.campZ);
+  }, [defender.campX, defender.campZ]);
 
   return (
     <RowButton
       className="bg-ember-soft hover:bg-ember/20"
       leading={<GameIcon name="raid" />}
-      onClick={showCamp}
+      onClick={handleClick}
       trailing={<RowCount count={raid.raiders} unit="warriors" />}
     >
       <span className="text-ink truncate text-sm font-semibold">
@@ -65,7 +68,9 @@ function RaidRow({ entry }: { readonly entry: TribePair<RaidView> }) {
 function RelationRow({ entry }: { readonly entry: TribePair<RelationView> }) {
   const { first, item: relation, second } = entry;
 
-  const showBorder = useShowSpot((first.campX + second.campX) / 2, (first.campZ + second.campZ) / 2);
+  const handleClick = useCallback(() => {
+    showSpot((first.campX + second.campX) / 2, (first.campZ + second.campZ) / 2);
+  }, [first.campX, first.campZ, second.campX, second.campZ]);
 
   return (
     <RowButton
@@ -76,7 +81,7 @@ function RelationRow({ entry }: { readonly entry: TribePair<RelationView> }) {
           <TribeDot color={second.color} />
         </span>
       }
-      onClick={showBorder}
+      onClick={handleClick}
       trailing={<StanceBadge stance={relation.stance} />}
     >
       <span className="text-ink truncate text-sm font-semibold">{`${first.name} · ${second.name}`}</span>

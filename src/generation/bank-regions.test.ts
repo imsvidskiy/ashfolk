@@ -17,10 +17,14 @@ const BRIDGE: CrossingSpan = {
   startZ: 0,
 };
 
-function passagesWithRiver(river: Passage): Passage[] {
-  return Array.from({ length: grid.cellCount }, (_, cell) => {
-    return grid.columnOf(cell) === RIVER_COLUMN ? river : Passage.Ground;
-  });
+function passagesWithRiver(river: Passage): Uint8Array {
+  const passages = new Uint8Array(grid.cellCount);
+
+  for (let cell = 0; cell < grid.cellCount; cell += 1) {
+    passages[cell] = grid.columnOf(cell) === RIVER_COLUMN ? river : Passage.Ground;
+  }
+
+  return passages;
 }
 
 describe("bank regions", () => {
@@ -35,12 +39,14 @@ describe("bank regions", () => {
   });
 
   it("keeps land touching at a single corner separate until a side opens", () => {
-    const passages = Array.from({ length: grid.cellCount }, (_, cell): Passage => {
+    const passages = new Uint8Array(grid.cellCount);
+
+    for (let cell = 0; cell < grid.cellCount; cell += 1) {
       const isWest = grid.columnOf(cell) < 8;
       const isNorth = grid.rowOf(cell) < 8;
 
-      return isWest === isNorth ? Passage.Ground : Passage.Blocked;
-    });
+      passages[cell] = isWest === isNorth ? Passage.Ground : Passage.Blocked;
+    }
     const north = grid.index(7, 7);
     const south = grid.index(8, 8);
 

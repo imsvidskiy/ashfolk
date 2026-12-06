@@ -1,7 +1,9 @@
-import { clamp, lerp, smoothstep } from "../shared/math.ts";
+import { lerp, saturate, smoothstep } from "../shared/math.ts";
 import type { WorldGrid } from "./world-grid.ts";
 
 export const FOOTBRIDGE_HALF_WIDTH = 0.85;
+export const DECK_SIDES = [-FOOTBRIDGE_HALF_WIDTH, 0, FOOTBRIDGE_HALF_WIDTH] as const;
+
 const STEP_OFF = 0.6;
 const CELL_SAMPLE_SPACING = 0.5;
 const CELL_SAMPLES_ACROSS = 5;
@@ -39,23 +41,13 @@ export function crossingLength(crossing: CrossingSpan): number {
   return Math.hypot(crossing.endX - crossing.startX, crossing.endZ - crossing.startZ);
 }
 
-function spanLength(crossing: CrossingSpan): number {
-  return Math.max(SHORTEST_SPAN, crossingLength(crossing));
+function directionFrom(crossing: CrossingSpan, length: number): Point {
+  const span = Math.max(SHORTEST_SPAN, length);
+
+  return { x: (crossing.endX - crossing.startX) / span, z: (crossing.endZ - crossing.startZ) / span };
 }
 
-export function crossingMiddle(crossing: CrossingSpan): Point {
-  return { x: (crossing.startX + crossing.endX) / 2, z: (crossing.startZ + crossing.endZ) / 2 };
-}
-
-export function crossingDirection(crossing: CrossingSpan): Point {
-  const length = spanLength(crossing);
-
-  return { x: (crossing.endX - crossing.startX) / length, z: (crossing.endZ - crossing.startZ) / length };
-}
-
-export function crossingPointOf(crossing: CrossingSpan, x: number, z: number): CrossingPoint {
-  const direction = crossingDirection(crossing);
-
+function projectOnto(crossing: CrossingSpan, direction: Point, x: number, z: number): CrossingPoint {
   const offsetX = x - crossing.startX;
   const offsetZ = z - crossing.startZ;
 
@@ -65,31 +57,60 @@ export function crossingPointOf(crossing: CrossingSpan, x: number, z: number): C
   };
 }
 
-export function pointOnCrossing(crossing: CrossingSpan, along: number, across: number): Point {
-  const direction = crossingDirection(crossing);
+function deckHeightBetween(crossing: Crossing, start: number, end: number, along: number): number {
+  const length = Math.max(SHORTEST_SPAN, end - start);
+  const fraction = saturate((along - start) / length);
+  const crown = crossing.spanDeck - (crossing.startDeck + crossing.endDeck) / 2;
 
+  return lerp(crossing.startDeck, crossing.endDeck, fraction) + 4 * fraction * (1 - fraction) * crown;
+}
+
+export function crossingMiddle(crossing: CrossingSpan): Point {
+  return { x: (crossing.startX + crossing.endX) / 2, z: (crossing.startZ + crossing.endZ) / 2 };
+}
+
+export function crossingDirection(crossing: CrossingSpan): Point {
+  return directionFrom(crossing, crossingLength(crossing));
+}
+
+export function crossingPointOf(crossing: CrossingSpan, x: number, z: number): CrossingPoint {
+  return projectOnto(crossing, crossingDirection(crossing), x, z);
+}
+
+export function pointAlong(crossing: CrossingSpan, direction: Point, along: number, across: number): Point {
   return {
     x: crossing.startX + direction.x * along - direction.z * across,
     z: crossing.startZ + direction.z * along + direction.x * across,
   };
 }
 
-function deckStart(crossing: Crossing): number {
+export function pointOnCrossing(crossing: CrossingSpan, along: number, across: number): Point {
+  return pointAlong(crossing, crossingDirection(crossing), along, across);
+}
+
+export function deckStart(crossing: Crossing): number {
   return -crossing.startExtension;
 }
 
-function deckEnd(crossing: Crossing): number {
+export function deckEnd(crossing: Crossing): number {
   return crossingLength(crossing) + crossing.endExtension;
 }
 
 export function crossingBanks(crossing: Crossing): readonly [Point, Point] {
-  return [pointOnCrossing(crossing, deckStart(crossing), 0), pointOnCrossing(crossing, deckEnd(crossing), 0)];
+  const length = crossingLength(crossing);
+  const direction = directionFrom(crossing, length);
+
+  return [
+    pointAlong(crossing, direction, -crossing.startExtension, 0),
+    pointAlong(crossing, direction, length + crossing.endExtension, 0),
+  ];
 }
 
 export function isOnCrossing(crossing: Crossing, x: number, z: number, margin = 0): boolean {
-  const { across, along } = crossingPointOf(crossing, x, z);
+  const length = crossingLength(crossing);
+  const { across, along } = projectOnto(crossing, directionFrom(crossing, length), x, z);
 
-  if (along < deckStart(crossing) - margin || along > deckEnd(crossing) + margin) {
+  if (along < -crossing.startExtension - margin || along > length + crossing.endExtension + margin) {
     return false;
   }
 
@@ -97,20 +118,18 @@ export function isOnCrossing(crossing: Crossing, x: number, z: number, margin = 
 }
 
 export function deckHeightAt(crossing: Crossing, along: number): number {
-  const start = deckStart(crossing);
-  const length = Math.max(SHORTEST_SPAN, deckEnd(crossing) - start);
-  const fraction = clamp((along - start) / length, 0, 1);
-  const crown = crossing.spanDeck - (crossing.startDeck + crossing.endDeck) / 2;
-
-  return lerp(crossing.startDeck, crossing.endDeck, fraction) + 4 * fraction * (1 - fraction) * crown;
+  return deckHeightBetween(crossing, deckStart(crossing), deckEnd(crossing), along);
 }
 
 export function footingOn(crossing: Crossing, x: number, z: number, ground: number): number {
-  const { across, along } = crossingPointOf(crossing, x, z);
+  const length = crossingLength(crossing);
+  const { across, along } = projectOnto(crossing, directionFrom(crossing, length), x, z);
+  const start = -crossing.startExtension;
+  const end = length + crossing.endExtension;
 
-  const deck = Math.max(ground, deckHeightAt(crossing, along));
+  const deck = Math.max(ground, deckHeightBetween(crossing, start, end, along));
   const beside = Math.abs(across) - FOOTBRIDGE_HALF_WIDTH;
-  const beyond = Math.max(deckStart(crossing) - along, along - deckEnd(crossing));
+  const beyond = Math.max(start - along, along - end);
 
   return lerp(deck, ground, smoothstep(0, STEP_OFF, Math.max(beside, beyond)));
 }
@@ -119,12 +138,14 @@ export function crossingCells(grid: WorldGrid, crossing: Crossing, margin = 0): 
   const reach = FOOTBRIDGE_HALF_WIDTH + margin;
   const cells = new Set<number>();
 
-  const start = deckStart(crossing);
-  const end = deckEnd(crossing);
+  const length = crossingLength(crossing);
+  const direction = directionFrom(crossing, length);
+  const start = -crossing.startExtension;
+  const end = length + crossing.endExtension;
 
   for (let along = start - margin; along <= end + margin; along += CELL_SAMPLE_SPACING) {
     for (let sample = 0; sample < CELL_SAMPLES_ACROSS; sample += 1) {
-      const point = pointOnCrossing(crossing, along, lerp(-reach, reach, sample / (CELL_SAMPLES_ACROSS - 1)));
+      const point = pointAlong(crossing, direction, along, lerp(-reach, reach, sample / (CELL_SAMPLES_ACROSS - 1)));
       const cell = grid.cellAt(point.x, point.z);
 
       if (cell >= 0) {

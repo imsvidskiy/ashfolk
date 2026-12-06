@@ -116,7 +116,7 @@ export class WorldRenderer {
   readonly #fire: FireView;
   readonly #fireGlow: FireGlow;
   readonly #frustum = new Frustum();
-  readonly #grass: GrassField;
+  readonly #grass: GrassField | null;
   readonly #hand = new HandMotion();
   readonly #heldRing: GroundRing;
   readonly #islandBase: IslandBase;
@@ -135,7 +135,7 @@ export class WorldRenderer {
   readonly #terrain: TerrainView;
   readonly #textures: TerrainTextures;
   readonly #tribes = new TribeLooks();
-  readonly #understory: UnderstoryField;
+  readonly #understory: UnderstoryField | null;
   readonly #vegetation: VegetationView;
   readonly #viewport = new Vector2();
   readonly #water: WaterView;
@@ -161,17 +161,22 @@ export class WorldRenderer {
     this.#vegetation = new VegetationView(mirror, this.#textures, this.#fireGlow);
     this.#crops = new CropField(mirror, this.#vegetation.weather, this.#textures.fields);
     this.#crossings = new CrossingView(mirror, this.#textures);
-    this.#understory = new UnderstoryField(mirror);
     this.#people = new PeopleView(this.#tribes);
     this.#buildings = new BuildingView(this.#tribes, this.#textures, mirror.grid);
 
-    this.#grass = new GrassField({
-      clumpsPerSide: quality.grassClumpsPerSide,
-      grid: mirror.grid,
-      textures: this.#textures,
-      understory: this.#understory.texture,
-      weather: this.#vegetation.weather,
-    });
+    if (quality.grassClumpsPerSide > 0) {
+      this.#understory = new UnderstoryField(mirror);
+      this.#grass = new GrassField({
+        clumpsPerSide: quality.grassClumpsPerSide,
+        grid: mirror.grid,
+        textures: this.#textures,
+        understory: this.#understory.texture,
+        weather: this.#vegetation.weather,
+      });
+    } else {
+      this.#understory = null;
+      this.#grass = null;
+    }
 
     this.cursor = new GroundRing(this.#textures, mirror.grid);
     this.#selectionRing = new GroundRing(this.#textures, mirror.grid);
@@ -207,7 +212,6 @@ export class WorldRenderer {
       this.#vegetation.group,
       this.#crops.group,
       this.#crossings.group,
-      this.#grass.mesh,
       this.#people.group,
       this.#animals.group,
       this.#markers.group,
@@ -220,6 +224,10 @@ export class WorldRenderer {
       this.#splashes.mesh,
       this.#weather.group
     );
+
+    if (this.#grass !== null) {
+      this.scene.add(this.#grass.mesh);
+    }
 
     this.#pipelines = new BackgroundPipelines(renderer, this.scene);
   }
@@ -313,7 +321,7 @@ export class WorldRenderer {
     );
     this.#crops.update(view.camera, this.#frustum, this.#quality.vegetationDetail);
     this.#crossings.update(view.camera, this.#frustum, this.#quality.vegetationDetail);
-    this.#grass.update(view.camera, view.viewDistance);
+    this.#grass?.update(view.camera, view.viewDistance);
     this.#updateAgents(view, gameSeconds);
     this.#markSelection();
     this.#markHeld(view.camera);
@@ -337,8 +345,8 @@ export class WorldRenderer {
     this.#crossings.dispose();
     this.#vegetation.dispose();
     this.#crops.dispose();
-    this.#grass.dispose();
-    this.#understory.dispose();
+    this.#grass?.dispose();
+    this.#understory?.dispose();
     this.#water.dispose();
     this.#waterfalls.dispose();
     this.#springs.dispose();
@@ -354,7 +362,7 @@ export class WorldRenderer {
     if (changes.heightRegion !== null) {
       this.#terrain.heightsChanged(changes.heightRegion);
       this.#vegetation.heightsChanged(changes.heightRegion);
-      this.#understory.heightsChanged(changes.heightRegion);
+      this.#understory?.heightsChanged(changes.heightRegion);
       this.#crops.heightsChanged(changes.heightRegion);
     }
 
@@ -368,7 +376,7 @@ export class WorldRenderer {
 
     if (changes.vegetationIndices.length > 0) {
       this.#vegetation.plantsChanged(changes.vegetationIndices);
-      this.#understory.plantsChanged(changes.vegetationIndices);
+      this.#understory?.plantsChanged(changes.vegetationIndices);
     }
 
     if (changes.hasWaterChanged) {

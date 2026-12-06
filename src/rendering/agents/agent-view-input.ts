@@ -1,10 +1,14 @@
 import type { WorldMirror } from "../../game/world-mirror.ts";
+import { Pose } from "../../models/rig/pose.ts";
+import type { SkeletonPoser } from "../../models/rig/skeleton-poser.ts";
+import { smoothstep } from "../../shared/math.ts";
 import type { GrabTarget } from "../../simulation/hand/grab-target.ts";
 import type { Inspection } from "../../simulation/inspection.ts";
 import { footingOn } from "../../world/crossings.ts";
 import type { HandMotion, HandPose } from "../hand-motion.ts";
-import { HIDDEN_LEVEL, type ViewInput } from "../view-input.ts";
+import type { ViewInput } from "../view-input.ts";
 import type { AgentMarkers } from "./agent-markers.ts";
+import type { AgentMotion } from "./agent-motion.ts";
 import type { AgentPalette } from "./agent-palette.ts";
 
 export const NO_SELECTION = -1;
@@ -20,28 +24,6 @@ export interface AgentViewInput extends ViewInput {
   readonly markers: AgentMarkers;
   readonly realSeconds: number;
   readonly secondsSinceTick: number;
-}
-
-export interface LevelDistances {
-  readonly far: number;
-  readonly high: number;
-  readonly low: number;
-}
-
-export function detailLevel(distance: number, limits: LevelDistances, detail: number): number {
-  if (distance < limits.high * detail) {
-    return 0;
-  }
-
-  if (distance < limits.low * detail) {
-    return 1;
-  }
-
-  if (distance < farthestFigure(limits, detail)) {
-    return 2;
-  }
-
-  return HIDDEN_LEVEL;
 }
 
 export function selectedAgentId(inspection: Inspection | null, kind: "animal" | "person"): number {
@@ -84,10 +66,6 @@ export function forgetUnseen<Visual>(visuals: Map<number, Visual>, seen: Readonl
   }
 }
 
-export function farthestFigure(limits: LevelDistances, detail: number): number {
-  return limits.far * detail;
-}
-
 export function slopeLean(mirror: WorldMirror, x: number, z: number, heading: number, reach: number): number {
   const stepX = Math.sin(heading) * reach;
   const stepZ = Math.cos(heading) * reach;
@@ -116,4 +94,38 @@ export function standingHeight(mirror: WorldMirror, x: number, z: number, wading
   }
 
   return Math.max(ground, mirror.surfaceAt(x, z) - wadingDepth);
+}
+
+export class PoseBlender {
+  readonly #blended: Pose;
+  readonly #current: Pose;
+  readonly #previous: Pose;
+
+  constructor(boneCount: number) {
+    this.#current = new Pose(boneCount);
+    this.#previous = new Pose(boneCount);
+    this.#blended = new Pose(boneCount);
+  }
+
+  write(
+    motion: AgentMotion,
+    sample: (pose: Pose, clip: number, phase: number) => void,
+    poser: SkeletonPoser,
+    scales: Float32Array,
+    palette: AgentPalette,
+    row: number
+  ): void {
+    sample(this.#current, motion.clip, motion.phase);
+
+    let target = this.#current;
+
+    if (motion.blend < 1) {
+      sample(this.#previous, motion.previousClip, motion.previousPhase);
+      this.#blended.blendBetween(this.#previous, this.#current, smoothstep(0, 1, motion.blend));
+      target = this.#blended;
+    }
+
+    poser.pose(target, scales);
+    poser.writePalette(palette.data, palette.rowOffset(row));
+  }
 }
