@@ -1,5 +1,6 @@
 import { BufferAttribute, Group, type MeshStandardNodeMaterial, type Ray, type Vector3 } from "three/webgpu";
 import { buildCloudArchetypes, type CloudArchetype } from "../../models/clouds.ts";
+import type { IslandShapeKind } from "../../world/island-shape.ts";
 import { geometryFromMeshData, InstanceBatch, writeVec4 } from "../instancing.ts";
 import { CloudDeck, type TerrainHeightProbe } from "./cloud-deck.ts";
 import { CloudLook, createCloudMaterial } from "./cloud-material.ts";
@@ -21,6 +22,7 @@ export interface CloudViewOptions {
   readonly initialCloudCover: number;
   readonly initialStorm: number;
   readonly seed: number;
+  readonly shape: IslandShapeKind;
 }
 
 export interface CloudViewUpdate {
@@ -76,6 +78,7 @@ export class CloudView {
       initialCloudCover: options.initialCloudCover,
       initialStorm: options.initialStorm,
       seed: options.seed,
+      shape: options.shape,
     });
     this.group.add(
       ...this.#batches.map((batch) => {

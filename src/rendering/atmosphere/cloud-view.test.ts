@@ -14,6 +14,7 @@ function createView(initialCloudCover: number): CloudView {
     initialCloudCover,
     initialStorm: 0,
     seed: 7,
+    shape: "round",
   });
 }
 

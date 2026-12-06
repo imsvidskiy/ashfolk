@@ -34,7 +34,7 @@ function isInsideAnyLobe(archetype: CloudArchetype, x: number, y: number, z: num
 describe("cloud archetypes", () => {
   const archetypes = buildCloudArchetypes();
 
-  it("builds all six distinct archetypes deterministically", () => {
+  it("builds all seven distinct archetypes deterministically", () => {
     expect(
       archetypes.map((archetype) => {
         return archetype.name;
@@ -122,9 +122,14 @@ describe("cloud archetypes", () => {
     const puff = archetypeNamed(archetypes, "puff");
     const pair = archetypeNamed(archetypes, "pair");
     const altocumulus = archetypeNamed(archetypes, "altocumulus");
+    const thunderhead = archetypeNamed(archetypes, "thunderhead");
 
     expect(congestus.topY).toBeGreaterThan(cumulus.topY * 1.25);
-    expect(bank.lobes.length).toBeGreaterThanOrEqual(12);
+    expect(thunderhead.topY).toBeGreaterThan(congestus.topY * 1.15);
+    expect(widthOf(thunderhead)).toBeGreaterThan(widthOf(congestus) * 1.2);
+    expect(thunderhead.isHighLayer).toBe(false);
+    expect(thunderhead.thickness).toBe(1);
+    expect(bank.lobes.length).toBeGreaterThanOrEqual(14);
     expect(widthOf(bank)).toBeGreaterThan(widthOf(puff) * 1.9);
     expect(altocumulus.isHighLayer).toBe(true);
     expect(altocumulus.topY).toBeLessThan(puff.topY * 0.8);

@@ -1,25 +1,32 @@
 import { type Ray, Vector3 } from "three/webgpu";
-import type { CloudArchetype, CloudLobe } from "../../models/clouds.ts";
+import type { CloudArchetype, CloudArchetypeName, CloudLobe } from "../../models/clouds.ts";
 import { clamp, FULL_TURN, hashToUnit, lerp, saturate, smoothstep } from "../../shared/math.ts";
 import { createRandom, shuffle } from "../../shared/random.ts";
+import type { IslandShapeKind } from "../../world/island-shape.ts";
 
 export const CLOUD_FADE_MARGIN = 22;
 export const CLOUD_FADE_BAND = 95;
 export const CLOUD_FADE_REACH = CLOUD_FADE_MARGIN + CLOUD_FADE_BAND;
 export const CLOUD_PICK_MINIMUM_VISIBILITY = 0.35;
 export const CLOUD_MINIMUM_CLEARANCE = 140;
-export const CLOUD_WRAP_FACTOR = 1.7;
-export const CLOUD_DRAG_FACTOR = 1.75;
+export const CLOUD_WRAP_FACTOR = 1.16;
+export const CLOUD_DRAG_FACTOR = 1.08;
 export const CLOUD_HIDDEN_SCALE = 0.04;
+export const CLOUD_MAX_MERGE_MASS = 8;
+export const CLOUD_ABSORB_DURATION = 0.28;
+export const CLOUD_RESPAWN_DELAY = 50;
 
 const REFERENCE_HALF_SIZE = 3200;
 const MINIMUM_CLOUD_COUNT = 8;
 const DECK_SEED_SALT = 61_331;
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 
-const EDGE_FADE_START_FACTOR = 1.38;
-const CORE_CLOUD_SHARE = 0.14;
-const FAIR_WEATHER_SHARE = 0.28;
+const EDGE_FADE_START_FACTOR = 0.94;
+const FAIR_SPAWN_RADIUS_FACTOR = 0.84;
+const OUTER_SPAWN_RADIUS_FACTOR = 0.96;
+const SQUARE_CORNER_SPREAD = 0.55;
+const CORE_CLOUD_SHARE = 0.2;
+const FAIR_WEATHER_SHARE = 0.44;
 const WEATHER_SMOOTH_RATE = 1.6;
 const HIGH_LAYER_CLEARANCE = 180;
 const TARGET_CLEARANCE_BUFFER = 20;
@@ -28,14 +35,16 @@ const ALTITUDE_RISE_RATE = 3;
 const ALTITUDE_SETTLE_RATE = 1.15;
 
 const LOWER_BASE_ALTITUDE_MINIMUM = 620;
-const LOWER_BASE_ALTITUDE_MAXIMUM = 860;
-const HIGH_BASE_ALTITUDE_MINIMUM = 940;
-const HIGH_BASE_ALTITUDE_MAXIMUM = 1150;
+const LOWER_BASE_ALTITUDE_MAXIMUM = 820;
+const HIGH_BASE_ALTITUDE_MINIMUM = 890;
+const HIGH_BASE_ALTITUDE_MAXIMUM = 1040;
 
-const LOWER_SCALE_MINIMUM = 84;
-const LOWER_SCALE_MAXIMUM = 132;
-const HIGH_SCALE_MINIMUM = 96;
-const HIGH_SCALE_MAXIMUM = 138;
+const LOWER_SCALE_MINIMUM = 104;
+const LOWER_SCALE_MAXIMUM = 174;
+const THUNDERHEAD_SCALE_MINIMUM = 124;
+const THUNDERHEAD_SCALE_MAXIMUM = 178;
+const HIGH_SCALE_MINIMUM = 114;
+const HIGH_SCALE_MAXIMUM = 166;
 
 const LOWER_DRIFT_MINIMUM = 1.65;
 const LOWER_DRIFT_MAXIMUM = 2.25;
@@ -53,8 +62,38 @@ const FLING_DAMPING_RATE = 2.4;
 const MAXIMUM_FLING_SPEED = 420;
 const MINIMUM_FLING_SPEED = 0.5;
 const MINIMUM_PLANE_SLOPE = 0.03;
+const SNAP_MOVE_THRESHOLD = 30;
+
+const MERGE_MINIMUM_SCALE = 0.22;
+const MERGE_RADIUS_SCALE = 0.85;
+const MERGE_MAX_ALTITUDE_GAP = 650;
+const MERGE_PREVIEW_RATIO = 0.92;
+const MERGE_DRAG_OVERLAP_RATIO = 0.56;
+const MERGE_DROP_OVERLAP_RATIO = 0.74;
+const MERGE_FLING_OVERLAP_RATIO = 0.62;
+const MINIMUM_MERGE_FLING_SPEED = 18;
+const MERGE_HORIZONTAL_EXPONENT = 0.34;
+const MERGE_VERTICAL_EXPONENT = 0.3;
+const MERGE_GROW_RATE = 7.5;
+const MERGE_PULSE_DURATION = 0.42;
+const MERGE_PULSE_HORIZONTAL = 0.14;
+const MERGE_PULSE_VERTICAL = 0.22;
+const MERGE_BASE_SCALE_BLEND = 0.55;
+const MERGE_ALTITUDE_BLEND = 0.35;
+const MERGE_THICKNESS_PER_MASS = 0.08;
+const MERGE_MASS_SETTLE_EPSILON = 0.01;
+const RESPAWN_JITTER_SECONDS = 18;
+const RESPAWN_FADE_RATE = 0.7;
+const RESPAWN_ANGLE_SPREAD = 1.08;
+const ROUND_WRAP_CHORD_MARGIN = 0.96;
+const ROUND_WRAP_ACROSS_LIMIT = 0.94;
+const ROUND_WRAP_EPSILON = 0.01;
+const TINY_VECTOR_LENGTH = 1e-4;
 
 const HOVER_HIGHLIGHT = 0.58;
+const MERGE_PREVIEW_HIGHLIGHT = 0.74;
+const MERGE_FLASH_HIGHLIGHT = 0.68;
+const MERGE_FLASH_RATE = 5.5;
 const HELD_HIGHLIGHT = 1;
 const HIGHLIGHT_RATE = 12;
 
@@ -64,22 +103,46 @@ const FOOTPRINT_DIRECTIONS: readonly (readonly [number, number])[] = Array.from(
   return [Math.cos(angle), Math.sin(angle)];
 });
 
-const FAIR_WEATHER_ORDER = ["cumulus", "puff", "pair", "bank", "altocumulus", "congestus"] as const;
-const WEIGHTED_ARCHETYPES = [
+const FAIR_WEATHER_ORDER: readonly CloudArchetypeName[] = [
   "cumulus",
-  "cumulus",
-  "cumulus",
-  "puff",
+  "congestus",
   "puff",
   "bank",
-  "bank",
-  "congestus",
-  "congestus",
+  "thunderhead",
   "pair",
+  "cumulus",
+  "altocumulus",
+  "congestus",
+  "puff",
+] as const;
+
+const WEIGHTED_ARCHETYPES: readonly CloudArchetypeName[] = [
+  "cumulus",
+  "cumulus",
+  "cumulus",
+  "congestus",
+  "congestus",
+  "congestus",
+  "bank",
+  "bank",
+  "thunderhead",
+  "thunderhead",
+  "puff",
+  "puff",
   "pair",
   "altocumulus",
   "altocumulus",
 ] as const;
+
+const ARCHETYPE_TIER: Readonly<Record<CloudArchetypeName, number>> = {
+  altocumulus: 0,
+  bank: 2,
+  congestus: 2,
+  cumulus: 1,
+  pair: 0,
+  puff: 0,
+  thunderhead: 3,
+};
 
 export type TerrainHeightProbe = (x: number, z: number) => number;
 
@@ -91,6 +154,7 @@ export interface CloudDeckOptions {
   readonly initialCloudCover: number;
   readonly initialStorm?: number;
   readonly seed: number;
+  readonly shape?: IslandShapeKind;
 }
 
 export interface CloudDeckUpdate {
@@ -120,7 +184,10 @@ export interface CloudInstanceState {
   readonly drawnY: number;
   readonly highlight: number;
   readonly id: number;
+  readonly isAbsorbing: boolean;
   readonly isVisible: boolean;
+  readonly mass: number;
+  readonly mergeCount: number;
   readonly phase: number;
   readonly scaleFactor: number;
   readonly scaleX: number;
@@ -136,26 +203,48 @@ export interface CloudInstanceState {
 }
 
 interface MutableCloud {
+  absorbedById: number | null;
+  absorbProgress: number;
+  absorbStartScaleX: number;
+  absorbStartScaleY: number;
+  absorbStartScaleZ: number;
+  absorbStartX: number;
+  absorbStartY: number;
+  absorbStartZ: number;
   altitude: number;
   readonly appearFull: number;
   readonly appearStart: number;
-  readonly archetypeIndex: number;
-  readonly baseAltitude: number;
-  readonly baseScaleX: number;
-  readonly baseScaleY: number;
-  readonly baseScaleZ: number;
+  archetypeIndex: number;
+  baseAltitude: number;
+  readonly baseArchetypeIndex: number;
+  baseScaleX: number;
+  baseScaleY: number;
+  baseScaleZ: number;
+  readonly baseThickness: number;
   cameraVisibility: number;
+  displayedMass: number;
   drawnY: number;
   readonly driftFactor: number;
   highlight: number;
   readonly id: number;
+  readonly initialBaseAltitude: number;
+  readonly initialBaseScaleX: number;
+  readonly initialBaseScaleY: number;
+  readonly initialBaseScaleZ: number;
+  isAbsorbing: boolean;
   isVisible: boolean;
+  mass: number;
+  mergeCount: number;
+  mergeFlash: number;
+  mergePulse: number;
   readonly phase: number;
+  respawnCooldown: number;
+  respawnScale: number;
   scaleFactor: number;
   scaleX: number;
   scaleY: number;
   scaleZ: number;
-  readonly thickness: number;
+  thickness: number;
   readonly tint: number;
   velocityX: number;
   velocityZ: number;
@@ -169,7 +258,11 @@ interface ActiveDrag {
   readonly cloudId: number;
   readonly grabOffsetX: number;
   readonly grabOffsetZ: number;
+  hasMoved: boolean;
+  readonly originX: number;
+  readonly originZ: number;
   readonly planeY: number;
+  snapTargetId: number | null;
   targetX: number;
   targetZ: number;
 }
@@ -180,6 +273,78 @@ function wrapCoordinate(value: number, limit: number): number {
   return ((((value + limit) % span) + span) % span) - limit;
 }
 
+function shapeExtent(x: number, z: number, shape: IslandShapeKind): number {
+  return shape === "round" ? Math.hypot(x, z) : Math.max(Math.abs(x), Math.abs(z));
+}
+
+function clampToShape(x: number, z: number, limit: number, shape: IslandShapeKind): readonly [number, number] {
+  if (shape === "square") {
+    return [clamp(x, -limit, limit), clamp(z, -limit, limit)];
+  }
+
+  const distance = Math.hypot(x, z);
+
+  if (distance <= limit || distance <= TINY_VECTOR_LENGTH) {
+    return [x, z];
+  }
+
+  const factor = limit / distance;
+
+  return [x * factor, z * factor];
+}
+
+function wrapRoundPosition(
+  x: number,
+  z: number,
+  windX: number,
+  windZ: number,
+  limit: number
+): readonly [number, number] {
+  const windSpeed = Math.hypot(windX, windZ);
+  const distance = Math.hypot(x, z);
+  const axisX = windSpeed > TINY_VECTOR_LENGTH ? windX / windSpeed : -x / Math.max(distance, TINY_VECTOR_LENGTH);
+  const axisZ = windSpeed > TINY_VECTOR_LENGTH ? windZ / windSpeed : -z / Math.max(distance, TINY_VECTOR_LENGTH);
+  const along = x * axisX + z * axisZ;
+
+  let across = -x * axisZ + z * axisX;
+
+  if (Math.abs(across) >= limit * ROUND_WRAP_CHORD_MARGIN) {
+    across = wrapCoordinate(across, limit * ROUND_WRAP_ACROSS_LIMIT);
+  }
+
+  const halfChord = Math.sqrt(Math.max(1, limit * limit - across * across));
+  const wrappedAlong = wrapCoordinate(along, halfChord);
+
+  return clampToShape(
+    wrappedAlong * axisX - across * axisZ,
+    wrappedAlong * axisZ + across * axisX,
+    limit - ROUND_WRAP_EPSILON,
+    "round"
+  );
+}
+
+function evolvedArchetypeName(
+  hostName: CloudArchetypeName,
+  guestName: CloudArchetypeName,
+  mergedMass: number
+): CloudArchetypeName {
+  const highestTier = Math.max(ARCHETYPE_TIER[hostName], ARCHETYPE_TIER[guestName]);
+
+  if (highestTier >= 3 || mergedMass >= 4 || hostName === "congestus" || guestName === "congestus") {
+    return "thunderhead";
+  }
+
+  if (highestTier >= 1) {
+    return mergedMass >= 3 ? "thunderhead" : "congestus";
+  }
+
+  if (hostName === "altocumulus" && guestName === "altocumulus") {
+    return "bank";
+  }
+
+  return "cumulus";
+}
+
 function appearanceBand(rank: number): { readonly full: number; readonly start: number } {
   if (rank < CORE_CLOUD_SHARE) {
     return { full: 0.08, start: -0.06 };
@@ -187,15 +352,103 @@ function appearanceBand(rank: number): { readonly full: number; readonly start: 
 
   if (rank < FAIR_WEATHER_SHARE) {
     const share = (rank - CORE_CLOUD_SHARE) / (FAIR_WEATHER_SHARE - CORE_CLOUD_SHARE);
-    const start = lerp(0.02, 0.09, share);
+    const start = lerp(0.045, 0.082, share);
 
-    return { full: start + 0.13, start };
+    return { full: start + 0.095, start };
   }
 
   const share = (rank - FAIR_WEATHER_SHARE) / (1 - FAIR_WEATHER_SHARE);
   const start = lerp(0.14, 0.84, share);
 
   return { full: Math.min(1, start + 0.18), start };
+}
+
+function scaleRangeFor(archetype: CloudArchetype): readonly [number, number] {
+  if (archetype.isHighLayer) {
+    return [HIGH_SCALE_MINIMUM, HIGH_SCALE_MAXIMUM];
+  }
+
+  if (archetype.name === "thunderhead") {
+    return [THUNDERHEAD_SCALE_MINIMUM, THUNDERHEAD_SCALE_MAXIMUM];
+  }
+
+  return [LOWER_SCALE_MINIMUM, LOWER_SCALE_MAXIMUM];
+}
+
+function isCloudActive(cloud: MutableCloud): boolean {
+  return cloud.absorbedById === null && cloud.respawnCooldown <= 0;
+}
+
+function isCloudMergeable(cloud: MutableCloud): boolean {
+  return isCloudActive(cloud) && cloud.isVisible && cloud.scaleFactor > MERGE_MINIMUM_SCALE;
+}
+
+function isCloudPickable(cloud: MutableCloud): boolean {
+  return isCloudActive(cloud) && cloud.isVisible && cloud.cameraVisibility > CLOUD_PICK_MINIMUM_VISIBILITY;
+}
+
+function stepCloudFactors(
+  cloud: MutableCloud,
+  cloudCover: number,
+  realSeconds: number,
+  weatherBlend: number,
+  growBlend: number,
+  flashDecay: number,
+  respawnBlend: number
+): void {
+  const targetWeather = smoothstep(cloud.appearStart, cloud.appearFull, cloudCover);
+
+  if (Math.abs(targetWeather - cloud.weatherFactor) > TINY_VECTOR_LENGTH && weatherBlend > 0) {
+    cloud.weatherFactor = lerp(cloud.weatherFactor, targetWeather, weatherBlend);
+  } else if (Math.abs(targetWeather - cloud.weatherFactor) <= TINY_VECTOR_LENGTH) {
+    cloud.weatherFactor = targetWeather;
+  }
+
+  if (Math.abs(cloud.mass - cloud.displayedMass) > TINY_VECTOR_LENGTH && growBlend > 0) {
+    cloud.displayedMass = lerp(cloud.displayedMass, cloud.mass, growBlend);
+  } else if (Math.abs(cloud.mass - cloud.displayedMass) <= TINY_VECTOR_LENGTH) {
+    cloud.displayedMass = cloud.mass;
+  }
+
+  if (cloud.mergePulse > 0 && realSeconds > 0) {
+    cloud.mergePulse = Math.max(0, cloud.mergePulse - realSeconds / MERGE_PULSE_DURATION);
+  }
+
+  if (cloud.mergeFlash > 0 && realSeconds > 0) {
+    cloud.mergeFlash *= flashDecay;
+
+    if (cloud.mergeFlash < TINY_VECTOR_LENGTH) {
+      cloud.mergeFlash = 0;
+    }
+  }
+
+  if (cloud.respawnScale < 1 && respawnBlend > 0) {
+    cloud.respawnScale = lerp(cloud.respawnScale, 1, respawnBlend);
+
+    if (1 - cloud.respawnScale < TINY_VECTOR_LENGTH) {
+      cloud.respawnScale = 1;
+    }
+  }
+}
+
+function mergeRadiusOf(cloud: MutableCloud, archetype: CloudArchetype): number {
+  return archetype.footprintRadius * ((cloud.scaleX + cloud.scaleZ) * 0.5) * MERGE_RADIUS_SCALE;
+}
+
+function isWithinMergeReach(
+  first: MutableCloud,
+  firstArchetype: CloudArchetype,
+  second: MutableCloud,
+  secondArchetype: CloudArchetype,
+  ratio: number
+): boolean {
+  if (Math.abs(first.drawnY - second.drawnY) > MERGE_MAX_ALTITUDE_GAP) {
+    return false;
+  }
+
+  const combined = mergeRadiusOf(first, firstArchetype) + mergeRadiusOf(second, secondArchetype);
+
+  return Math.hypot(first.x - second.x, first.z - second.z) <= combined * ratio;
 }
 
 function archetypeIndexByName(archetypes: readonly CloudArchetype[], name: string): number {
@@ -432,17 +685,32 @@ export class CloudDeck {
   readonly #edgeFadeStart: number;
   readonly #halfSize: number;
   readonly #heightAt: TerrainHeightProbe;
+  readonly #seed: number;
+  readonly #shape: IslandShapeKind;
   readonly #wrapLimit: number;
   #breathClock = 0;
   #drag: ActiveDrag | null = null;
   #hoveredId: number | null = null;
+  #mergePreviewId: number | null = null;
+  #respawnCounter = 0;
 
   constructor(options: CloudDeckOptions) {
-    const { archetypes, baseCount, halfSize, heightAt, initialCloudCover, initialStorm = 0, seed } = options;
+    const {
+      archetypes,
+      baseCount,
+      halfSize,
+      heightAt,
+      initialCloudCover,
+      initialStorm = 0,
+      seed,
+      shape = "round",
+    } = options;
 
     this.archetypes = archetypes;
     this.#halfSize = halfSize;
     this.#heightAt = heightAt;
+    this.#seed = seed;
+    this.#shape = shape;
     this.#wrapLimit = halfSize * CLOUD_WRAP_FACTOR;
     this.#dragLimit = halfSize * CLOUD_DRAG_FACTOR;
     this.#edgeFadeStart = halfSize * EDGE_FADE_START_FACTOR;
@@ -464,13 +732,22 @@ export class CloudDeck {
     return this.#hoveredId;
   }
 
+  get mergePreviewId(): number | null {
+    return this.#mergePreviewId;
+  }
+
   get hasMomentum(): boolean {
     if (this.#drag !== null) {
       return false;
     }
 
     return this.#clouds.some((cloud) => {
-      return Math.hypot(cloud.velocityX, cloud.velocityZ) > MINIMUM_FLING_SPEED;
+      return (
+        cloud.absorbedById !== null ||
+        Math.abs(cloud.mass - cloud.displayedMass) > MERGE_MASS_SETTLE_EPSILON ||
+        cloud.mergePulse > MERGE_MASS_SETTLE_EPSILON ||
+        Math.hypot(cloud.velocityX, cloud.velocityZ) > MINIMUM_FLING_SPEED
+      );
     });
   }
 
@@ -483,7 +760,7 @@ export class CloudDeck {
     let bestId: number | null = null;
 
     for (const cloud of this.#clouds) {
-      if (!cloud.isVisible || cloud.cameraVisibility <= CLOUD_PICK_MINIMUM_VISIBILITY) {
+      if (!isCloudPickable(cloud)) {
         continue;
       }
 
@@ -509,7 +786,7 @@ export class CloudDeck {
   beginDrag(cloudId: number, ray: Ray): boolean {
     const cloud = this.#clouds[cloudId];
 
-    if (cloud === undefined || !cloud.isVisible || cloud.cameraVisibility <= CLOUD_PICK_MINIMUM_VISIBILITY) {
+    if (cloud === undefined || !isCloudPickable(cloud)) {
       return false;
     }
 
@@ -533,11 +810,16 @@ export class CloudDeck {
 
     cloud.velocityX = 0;
     cloud.velocityZ = 0;
+    this.#mergePreviewId = null;
     this.#drag = {
       cloudId,
       grabOffsetX,
       grabOffsetZ,
+      hasMoved: false,
+      originX: cloud.x,
+      originZ: cloud.z,
       planeY,
+      snapTargetId: null,
       targetX: cloud.x,
       targetZ: cloud.z,
     };
@@ -558,11 +840,48 @@ export class CloudDeck {
       return;
     }
 
-    drag.targetX = clamp(planeHit[0] + drag.grabOffsetX, -this.#dragLimit, this.#dragLimit);
-    drag.targetZ = clamp(planeHit[1] + drag.grabOffsetZ, -this.#dragLimit, this.#dragLimit);
+    const rawX = planeHit[0] + drag.grabOffsetX;
+    const rawZ = planeHit[1] + drag.grabOffsetZ;
+
+    if (!drag.hasMoved && Math.hypot(rawX - drag.originX, rawZ - drag.originZ) > SNAP_MOVE_THRESHOLD) {
+      drag.hasMoved = true;
+    }
+
+    const held = this.#clouds[drag.cloudId];
+
+    if (drag.hasMoved && held !== undefined && isCloudMergeable(held) && held.mass < CLOUD_MAX_MERGE_MASS) {
+      const snapTarget = this.#pickMergeTarget(ray, held);
+
+      if (snapTarget !== null) {
+        const [snappedX, snappedZ] = clampToShape(snapTarget.x, snapTarget.z, this.#dragLimit, this.#shape);
+
+        drag.snapTargetId = snapTarget.id;
+        drag.targetX = snappedX;
+        drag.targetZ = snappedZ;
+
+        return;
+      }
+    }
+
+    const [clampedX, clampedZ] = clampToShape(rawX, rawZ, this.#dragLimit, this.#shape);
+
+    drag.snapTargetId = null;
+    drag.targetX = clampedX;
+    drag.targetZ = clampedZ;
   }
 
   endDrag(): void {
+    const drag = this.#drag;
+
+    if (drag !== null) {
+      const host = this.#clouds[drag.cloudId];
+
+      if (host !== undefined && isCloudMergeable(host) && host.mass < CLOUD_MAX_MERGE_MASS) {
+        this.#mergeAround(host, MERGE_DROP_OVERLAP_RATIO, false);
+      }
+    }
+
+    this.#mergePreviewId = null;
     this.#drag = null;
   }
 
@@ -580,6 +899,7 @@ export class CloudDeck {
       cloud.velocityZ = 0;
     }
 
+    this.#mergePreviewId = null;
     this.#drag = null;
   }
 
@@ -592,31 +912,50 @@ export class CloudDeck {
     const heightGrowth = lerp(0.92, 1.22, saturate(cloudCover * 0.65 + storm * 0.55));
     const weatherBlend = realSeconds > 0 ? 1 - Math.exp(-WEATHER_SMOOTH_RATE * realSeconds) : 0;
     const highlightBlend = realSeconds > 0 ? 1 - Math.exp(-HIGHLIGHT_RATE * realSeconds) : 1;
+    const growBlend = realSeconds > 0 ? 1 - Math.exp(-MERGE_GROW_RATE * realSeconds) : 0;
+    const flashDecay = realSeconds > 0 ? Math.exp(-MERGE_FLASH_RATE * realSeconds) : 1;
+    const respawnBlend = gameSeconds > 0 ? 1 - Math.exp(-RESPAWN_FADE_RATE * gameSeconds) : 0;
 
     for (const cloud of this.#clouds) {
+      if (cloud.absorbedById !== null) {
+        continue;
+      }
+
+      if (cloud.respawnCooldown > 0) {
+        this.#stepRespawn(cloud, gameSeconds, windX, windZ, coverGrowth, heightGrowth);
+        continue;
+      }
+
       const isHeld = this.#drag !== null && this.#drag.cloudId === cloud.id;
 
       this.#advanceHorizontal(cloud, isHeld, gameSeconds, realSeconds, windX, windZ);
-
-      const targetWeather = smoothstep(cloud.appearStart, cloud.appearFull, cloudCover);
-
-      if (Math.abs(targetWeather - cloud.weatherFactor) > 1e-4 && weatherBlend > 0) {
-        cloud.weatherFactor = lerp(cloud.weatherFactor, targetWeather, weatherBlend);
-      } else if (Math.abs(targetWeather - cloud.weatherFactor) <= 1e-4) {
-        cloud.weatherFactor = targetWeather;
-      }
-
+      stepCloudFactors(cloud, cloudCover, realSeconds, weatherBlend, growBlend, flashDecay, respawnBlend);
       this.#applyScales(cloud, coverGrowth, heightGrowth);
       this.#updateAltitude(cloud, isHeld, gameSeconds, realSeconds);
+      cloud.drawnY =
+        cloud.altitude + Math.sin(this.#breathClock * BREATH_BOB_RATE + cloud.phase) * BREATH_BOB_AMPLITUDE;
+    }
 
-      const bob = Math.sin(this.#breathClock * BREATH_BOB_RATE + cloud.phase) * BREATH_BOB_AMPLITUDE;
+    this.#resolveMerges(coverGrowth, heightGrowth, gameSeconds, realSeconds);
+    this.#mergePreviewId = this.#findMergePreview();
 
-      cloud.drawnY = cloud.altitude + bob;
+    for (const cloud of this.#clouds) {
+      if (cloud.absorbedById !== null) {
+        this.#stepAbsorbing(cloud, realSeconds, cameraPosition);
+        continue;
+      }
+
+      if (cloud.respawnCooldown > 0) {
+        continue;
+      }
+
+      const isHeld = this.#drag !== null && this.#drag.cloudId === cloud.id;
+
       cloud.cameraVisibility = cloud.isVisible
         ? cloudCameraVisibility(cameraPosition, cloud, this.archetypes[cloud.archetypeIndex])
         : 1;
 
-      const targetHighlight = this.#highlightFor(cloud.id, isHeld);
+      const targetHighlight = this.#highlightFor(cloud, isHeld);
 
       cloud.highlight = lerp(cloud.highlight, targetHighlight, highlightBlend);
     }
@@ -648,12 +987,11 @@ export class CloudDeck {
         : WEIGHTED_ARCHETYPES[random.integer(0, WEIGHTED_ARCHETYPES.length)];
       const archetypeIndex = archetypeIndexByName(this.archetypes, archetypeName);
       const archetype = this.archetypes[archetypeIndex];
-      const scale = archetype.isHighLayer
-        ? random.between(HIGH_SCALE_MINIMUM, HIGH_SCALE_MAXIMUM)
-        : random.between(LOWER_SCALE_MINIMUM, LOWER_SCALE_MAXIMUM);
-      const baseScaleX = scale * random.between(0.9, 1.14);
-      const baseScaleY = scale * random.between(0.88, 1.14);
-      const baseScaleZ = scale * random.between(0.9, 1.12);
+      const [minimumScale, maximumScale] = scaleRangeFor(archetype);
+      const scale = random.between(minimumScale, maximumScale);
+      const baseScaleX = scale * random.between(0.95, 1.22);
+      const baseScaleY = scale * random.between(0.76, 0.98);
+      const baseScaleZ = scale * random.between(0.94, 1.2);
       const baseAltitude = archetype.isHighLayer
         ? random.between(HIGH_BASE_ALTITUDE_MINIMUM, HIGH_BASE_ALTITUDE_MAXIMUM)
         : random.between(LOWER_BASE_ALTITUDE_MINIMUM, LOWER_BASE_ALTITUDE_MAXIMUM);
@@ -664,28 +1002,51 @@ export class CloudDeck {
       const weatherFactor = smoothstep(band.start, band.full, initialCloudCover);
       const phase = hashToUnit(seed, id, 17) * FULL_TURN;
       const tint = hashToUnit(seed, id, 53);
+      const baseThickness = clamp(archetype.thickness * random.between(0.92, 1.08), 0.25, 1);
 
       const cloud: MutableCloud = {
+        absorbedById: null,
+        absorbProgress: 0,
+        absorbStartScaleX: 0,
+        absorbStartScaleY: 0,
+        absorbStartScaleZ: 0,
+        absorbStartX: position[0],
+        absorbStartY: baseAltitude,
+        absorbStartZ: position[1],
         altitude: baseAltitude,
         appearFull: band.full,
         appearStart: band.start,
         archetypeIndex,
         baseAltitude,
+        baseArchetypeIndex: archetypeIndex,
         baseScaleX,
         baseScaleY,
         baseScaleZ,
+        baseThickness,
         cameraVisibility: 1,
+        displayedMass: 1,
         drawnY: baseAltitude,
         driftFactor,
         highlight: 0,
         id,
+        initialBaseAltitude: baseAltitude,
+        initialBaseScaleX: baseScaleX,
+        initialBaseScaleY: baseScaleY,
+        initialBaseScaleZ: baseScaleZ,
+        isAbsorbing: false,
         isVisible: false,
+        mass: 1,
+        mergeCount: 0,
+        mergeFlash: 0,
+        mergePulse: 0,
         phase,
+        respawnCooldown: 0,
+        respawnScale: 1,
         scaleFactor: 0,
         scaleX: 0,
         scaleY: 0,
         scaleZ: 0,
-        thickness: clamp(archetype.thickness * random.between(0.9, 1.1), 0.25, 1),
+        thickness: baseThickness,
         tint,
         velocityX: 0,
         velocityZ: 0,
@@ -715,29 +1076,26 @@ export class CloudDeck {
     baseAngle: number,
     random: ReturnType<typeof createRandom>
   ): readonly [number, number] {
-    if (isFairWeather) {
-      const share = (id + 0.45) / fairCount;
-      const radius = Math.sqrt(share) * this.#halfSize * 1.12;
-      const angle = baseAngle + id * GOLDEN_ANGLE + random.signed() * 0.24;
-      const jitter = this.#halfSize * 0.08;
+    const share = isFairWeather
+      ? (id + 0.45) / fairCount
+      : (id - fairCount + 0.5) / Math.max(1, totalCount - fairCount);
+    const limitFactor = isFairWeather ? FAIR_SPAWN_RADIUS_FACTOR : OUTER_SPAWN_RADIUS_FACTOR;
+    const limit = this.#halfSize * limitFactor;
+    const angleOffset = isFairWeather ? id * GOLDEN_ANGLE : 1.1 + (id - fairCount) * GOLDEN_ANGLE;
+    const angle = baseAngle + angleOffset + random.signed() * (isFairWeather ? 0.24 : 0.32);
+    const cosine = Math.cos(angle);
+    const sine = Math.sin(angle);
+    const cornerBoost =
+      this.#shape === "square" ? 1 / lerp(1, Math.max(Math.abs(cosine), Math.abs(sine)), SQUARE_CORNER_SPREAD) : 1;
+    const radius = Math.sqrt(share) * limit * cornerBoost;
+    const jitter = this.#halfSize * (isFairWeather ? 0.06 : 0.08);
 
-      return [
-        clamp(Math.cos(angle) * radius + random.signed() * jitter, -this.#edgeFadeStart, this.#edgeFadeStart),
-        clamp(Math.sin(angle) * radius + random.signed() * jitter, -this.#edgeFadeStart, this.#edgeFadeStart),
-      ];
-    }
-
-    const index = id - fairCount;
-    const remaining = Math.max(1, totalCount - fairCount);
-    const share = (index + 0.5) / remaining;
-    const radius = Math.sqrt(share) * this.#halfSize * 1.56;
-    const angle = baseAngle + 1.1 + index * GOLDEN_ANGLE + random.signed() * 0.35;
-    const jitter = this.#halfSize * 0.12;
-
-    return [
-      wrapCoordinate(Math.cos(angle) * radius + random.signed() * jitter, this.#wrapLimit),
-      wrapCoordinate(Math.sin(angle) * radius + random.signed() * jitter, this.#wrapLimit),
-    ];
+    return clampToShape(
+      cosine * radius + random.signed() * jitter,
+      sine * radius + random.signed() * jitter,
+      limit,
+      this.#shape
+    );
   }
 
   #advanceHorizontal(
@@ -791,6 +1149,17 @@ export class CloudDeck {
       cloud.z += windZ * cloud.driftFactor * gameSeconds;
     }
 
+    if (this.#shape === "round") {
+      if (Math.hypot(cloud.x, cloud.z) > this.#wrapLimit) {
+        const [wrappedX, wrappedZ] = wrapRoundPosition(cloud.x, cloud.z, windX, windZ, this.#wrapLimit);
+
+        cloud.x = wrappedX;
+        cloud.z = wrappedZ;
+      }
+
+      return;
+    }
+
     if (Math.abs(cloud.x) > this.#wrapLimit) {
       cloud.x = wrapCoordinate(cloud.x, this.#wrapLimit);
     }
@@ -800,17 +1169,366 @@ export class CloudDeck {
     }
   }
 
+  #stepRespawn(
+    cloud: MutableCloud,
+    gameSeconds: number,
+    windX: number,
+    windZ: number,
+    coverGrowth: number,
+    heightGrowth: number
+  ): void {
+    if (gameSeconds <= 0) {
+      return;
+    }
+
+    cloud.respawnCooldown = Math.max(0, cloud.respawnCooldown - gameSeconds);
+
+    if (cloud.respawnCooldown > 0) {
+      return;
+    }
+
+    this.#respawnCounter += 1;
+
+    const salt = cloud.id + this.#respawnCounter * 131;
+    const windSpeed = Math.hypot(windX, windZ);
+    const baseAngle =
+      windSpeed > TINY_VECTOR_LENGTH ? Math.atan2(-windZ, -windX) : hashToUnit(this.#seed, salt, 71) * FULL_TURN;
+    const angle = baseAngle + (hashToUnit(this.#seed, salt, 79) * 2 - 1) * RESPAWN_ANGLE_SPREAD;
+    const radius = this.#halfSize * lerp(0.95, 1.08, hashToUnit(this.#seed, salt, 83));
+    const [spawnX, spawnZ] = clampToShape(
+      Math.cos(angle) * radius,
+      Math.sin(angle) * radius,
+      this.#wrapLimit - 4,
+      this.#shape
+    );
+
+    cloud.archetypeIndex = cloud.baseArchetypeIndex;
+    cloud.baseAltitude = cloud.initialBaseAltitude;
+    cloud.baseScaleX = cloud.initialBaseScaleX;
+    cloud.baseScaleY = cloud.initialBaseScaleY;
+    cloud.baseScaleZ = cloud.initialBaseScaleZ;
+    cloud.thickness = cloud.baseThickness;
+    cloud.mass = 1;
+    cloud.displayedMass = 1;
+    cloud.mergeCount = 0;
+    cloud.mergeFlash = 0;
+    cloud.mergePulse = 0;
+    cloud.respawnScale = 0;
+    cloud.velocityX = 0;
+    cloud.velocityZ = 0;
+    cloud.highlight = 0;
+    cloud.x = spawnX;
+    cloud.z = spawnZ;
+    this.#applyScales(cloud, coverGrowth, heightGrowth);
+    cloud.altitude = this.#settledAltitudeFor(cloud);
+    cloud.drawnY = cloud.altitude + Math.sin(this.#breathClock * BREATH_BOB_RATE + cloud.phase) * BREATH_BOB_AMPLITUDE;
+  }
+
+  #resolveLiveHost(hostId: number): MutableCloud | null {
+    let current = this.#clouds[hostId];
+    let remaining = this.#clouds.length;
+
+    while (remaining > 0) {
+      remaining -= 1;
+
+      if (current === undefined || current.respawnCooldown > 0) {
+        return null;
+      }
+
+      if (current.absorbedById === null) {
+        return current;
+      }
+
+      current = this.#clouds[current.absorbedById];
+    }
+
+    return null;
+  }
+
+  #finishAbsorption(cloud: MutableCloud): void {
+    cloud.absorbedById = null;
+    cloud.isAbsorbing = false;
+    cloud.absorbProgress = 0;
+    cloud.isVisible = false;
+    cloud.scaleFactor = 0;
+    cloud.scaleX = 0;
+    cloud.scaleY = 0;
+    cloud.scaleZ = 0;
+    cloud.highlight = 0;
+    cloud.cameraVisibility = 1;
+    cloud.respawnCooldown = CLOUD_RESPAWN_DELAY + hashToUnit(this.#seed, cloud.id, 91) * RESPAWN_JITTER_SECONDS;
+  }
+
+  #stepAbsorbing(cloud: MutableCloud, realSeconds: number, cameraPosition: Vector3): void {
+    if (cloud.absorbedById === null) {
+      return;
+    }
+
+    if (realSeconds > 0) {
+      cloud.absorbProgress = Math.min(1, cloud.absorbProgress + realSeconds / CLOUD_ABSORB_DURATION);
+    }
+
+    const host = this.#resolveLiveHost(cloud.absorbedById);
+
+    if (host === null || cloud.absorbProgress >= 1) {
+      this.#finishAbsorption(cloud);
+
+      return;
+    }
+
+    const hostArchetype = this.archetypes[host.archetypeIndex];
+    const hostCenterY = host.drawnY + hostArchetype.boundingCenter[1] * host.scaleY * 0.45;
+    const pull = cloud.absorbProgress ** 1.6;
+    const shrink = 1 - smoothstep(0.08, 1, cloud.absorbProgress);
+
+    cloud.x = lerp(cloud.absorbStartX, host.x, pull);
+    cloud.drawnY = lerp(cloud.absorbStartY, hostCenterY, pull);
+    cloud.z = lerp(cloud.absorbStartZ, host.z, pull);
+    cloud.scaleFactor = shrink;
+    cloud.scaleX = cloud.absorbStartScaleX * shrink;
+    cloud.scaleY = cloud.absorbStartScaleY * shrink;
+    cloud.scaleZ = cloud.absorbStartScaleZ * shrink;
+    cloud.isVisible = shrink > CLOUD_HIDDEN_SCALE;
+    cloud.highlight = lerp(MERGE_FLASH_HIGHLIGHT, 0, cloud.absorbProgress);
+    cloud.cameraVisibility = cloud.isVisible
+      ? cloudCameraVisibility(cameraPosition, cloud, this.archetypes[cloud.archetypeIndex])
+      : 1;
+  }
+
+  #resolveMerges(coverGrowth: number, heightGrowth: number, gameSeconds: number, realSeconds: number): void {
+    const drag = this.#drag;
+
+    if (drag !== null) {
+      const held = this.#clouds[drag.cloudId];
+
+      if (
+        held !== undefined &&
+        isCloudMergeable(held) &&
+        held.mass < CLOUD_MAX_MERGE_MASS &&
+        this.#mergeAround(held, MERGE_DRAG_OVERLAP_RATIO, true)
+      ) {
+        this.#applyScales(held, coverGrowth, heightGrowth);
+        this.#updateAltitude(held, true, gameSeconds, realSeconds);
+        held.drawnY = held.altitude + Math.sin(this.#breathClock * BREATH_BOB_RATE + held.phase) * BREATH_BOB_AMPLITUDE;
+      }
+    }
+
+    for (const mover of this.#clouds) {
+      if (drag !== null && drag.cloudId === mover.id) {
+        continue;
+      }
+
+      if (!isCloudMergeable(mover) || Math.hypot(mover.velocityX, mover.velocityZ) <= MINIMUM_MERGE_FLING_SPEED) {
+        continue;
+      }
+
+      const partner = this.#findOverlapFor(mover, MERGE_FLING_OVERLAP_RATIO);
+
+      if (partner === null) {
+        continue;
+      }
+
+      const host = this.#selectHost(mover, partner);
+      const guest = host.id === mover.id ? partner : mover;
+
+      if (host.mass >= CLOUD_MAX_MERGE_MASS) {
+        continue;
+      }
+
+      this.#absorbCloud(host, guest, false);
+      this.#applyScales(host, coverGrowth, heightGrowth);
+      this.#updateAltitude(host, false, gameSeconds, realSeconds);
+      host.drawnY = host.altitude + Math.sin(this.#breathClock * BREATH_BOB_RATE + host.phase) * BREATH_BOB_AMPLITUDE;
+    }
+  }
+
+  #selectHost(first: MutableCloud, second: MutableCloud): MutableCloud {
+    if (first.mass !== second.mass) {
+      return first.mass > second.mass ? first : second;
+    }
+
+    const firstTier = ARCHETYPE_TIER[this.archetypes[first.archetypeIndex].name];
+    const secondTier = ARCHETYPE_TIER[this.archetypes[second.archetypeIndex].name];
+
+    if (firstTier !== secondTier) {
+      return firstTier > secondTier ? first : second;
+    }
+
+    return first.baseScaleX >= second.baseScaleX ? first : second;
+  }
+
+  #findOverlapFor(source: MutableCloud, ratio: number): MutableCloud | null {
+    const sourceArchetype = this.archetypes[source.archetypeIndex];
+
+    let nearest: MutableCloud | null = null;
+    let nearestDistance = Number.POSITIVE_INFINITY;
+
+    for (const candidate of this.#clouds) {
+      if (candidate.id === source.id || !isCloudMergeable(candidate)) {
+        continue;
+      }
+
+      if (this.#drag !== null && this.#drag.cloudId === candidate.id) {
+        continue;
+      }
+
+      const candidateArchetype = this.archetypes[candidate.archetypeIndex];
+
+      if (!isWithinMergeReach(source, sourceArchetype, candidate, candidateArchetype, ratio)) {
+        continue;
+      }
+
+      const distance = Math.hypot(source.x - candidate.x, source.z - candidate.z);
+
+      if (distance < nearestDistance) {
+        nearestDistance = distance;
+        nearest = candidate;
+      }
+    }
+
+    return nearest;
+  }
+
+  #mergeAround(host: MutableCloud, ratio: number, isHostHeld: boolean): boolean {
+    let hasMerged = false;
+
+    for (const candidate of this.#clouds) {
+      if (host.mass >= CLOUD_MAX_MERGE_MASS) {
+        break;
+      }
+
+      if (candidate.id === host.id || !isCloudMergeable(candidate)) {
+        continue;
+      }
+
+      const hostArchetype = this.archetypes[host.archetypeIndex];
+      const candidateArchetype = this.archetypes[candidate.archetypeIndex];
+
+      if (isWithinMergeReach(host, hostArchetype, candidate, candidateArchetype, ratio)) {
+        this.#absorbCloud(host, candidate, isHostHeld);
+        hasMerged = true;
+      }
+    }
+
+    return hasMerged;
+  }
+
+  #absorbCloud(host: MutableCloud, guest: MutableCloud, isHostHeld: boolean): void {
+    const combinedMass = host.mass + guest.mass;
+
+    if (!isHostHeld && combinedMass > 0) {
+      host.velocityX = (host.velocityX * host.mass + guest.velocityX * guest.mass) / combinedMass;
+      host.velocityZ = (host.velocityZ * host.mass + guest.velocityZ * guest.mass) / combinedMass;
+      clampVelocity(host);
+    }
+
+    const hostName = this.archetypes[host.archetypeIndex].name;
+    const guestName = this.archetypes[guest.archetypeIndex].name;
+    const nextMass = Math.min(CLOUD_MAX_MERGE_MASS, combinedMass);
+    const nextName = evolvedArchetypeName(hostName, guestName, nextMass);
+
+    host.mass = nextMass;
+    host.mergeCount += guest.mergeCount + 1;
+    host.archetypeIndex = archetypeIndexByName(this.archetypes, nextName);
+    host.baseScaleX = lerp(host.baseScaleX, Math.max(host.baseScaleX, guest.baseScaleX), MERGE_BASE_SCALE_BLEND);
+    host.baseScaleY = lerp(host.baseScaleY, Math.max(host.baseScaleY, guest.baseScaleY), MERGE_BASE_SCALE_BLEND);
+    host.baseScaleZ = lerp(host.baseScaleZ, Math.max(host.baseScaleZ, guest.baseScaleZ), MERGE_BASE_SCALE_BLEND);
+    host.baseAltitude = lerp(host.baseAltitude, guest.baseAltitude, MERGE_ALTITUDE_BLEND);
+    host.thickness = clamp(Math.max(host.thickness, guest.thickness) + MERGE_THICKNESS_PER_MASS * guest.mass, 0.25, 1);
+    host.mergePulse = 1;
+    host.mergeFlash = MERGE_FLASH_HIGHLIGHT;
+
+    guest.absorbedById = host.id;
+    guest.isAbsorbing = true;
+    guest.absorbProgress = 0;
+    guest.absorbStartX = guest.x;
+    guest.absorbStartY = guest.drawnY;
+    guest.absorbStartZ = guest.z;
+    guest.absorbStartScaleX = guest.scaleX;
+    guest.absorbStartScaleY = guest.scaleY;
+    guest.absorbStartScaleZ = guest.scaleZ;
+    guest.velocityX = 0;
+    guest.velocityZ = 0;
+
+    if (this.#drag !== null && this.#drag.snapTargetId === guest.id) {
+      this.#drag.snapTargetId = null;
+    }
+
+    if (this.#hoveredId === guest.id) {
+      this.#hoveredId = null;
+    }
+  }
+
+  #pickMergeTarget(ray: Ray, held: MutableCloud): MutableCloud | null {
+    let bestDistance = Number.POSITIVE_INFINITY;
+    let bestCloud: MutableCloud | null = null;
+
+    for (const cloud of this.#clouds) {
+      if (cloud.id === held.id || !isCloudMergeable(cloud) || cloud.cameraVisibility <= CLOUD_PICK_MINIMUM_VISIBILITY) {
+        continue;
+      }
+
+      if (Math.abs(cloud.drawnY - held.drawnY) > MERGE_MAX_ALTITUDE_GAP) {
+        continue;
+      }
+
+      const hitDistance = this.#hitCloud(ray, cloud, bestDistance);
+
+      if (hitDistance !== null && hitDistance < bestDistance) {
+        bestDistance = hitDistance;
+        bestCloud = cloud;
+      }
+    }
+
+    return bestCloud;
+  }
+
+  #findMergePreview(): number | null {
+    const drag = this.#drag;
+
+    if (drag === null) {
+      return null;
+    }
+
+    const held = this.#clouds[drag.cloudId];
+
+    if (held === undefined || !isCloudMergeable(held) || held.mass >= CLOUD_MAX_MERGE_MASS) {
+      return null;
+    }
+
+    if (drag.snapTargetId !== null) {
+      const snapped = this.#clouds[drag.snapTargetId];
+
+      if (snapped !== undefined && isCloudMergeable(snapped)) {
+        return snapped.id;
+      }
+
+      drag.snapTargetId = null;
+    }
+
+    const candidate = this.#findOverlapFor(held, MERGE_PREVIEW_RATIO);
+
+    return candidate === null ? null : candidate.id;
+  }
+
   #applyScales(cloud: MutableCloud, coverGrowth: number, heightGrowth: number): void {
-    const farthestAxis = Math.max(Math.abs(cloud.x), Math.abs(cloud.z));
-    const edgeScale = 1 - smoothstep(this.#edgeFadeStart, this.#wrapLimit, farthestAxis);
-    const scaleFactor = cloud.weatherFactor * edgeScale;
+    const extent = shapeExtent(cloud.x, cloud.z, this.#shape);
+    const edgeScale = 1 - smoothstep(this.#edgeFadeStart, this.#wrapLimit, extent);
+    const scaleFactor = cloud.weatherFactor * edgeScale * cloud.respawnScale;
     const breath = 1 + Math.sin(this.#breathClock * BREATH_SCALE_RATE + cloud.phase * 1.7) * BREATH_SCALE_AMPLITUDE;
+    const mergeHorizontal = cloud.displayedMass ** MERGE_HORIZONTAL_EXPONENT;
+    const mergeVertical = cloud.displayedMass ** MERGE_VERTICAL_EXPONENT;
+    const pulseProgress = 1 - cloud.mergePulse;
+    const pulse = cloud.mergePulse > 0 ? Math.sin(pulseProgress * Math.PI) * (1 - pulseProgress * 0.35) : 0;
 
     cloud.scaleFactor = scaleFactor;
     cloud.isVisible = scaleFactor > CLOUD_HIDDEN_SCALE;
-    cloud.scaleX = cloud.baseScaleX * scaleFactor * coverGrowth * breath;
-    cloud.scaleY = cloud.baseScaleY * scaleFactor * heightGrowth * breath;
-    cloud.scaleZ = cloud.baseScaleZ * scaleFactor * coverGrowth * breath;
+    cloud.scaleX =
+      cloud.baseScaleX * scaleFactor * coverGrowth * breath * mergeHorizontal * (1 + pulse * MERGE_PULSE_HORIZONTAL);
+    cloud.scaleY =
+      cloud.baseScaleY * scaleFactor * heightGrowth * breath * mergeVertical * (1 + pulse * MERGE_PULSE_VERTICAL);
+    cloud.scaleZ =
+      cloud.baseScaleZ * scaleFactor * coverGrowth * breath * mergeHorizontal * (1 + pulse * MERGE_PULSE_HORIZONTAL);
   }
 
   #settledAltitudeFor(cloud: MutableCloud): number {
@@ -851,16 +1569,20 @@ export class CloudDeck {
     cloud.altitude = Math.max(lerp(cloud.altitude, target, blend), hardFloor);
   }
 
-  #highlightFor(cloudId: number, isHeld: boolean): number {
+  #highlightFor(cloud: MutableCloud, isHeld: boolean): number {
     if (isHeld) {
       return HELD_HIGHLIGHT;
     }
 
-    if (this.#drag === null && this.#hoveredId === cloudId) {
-      return HOVER_HIGHLIGHT;
+    if (this.#mergePreviewId === cloud.id) {
+      return Math.max(MERGE_PREVIEW_HIGHLIGHT, cloud.mergeFlash);
     }
 
-    return 0;
+    if (this.#drag === null && this.#hoveredId === cloud.id) {
+      return Math.max(HOVER_HIGHLIGHT, cloud.mergeFlash);
+    }
+
+    return cloud.mergeFlash;
   }
 
   #hitCloud(ray: Ray, cloud: MutableCloud, limit: number): number | null {

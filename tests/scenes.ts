@@ -170,7 +170,15 @@ export const SCENES: readonly Scene[] = [
     query: "seed=7&shape=round&quality=high&paused=1&hours=17.6&camera=0,0,3400,0.34,1.25",
   },
   {
+    name: "clouds-whole-round",
+    query: "seed=7&shape=round&quality=high&paused=1&hours=11&camera=0,0,6600,0.68,0.55",
+  },
+  {
+    name: "clouds-whole-square",
+    query: "seed=7&shape=square&quality=high&paused=1&hours=11&camera=0,0,7200,0.68,0.55",
+  },
+  {
     name: "inside-cloud",
-    query: "seed=7&shape=round&quality=high&paused=1&hours=11&camera=337.7,318.7,1176.1,0.52,-2.4",
+    query: "seed=7&shape=round&quality=high&paused=1&hours=11&camera=250,220,1022.7,0.68,-2.02",
   },
 ];

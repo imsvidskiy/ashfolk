@@ -222,6 +222,7 @@ export class WorldRenderer {
       initialCloudCover: mirror.frame.weather.cloudCover,
       initialStorm: mirror.frame.weather.storm,
       seed: mirror.seed,
+      shape: mirror.shape,
     });
 
     this.scene.add(
