@@ -52,6 +52,11 @@ interface Candidate<Target> {
   readonly target: Target;
 }
 
+export interface GrabbableHit {
+  readonly reach: number;
+  readonly target: GrabTarget;
+}
+
 export interface AgentScene {
   readonly frame: SimulationFrame;
   readonly secondsSinceTick: number;
@@ -215,6 +220,17 @@ export class EntityPicker {
     viewport: ViewportSize,
     ground: Vector3 | null
   ): GrabTarget | null {
+    const hit = this.pickGrabbableHit(scene, screen, viewport, ground);
+
+    return hit === null ? null : hit.target;
+  }
+
+  pickGrabbableHit(
+    scene: GrabScene,
+    screen: ScreenPoint,
+    viewport: ViewportSize,
+    ground: Vector3 | null
+  ): GrabbableHit | null {
     const pointer = this.#pointer(screen, viewport, ground);
 
     const agent = this.#nearestCandidate(ground, [
@@ -223,16 +239,16 @@ export class EntityPicker {
     ]);
 
     if (agent !== null && agent.distance <= AGENT_FIRST_PIXELS) {
-      return agent.target;
+      return { reach: agent.reach, target: agent.target };
     }
 
     const plant = this.#grabbablePlant(scene, pointer);
 
     if (plant !== null && (agent === null || plant.reach < agent.reach - AGENT_PRIORITY_METERS)) {
-      return plant.target;
+      return { reach: plant.reach, target: plant.target };
     }
 
-    return agent === null ? null : agent.target;
+    return agent === null ? null : { reach: agent.reach, target: agent.target };
   }
 
   #nearestCandidate<Target>(

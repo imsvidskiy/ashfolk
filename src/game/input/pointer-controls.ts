@@ -21,7 +21,7 @@ export interface ToolGestures {
   readonly end: () => void;
   readonly hover: (point: Vector3 | null, screen: ScreenPoint | null) => void;
   readonly isActive: () => boolean;
-  readonly move: (point: Vector3) => void;
+  readonly move: (point: Vector3 | null, screen: ScreenPoint) => void;
 }
 
 export type TapListener = (point: Vector3 | null, screen: ScreenPoint) => void;
@@ -380,11 +380,9 @@ export class PointerControls {
   }
 
   #continueTool(tool: ToolGestures, pointer: TrackedPointer): void {
-    const point = this.#pick(pointer.x, pointer.y);
+    const screen = { x: pointer.x, y: pointer.y };
 
-    if (point !== null) {
-      tool.move(point);
-    }
+    tool.move(this.#pick(pointer.x, pointer.y), screen);
   }
 
   #keepCarrying({ holder, tool }: Carrying): void {

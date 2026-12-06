@@ -4,31 +4,53 @@ import type { GrabTarget, HeldView } from "../../simulation/hand/grab-target.ts"
 import type { ScreenPoint } from "../input/ground-picker.ts";
 import type { ToolGestures } from "../input/pointer-controls.ts";
 
+interface CloudTarget {
+  readonly id: number;
+  readonly kind: "cloud";
+}
+
+export type HandTarget = CloudTarget | GrabTarget;
+
+export interface CloudDragControls {
+  readonly begin: (cloudId: number, screen: ScreenPoint) => boolean;
+  readonly cancel: () => void;
+  readonly end: () => void;
+  readonly move: (screen: ScreenPoint) => void;
+}
+
 type CommandSink = (command: SimulationCommand) => void;
 
-type GrabPicker = (point: Vector3 | null, screen: ScreenPoint) => GrabTarget | null;
+type HandPicker = (point: Vector3 | null, screen: ScreenPoint) => HandTarget | null;
 
-type HandState = "holding" | "idle" | "putAway";
+type HandState = "holding" | "holdingCloud" | "idle" | "putAway";
 
 export type HandCursor = "blocked" | "closed" | "none" | "open";
 
 export class HandTool implements ToolGestures {
   readonly canHoldThroughPinch = true;
-  readonly #pick: GrabPicker;
+  readonly #clouds: CloudDragControls | null;
+  readonly #pick: HandPicker;
   readonly #send: CommandSink;
   #carriedX = Number.NaN;
   #carriedZ = Number.NaN;
   #hovered: GrabTarget | null = null;
+  #hoveredCloud: number | null = null;
   #state: HandState = "putAway";
-  #target: GrabTarget | null = null;
+  #target: HandTarget | null = null;
+  #targetScreen: ScreenPoint | null = null;
 
-  constructor(send: CommandSink, pick: GrabPicker) {
+  constructor(send: CommandSink, pick: HandPicker, clouds: CloudDragControls | null = null) {
     this.#send = send;
     this.#pick = pick;
+    this.#clouds = clouds;
   }
 
   get hovered(): GrabTarget | null {
     return this.#hovered;
+  }
+
+  get hoveredCloud(): number | null {
+    return this.#hoveredCloud;
   }
 
   select(isSelected: boolean): void {
@@ -36,6 +58,9 @@ export class HandTool implements ToolGestures {
       this.cancel();
       this.#state = "putAway";
       this.#hovered = null;
+      this.#hoveredCloud = null;
+      this.#target = null;
+      this.#targetScreen = null;
 
       return;
     }
@@ -58,42 +83,95 @@ export class HandTool implements ToolGestures {
       return "open";
     }
 
+    if (this.#state === "holdingCloud") {
+      return "closed";
+    }
+
     return held !== null && !held.isPlaceable ? "blocked" : "closed";
   }
 
   hover(point: Vector3 | null, screen: ScreenPoint | null): void {
-    const canPick = this.#state === "idle" && screen !== null;
+    if (this.#state !== "idle" || screen === null) {
+      this.#hovered = null;
+      this.#hoveredCloud = null;
 
-    this.#hovered = canPick ? this.#pick(point, screen) : null;
+      return;
+    }
+
+    const picked = this.#resolvePick(point, screen);
+
+    if (picked === null) {
+      this.#hovered = null;
+      this.#hoveredCloud = null;
+
+      return;
+    }
+
+    if (picked.kind === "cloud") {
+      this.#hovered = null;
+      this.#hoveredCloud = picked.id;
+
+      return;
+    }
+
+    this.#hovered = picked;
+    this.#hoveredCloud = null;
   }
 
   canBegin(point: Vector3 | null, screen: ScreenPoint): boolean {
-    this.#target = this.isActive() ? this.#pick(point, screen) : null;
+    const picked = this.isActive() ? this.#resolvePick(point, screen) : null;
 
-    return this.#target !== null;
+    this.#target = picked;
+    this.#targetScreen = picked === null ? null : screen;
+
+    return picked !== null;
   }
 
   begin(): void {
     const target = this.#target;
+    const screen = this.#targetScreen;
 
     this.#target = null;
+    this.#targetScreen = null;
 
     if (!this.isActive() || target === null) {
       return;
     }
 
     this.cancel();
+
+    if (target.kind === "cloud") {
+      if (this.#clouds !== null && screen !== null && this.#clouds.begin(target.id, screen)) {
+        this.#state = "holdingCloud";
+        this.#hovered = null;
+        this.#hoveredCloud = null;
+      }
+
+      return;
+    }
+
     this.#send({ target, type: "grab" });
     this.#state = "holding";
     this.#hovered = null;
+    this.#hoveredCloud = null;
     this.#carriedX = Number.NaN;
     this.#carriedZ = Number.NaN;
   }
 
-  move(point: Vector3): void {
-    const isStill = point.x === this.#carriedX && point.z === this.#carriedZ;
+  move(point: Vector3 | null, screen?: ScreenPoint): void {
+    if (this.#state === "holdingCloud") {
+      if (this.#clouds !== null && screen !== undefined) {
+        this.#clouds.move(screen);
+      }
 
-    if (this.#state !== "holding" || isStill) {
+      return;
+    }
+
+    if (this.#state !== "holding" || point === null) {
+      return;
+    }
+
+    if (point.x === this.#carriedX && point.z === this.#carriedZ) {
       return;
     }
 
@@ -103,6 +181,13 @@ export class HandTool implements ToolGestures {
   }
 
   end(): void {
+    if (this.#state === "holdingCloud") {
+      this.#state = "idle";
+      this.#clouds?.end();
+
+      return;
+    }
+
     if (this.#state !== "holding") {
       return;
     }
@@ -112,11 +197,28 @@ export class HandTool implements ToolGestures {
   }
 
   cancel(): void {
+    if (this.#state === "holdingCloud") {
+      this.#state = "idle";
+      this.#clouds?.cancel();
+
+      return;
+    }
+
     if (this.#state !== "holding") {
       return;
     }
 
     this.#state = "idle";
     this.#send({ type: "cancelGrab" });
+  }
+
+  #resolvePick(point: Vector3 | null, screen: ScreenPoint): HandTarget | null {
+    const picked = this.#pick(point, screen);
+
+    if (picked !== null && picked.kind === "cloud" && this.#clouds === null) {
+      return null;
+    }
+
+    return picked;
   }
 }

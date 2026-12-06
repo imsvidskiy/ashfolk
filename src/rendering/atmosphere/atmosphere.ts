@@ -8,7 +8,7 @@ import { SkyDome } from "./sky-dome.ts";
 import { type SkyPalette, skyPaletteAt } from "./sky-palette.ts";
 
 const CELESTIAL_DISTANCE = 6000;
-const SHADOW_DEPTH_SPAN = 3000;
+const SHADOW_DEPTH_SPAN = 4500;
 const SHADOW_DEPTH_BIAS = 0.05;
 const SHADOW_REACH_STEPS_PER_OCTAVE = 4;
 const NEAREST_SHADOW_REACH = 120;
@@ -61,7 +61,9 @@ export class Atmosphere {
   readonly #shadowUp = new Vector3();
   readonly #sky = new SkyDome();
   #daylight = 1;
+  #gloom = 0;
   #hasFarShadows: boolean;
+  #overcast = 0;
   #palette: SkyPalette = skyPaletteAt(1, 0, 0);
 
   constructor(scene: Scene, options: AtmosphereOptions) {
@@ -84,6 +86,18 @@ export class Atmosphere {
     return this.#daylight;
   }
 
+  get gloom(): number {
+    return this.#gloom;
+  }
+
+  get lightDirection(): Vector3 {
+    return this.#lightDirection;
+  }
+
+  get overcast(): number {
+    return this.#overcast;
+  }
+
   get palette(): SkyPalette {
     return this.#palette;
   }
@@ -101,6 +115,8 @@ export class Atmosphere {
     const palette = skyPaletteAt(sun.y, overcast, gloom);
 
     this.#daylight = smoothstep(-0.1, 0.16, sun.y);
+    this.#gloom = gloom;
+    this.#overcast = overcast;
     this.#palette = palette;
     this.#paintSky(palette, sun, moon, overcast);
     this.#light(palette, sun, moon, overcast, gloom);

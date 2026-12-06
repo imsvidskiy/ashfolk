@@ -109,7 +109,7 @@ function groundUnder(rig: Rig, x: number, y: number): Vector3 | null {
 function lastMovedPoint(tool: ToolSpy): Vector3 {
   const call = tool.move.mock.lastCall;
 
-  if (call === undefined) {
+  if (call === undefined || call[0] === null) {
     throw new Error("The tool should have moved");
   }
 

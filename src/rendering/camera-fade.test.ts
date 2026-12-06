@@ -1,6 +1,7 @@
-import { Vector3 } from "three/webgpu";
+import { float } from "three/tsl";
+import { MeshStandardNodeMaterial, Vector3 } from "three/webgpu";
 import { describe, expect, it } from "vitest";
-import { CAMERA_FADE_REACH, columnVisibility, extentOf } from "./camera-fade.ts";
+import { CAMERA_FADE_REACH, columnVisibility, dissolveNearCamera, extentOf } from "./camera-fade.ts";
 
 const TREE = { height: 12, radius: 4 };
 const BASE = new Vector3(10, 100, -5);
@@ -42,5 +43,15 @@ describe("camera fade", () => {
     const offset = (CAMERA_FADE_REACH + 0.1) / Math.SQRT2;
 
     expect(visibilityFrom(RIM + offset, TOP + offset, -5)).toBe(1);
+  });
+
+  it("dissolves a material without marking it outlined while keeping shadows intact", () => {
+    const material = new MeshStandardNodeMaterial();
+
+    dissolveNearCamera(material, float(0.5));
+
+    expect(material.maskNode).not.toBeNull();
+    expect(material.maskShadowNode).not.toBeNull();
+    expect(material.mrtNode).toBeNull();
   });
 });

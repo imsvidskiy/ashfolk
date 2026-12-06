@@ -4,6 +4,7 @@ export type QualityLevel = (typeof QUALITY_LEVELS)[number];
 
 export interface RenderQuality {
   readonly agentDetail: number;
+  readonly cloudCount: number;
   readonly grassClumpsPerSide: number;
   readonly hasAntialias: boolean;
   readonly hasBloom: boolean;
@@ -16,6 +17,7 @@ export interface RenderQuality {
 export const RENDER_QUALITY: Readonly<Record<QualityLevel, RenderQuality>> = {
   high: {
     agentDetail: 1.3,
+    cloudCount: 44,
     grassClumpsPerSide: 288,
     hasAntialias: true,
     hasBloom: true,
@@ -26,6 +28,7 @@ export const RENDER_QUALITY: Readonly<Record<QualityLevel, RenderQuality>> = {
   },
   low: {
     agentDetail: 0.6,
+    cloudCount: 18,
     grassClumpsPerSide: 0,
     hasAntialias: false,
     hasBloom: false,
@@ -36,6 +39,7 @@ export const RENDER_QUALITY: Readonly<Record<QualityLevel, RenderQuality>> = {
   },
   medium: {
     agentDetail: 1,
+    cloudCount: 32,
     grassClumpsPerSide: 208,
     hasAntialias: true,
     hasBloom: true,

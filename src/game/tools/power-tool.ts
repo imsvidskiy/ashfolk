@@ -104,10 +104,10 @@ export class PowerTool implements ToolGestures {
     this.#send({ ...command, type: "usePower" });
   }
 
-  move(point: Vector3): void {
+  move(point: Vector3 | null): void {
     const selection = this.#selection;
 
-    if (selection === null) {
+    if (selection === null || point === null) {
       return;
     }
 

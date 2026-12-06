@@ -44,11 +44,20 @@ export function columnVisibilityNode(base: Node<"vec3">, radius: Node<"float">, 
   return smoothstep(CAMERA_FADE_MARGIN, CAMERA_FADE_REACH, length(vec2(sideways, above)));
 }
 
-export function fadeNearCamera(material: MeshStandardNodeMaterial, visibility: Node<"float">): void {
+export function dissolveNearCamera(
+  material: MeshStandardNodeMaterial,
+  visibility: Node<"float">,
+  dissolveEnd = 1
+): void {
   const threshold = fract(float(NOISE_SCALE).mul(fract(dot(screenCoordinate.xy, NOISE_STEP))));
+  const isSolid = visibility.greaterThanEqual(dissolveEnd);
+  const isKept = threshold.lessThan(visibility.div(dissolveEnd));
 
-  material.maskNode = threshold.lessThan(visibility.div(DISSOLVE_START));
+  material.maskNode = visibility.greaterThan(0).and(isSolid.or(isKept));
   material.maskShadowNode = bool(true);
+}
 
+export function fadeNearCamera(material: MeshStandardNodeMaterial, visibility: Node<"float">): void {
+  dissolveNearCamera(material, visibility, DISSOLVE_START);
   markOutlined(material, smoothstep(DISSOLVE_START, 1, visibility));
 }

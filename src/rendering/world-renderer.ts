@@ -1,4 +1,13 @@
-import { Frustum, Matrix4, type PerspectiveCamera, Scene, Vector2, Vector3, type WebGPURenderer } from "three/webgpu";
+import {
+  Frustum,
+  Matrix4,
+  type PerspectiveCamera,
+  type Ray,
+  Scene,
+  Vector2,
+  Vector3,
+  type WebGPURenderer,
+} from "three/webgpu";
 import type { GroundPoint } from "../game/camera/god-camera.ts";
 import type { WorldMirror } from "../game/world-mirror.ts";
 import { lerp } from "../shared/math.ts";
@@ -10,6 +19,7 @@ import type { AgentViewInput } from "./agents/agent-view-input.ts";
 import { AnimalView } from "./agents/animal-view.ts";
 import { PeopleView } from "./agents/people-view.ts";
 import { Atmosphere } from "./atmosphere/atmosphere.ts";
+import { CloudView } from "./atmosphere/cloud-view.ts";
 import { BackgroundPipelines } from "./background-pipelines.ts";
 import { largestTextureSize } from "./create-graphics.ts";
 import { CameraAxes } from "./effects/billboards.ts";
@@ -110,6 +120,7 @@ export class WorldRenderer {
   readonly #baseQuality: RenderQuality;
   readonly #buildings: BuildingView;
   readonly #changes: WorldChangeReader;
+  readonly #clouds: CloudView;
   readonly #crops: CropField;
   readonly #crossings: CrossingView;
   readonly #effects: EffectView;
@@ -202,8 +213,19 @@ export class WorldRenderer {
       islandHalfSize: mirror.grid.halfSize,
       shadowMapSize: quality.shadowMapSize,
     });
+    this.#clouds = new CloudView({
+      baseCount: quality.cloudCount,
+      halfSize: mirror.grid.halfSize,
+      heightAt: (x, z) => {
+        return mirror.heightAt(x, z);
+      },
+      initialCloudCover: mirror.frame.weather.cloudCover,
+      initialStorm: mirror.frame.weather.storm,
+      seed: mirror.seed,
+    });
 
     this.scene.add(
+      this.#clouds.group,
       this.#terrain.group,
       this.#islandBase.mesh,
       this.#water.group,
@@ -232,12 +254,40 @@ export class WorldRenderer {
     this.#pipelines = new BackgroundPipelines(renderer, this.scene);
   }
 
+  get hasMovingClouds(): boolean {
+    return this.#clouds.hasMovingClouds;
+  }
+
   drawnHeading(kind: "animal" | "person", id: number): number | null {
     return kind === "person" ? this.#people.drawnHeading(id) : this.#animals.drawnHeading(id);
   }
 
   highlight(target: GrabTarget | null): void {
     this.#highlighted = target;
+  }
+
+  highlightCloud(cloudId: number | null): void {
+    this.#clouds.highlight(cloudId);
+  }
+
+  pickCloud(ray: Ray, maximumDistance: number): number | null {
+    return this.#clouds.pick(ray, maximumDistance);
+  }
+
+  beginCloudDrag(cloudId: number, ray: Ray): boolean {
+    return this.#clouds.beginDrag(cloudId, ray);
+  }
+
+  moveCloudDrag(ray: Ray): void {
+    this.#clouds.moveDrag(ray);
+  }
+
+  endCloudDrag(): void {
+    this.#clouds.endDrag();
+  }
+
+  cancelCloudDrag(): void {
+    this.#clouds.cancelDrag();
   }
 
   plantsNear(spots: readonly GroundPoint[], radius: number): number[] {
@@ -300,6 +350,21 @@ export class WorldRenderer {
       view.focus,
       view.viewDistance
     );
+    this.#clouds.update({
+      cameraPosition: view.camera.position,
+      cloudCover: frame.weather.cloudCover,
+      daylight: this.#atmosphere.daylight,
+      flash: this.#effects.flash,
+      gameSeconds,
+      gloom: this.#atmosphere.gloom,
+      lightDirection: this.#atmosphere.lightDirection,
+      overcast: this.#atmosphere.overcast,
+      palette: this.#atmosphere.palette,
+      realSeconds: view.realSeconds,
+      storm: frame.weather.storm,
+      windX,
+      windZ,
+    });
 
     this.#paintWater(strength, rainfall);
     this.#vegetation.weather.blow(frame.weather.windX, frame.weather.windZ, metersPerSecond, view.realSeconds);
@@ -354,6 +419,7 @@ export class WorldRenderer {
     this.#islandBase.dispose();
     this.#textures.dispose();
     this.#fireGlow.dispose();
+    this.#clouds.dispose();
     this.#atmosphere.dispose();
     this.#output.dispose();
   }
