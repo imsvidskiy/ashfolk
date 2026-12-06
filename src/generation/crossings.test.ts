@@ -10,7 +10,7 @@ import {
   isOnCrossing,
   pointOnCrossing,
 } from "../world/crossings.ts";
-import { sampleRiverShore } from "../world/shore-depth.ts";
+import { measureWaterShores, sampleRiverShore } from "../world/shore-depth.ts";
 import { isWaterCell, touchesWaterCell } from "../world/terrain-sampling.ts";
 import { createTerrainData } from "../world/testing/terrain-fixtures.ts";
 import { NO_WATER, type River } from "../world/water.ts";
@@ -232,9 +232,13 @@ describe.each([
   });
 
   test("keep the footbridge deck above the channel and both landings on dry ground", () => {
-    const { crossings, dimensions, terrain } = generated;
+    const { crossings, dimensions, terrain, water } = generated;
     const grid = new WorldGrid(dimensions);
-    const shore = { heights: terrain.height, levels: terrain.waterSurface, size: grid.cellsPerSide };
+    const shapedDepths = new Float32Array(grid.cellCount);
+
+    measureWaterShores(grid, water, shapedDepths);
+
+    const shore = { heights: terrain.height, levels: terrain.waterSurface, shapedDepths, size: grid.cellsPerSide };
 
     for (const crossing of crossings) {
       for (const bank of crossingBanks(crossing)) {

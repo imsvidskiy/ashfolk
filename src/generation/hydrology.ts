@@ -1,27 +1,31 @@
 import { smoothstep } from "../shared/math.ts";
 import { isOnIsland } from "../world/coast.ts";
+import { sampleHeight } from "../world/terrain-sampling.ts";
 import {
   type Lake,
   type River,
   type RiverPoint,
+  riverChannelHalfWidth,
   riverWidthOfStrength,
   type WaterFeatures,
   type Waterfall,
 } from "../world/water.ts";
 import { NEIGHBOR_OFFSETS, type WorldGrid } from "../world/world-grid.ts";
 import { analyzeDrainage, channelGround, DEFAULT_HYDROLOGY, type HydrologyOptions, NO_CELL } from "./drainage.ts";
-import { BANK_FREEBOARD, bankWidthOf, type ChannelTargets, carveWaterways } from "./river-carving.ts";
+import { BANK_FREEBOARD, bankWidthOf, type ChannelTargets, carveWaterways, LIFT_ALLOWANCE } from "./river-carving.ts";
 import { chainCells, chainFlows, type RiverChain, riverStrengthFor, traceRiverChains } from "./river-chains.ts";
-import { makeSurfaceDescend, smoothRiverPath } from "./river-paths.ts";
+import { smoothRiverPath, smoothSurfaceProfile } from "./river-paths.ts";
 import { type RiverLand, spaceRiverChains } from "./river-spacing.ts";
 import { placeSprings } from "./springs.ts";
 
 const MINIMUM_POINT_DROP = 0.04;
+const SURFACE_INSET = 0.3;
 const SLOPE_LOOKAROUND = 2;
 const BANK_SAMPLES = 3;
 const OUTER_BANK_SLOPE = 0.3;
 const FLAT_CROSS_SLOPE = 0.04;
 const STEEP_CROSS_SLOPE = 0.12;
+const CHANNEL_SETTLE_SAMPLES = 3;
 const FLOW_REACH = 15;
 
 interface HydrologyResult {
@@ -38,19 +42,36 @@ interface NeighborCell {
   readonly outwardZ: number;
 }
 
-function riverPointFor(land: RiverLand, cell: number, flow: number): RiverPoint {
+function channelGroundAt(land: RiverLand, x: number, z: number): number {
   const { basins, grid, heights } = land;
+
+  const cell = grid.cellAt(x, z);
+
+  if (cell < 0) {
+    return sampleHeight(heights, grid, x, z);
+  }
+
+  const height = sampleHeight(heights, grid, x, z);
+  const filled = channelGround(heights, basins.network, cell);
+
+  return filled > heights[cell] ? Math.max(height, sampleHeight(basins.network.filled, grid, x, z)) : height;
+}
+
+function riverPointFor(land: RiverLand, cell: number, flow: number): RiverPoint {
+  const { basins, grid } = land;
 
   const threshold = basins.riverThreshold;
   const strength = riverStrengthFor(flow, threshold);
+  const x = grid.cellCenterX(cell);
+  const z = grid.cellCenterZ(cell);
 
   return {
     depth: Math.min(0.8 + 0.42 * strength, 3.2),
     flow,
-    surface: channelGround(heights, basins.network, cell) - 0.3,
+    surface: channelGroundAt(land, x, z) - SURFACE_INSET,
     width: riverWidthOfStrength(strength),
-    x: grid.cellCenterX(cell),
-    z: grid.cellCenterZ(cell),
+    x,
+    z,
   };
 }
 
@@ -59,15 +80,15 @@ function bankGroundAt(land: RiverLand, x: number, z: number): number {
 
   const cell = grid.cellAt(x, z);
 
-  if (!isOnIsland(coastDistance, cell) || basins.lakeIds[cell] !== NO_CELL) {
+  if (cell < 0 || !isOnIsland(coastDistance, cell) || basins.lakeIds[cell] !== NO_CELL) {
     return Number.NaN;
   }
 
-  return heights[cell];
+  return sampleHeight(heights, grid, x, z);
 }
 
 function lowestBankGround(land: RiverLand, point: RiverPoint, acrossX: number, acrossZ: number): number {
-  const nearest = point.width / 2 + bankWidthOf(point);
+  const nearest = riverChannelHalfWidth(point.width, land.grid.cellSize) + bankWidthOf(point);
   let lowest = Number.POSITIVE_INFINITY;
 
   for (let step = 0; step < BANK_SAMPLES; step += 1) {
@@ -84,7 +105,27 @@ function lowestBankGround(land: RiverLand, point: RiverPoint, acrossX: number, a
   return lowest;
 }
 
-function sinkIntoSlopes(land: RiverLand, points: RiverPoint[]): void {
+function lowestChannelGround(land: RiverLand, point: RiverPoint, acrossX: number, acrossZ: number): number {
+  const halfWidth = riverChannelHalfWidth(point.width, land.grid.cellSize);
+  let lowest = Number.POSITIVE_INFINITY;
+
+  for (let sample = -CHANNEL_SETTLE_SAMPLES; sample <= CHANNEL_SETTLE_SAMPLES; sample += 1) {
+    const offset = (sample / CHANNEL_SETTLE_SAMPLES) * halfWidth;
+    const ground = bankGroundAt(land, point.x + acrossX * offset, point.z + acrossZ * offset);
+
+    if (!Number.isNaN(ground)) {
+      lowest = Math.min(lowest, ground);
+    }
+  }
+
+  return lowest;
+}
+
+function fitSurfacesToTerrain(land: RiverLand, points: RiverPoint[]): void {
+  for (const point of points) {
+    point.surface = channelGroundAt(land, point.x, point.z) - SURFACE_INSET;
+  }
+
   for (const [index, point] of points.entries()) {
     const before = points[Math.max(0, index - SLOPE_LOOKAROUND)];
     const after = points[Math.min(points.length - 1, index + SLOPE_LOOKAROUND)];
@@ -97,6 +138,12 @@ function sinkIntoSlopes(land: RiverLand, points: RiverPoint[]): void {
     const acrossX = -(after.z - before.z) / length;
     const acrossZ = (after.x - before.x) / length;
 
+    const lowestChannel = lowestChannelGround(land, point, acrossX, acrossZ);
+
+    if (Number.isFinite(lowestChannel)) {
+      point.surface = Math.min(point.surface, lowestChannel + LIFT_ALLOWANCE);
+    }
+
     const left = lowestBankGround(land, point, acrossX, acrossZ);
     const right = lowestBankGround(land, point, -acrossX, -acrossZ);
 
@@ -104,7 +151,8 @@ function sinkIntoSlopes(land: RiverLand, points: RiverPoint[]): void {
       continue;
     }
 
-    const span = 2 * (point.width / 2 + bankWidthOf(point) + land.grid.cellSize);
+    const halfWidth = riverChannelHalfWidth(point.width, land.grid.cellSize);
+    const span = 2 * (halfWidth + bankWidthOf(point) + land.grid.cellSize);
     const sinking = smoothstep(FLAT_CROSS_SLOPE, STEEP_CROSS_SLOPE, Math.abs(left - right) / span);
     const lowestBank = Math.min(left, right) - BANK_FREEBOARD;
 
@@ -114,18 +162,18 @@ function sinkIntoSlopes(land: RiverLand, points: RiverPoint[]): void {
   }
 }
 
-function settleIntoMainRiver(points: RiverPoint[], mainSurface: number | undefined): void {
+function settleIntoLevel(points: RiverPoint[], targetSurface: number | undefined): void {
   const last = points.at(-1);
 
-  if (mainSurface === undefined || last === undefined) {
+  if (targetSurface === undefined || last === undefined) {
     return;
   }
 
   for (const point of points) {
-    point.surface = Math.max(point.surface, mainSurface);
+    point.surface = Math.max(point.surface, targetSurface);
   }
 
-  last.surface = mainSurface;
+  last.surface = targetSurface;
 }
 
 function offIslandNeighbors(grid: WorldGrid, coastDistance: Float32Array, cell: number): NeighborCell[] {
@@ -227,7 +275,7 @@ function buildRivers(land: RiverLand, chains: readonly RiverChain[]): River[] {
   const { basins, grid } = land;
 
   const rivers: River[] = [];
-  const surfaces = new Map<number, number>();
+  const targets = new Map<number, number>();
   const claimedPastCoast = new Set<number>();
   const flows = chainFlows(basins.network, chains);
 
@@ -243,18 +291,19 @@ function buildRivers(land: RiverLand, chains: readonly RiverChain[]): River[] {
     });
     const lakeId = lakeAtMouth(basins.lakeIds, chain);
     const reachesEdge = chain.mouthReceiver === NO_CELL && chain.joinsCell === NO_CELL;
+    const joinedSurface = targets.get(chain.joinsCell);
 
-    sinkIntoSlopes(land, points);
+    fitSurfacesToTerrain(land, points);
 
     if (lakeId >= 0) {
       appendLakeEntry(grid, points, basins.lakes[lakeId], chain.mouthReceiver);
     }
 
-    makeSurfaceDescend(points, MINIMUM_POINT_DROP);
-    settleIntoMainRiver(points, surfaces.get(chain.joinsCell));
+    smoothSurfaceProfile(points, MINIMUM_POINT_DROP);
+    settleIntoLevel(points, lakeId >= 0 ? basins.lakes[lakeId].level : joinedSurface);
 
     for (const [index, cell] of chain.cells.entries()) {
-      surfaces.set(cell, points[index].surface);
+      targets.set(cell, points[index].surface);
     }
 
     const smoothed = smoothRiverPath(points);

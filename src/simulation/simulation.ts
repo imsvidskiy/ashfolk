@@ -5,7 +5,6 @@ import type { GenerationOptions, GenerationProgress } from "../generation/genera
 import { type GeneratedWorld, generateWorld } from "../generation/world-generator.ts";
 import { clamp } from "../shared/math.ts";
 import { createRandom, type RandomSource, type RandomState } from "../shared/random.ts";
-import { mirroredWater } from "../world/water.ts";
 import { keepApart } from "./agents/crowding.ts";
 import { type DangerZone, HazardMap } from "./agents/hazards.ts";
 import { hasArrived, type Mover, savedMover, setDestination } from "./agents/movement.ts";
@@ -777,7 +776,7 @@ export class Simulation {
       this.navigation.rebuild();
       this.#waterUpdate = {
         crossings: this.world.crossings,
-        features: mirroredWater(this.world.water),
+        features: this.world.water,
         riverStrength: Uint8Array.from(this.world.terrain.riverStrength),
         waterSurface: Float32Array.from(this.world.terrain.waterSurface),
       };

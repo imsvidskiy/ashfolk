@@ -16,7 +16,7 @@ import {
 } from "../world/crossings.ts";
 import { fitFootbridge } from "../world/footbridge.ts";
 import { isWalkableGround, slopeAt } from "../world/footing.ts";
-import { sampleRiverShore } from "../world/shore-depth.ts";
+import { measureWaterShores, type ShoreTerrain, sampleRiverShore } from "../world/shore-depth.ts";
 import { isWaterCell, sampleHeight, touchesWaterCell } from "../world/terrain-sampling.ts";
 import type { WaterFeatures } from "../world/water.ts";
 import type { WorldGrid } from "../world/world-grid.ts";
@@ -403,13 +403,24 @@ function surveySpan(site: Site, id: number, seed: number): CrossingSpan {
   };
 }
 
-function fitFootbridgeAt(survey: CrossingSurvey, span: CrossingSpan): Crossing {
-  return fitFootbridge(span, survey.terrain, survey.grid, (cell) => {
-    return cell >= 0 && !survey.isBlocked(cell) && isWalkableGround(survey.terrain, survey.grid, cell);
-  });
+function fitFootbridgeAt(survey: CrossingSurvey, span: CrossingSpan, shapedDepths?: Float32Array): Crossing {
+  return fitFootbridge(
+    span,
+    survey.terrain,
+    survey.grid,
+    (cell) => {
+      return cell >= 0 && !survey.isBlocked(cell) && isWalkableGround(survey.terrain, survey.grid, cell);
+    },
+    shapedDepths
+  );
 }
 
-function hasSoundApproaches(survey: CrossingSurvey, crossing: Crossing, regions: BankRegions): boolean {
+function hasSoundApproaches(
+  survey: CrossingSurvey,
+  crossing: Crossing,
+  regions: BankRegions,
+  shore: ShoreTerrain
+): boolean {
   const { bankClearance = BRIDGE_BANK_CLEARANCE, grid, terrain } = survey;
 
   if (bankClearance === 0) {
@@ -428,8 +439,6 @@ function hasSoundApproaches(survey: CrossingSurvey, crossing: Crossing, regions:
   ) {
     return false;
   }
-
-  const shore = { heights: terrain.height, levels: terrain.waterSurface, size: grid.cellsPerSide };
 
   for (const [landing, inland] of [
     [from, from - bankClearance],
@@ -554,7 +563,7 @@ function stillStands(survey: CrossingSurvey, crossing: Crossing): boolean {
   return canSpanFromBanks(channel.span, start, end, channel.highest);
 }
 
-function remeasure(survey: CrossingSurvey, crossing: Crossing): Crossing | null {
+function remeasure(survey: CrossingSurvey, crossing: Crossing, shapedDepths: Float32Array): Crossing | null {
   const direction = crossingDirection(crossing);
 
   const site = measureSite(survey, {
@@ -568,17 +577,19 @@ function remeasure(survey: CrossingSurvey, crossing: Crossing): Crossing | null 
     return null;
   }
 
-  return fitFootbridgeAt(survey, surveySpan(site, crossing.id, crossing.seed));
+  return fitFootbridgeAt(survey, surveySpan(site, crossing.id, crossing.seed), shapedDepths);
 }
 
 class CrossingPlanner {
   readonly placed: Crossing[];
   readonly survey: CrossingSurvey;
   readonly #regions: BankRegions;
+  readonly #shore: ShoreTerrain;
   #nextId: number;
 
-  constructor(survey: CrossingSurvey, regions: BankRegions, kept: readonly Crossing[]) {
+  constructor(survey: CrossingSurvey, regions: BankRegions, shore: ShoreTerrain, kept: readonly Crossing[]) {
     this.#regions = regions;
+    this.#shore = shore;
     this.survey = survey;
     this.placed = [...kept];
     this.#nextId = kept.reduce((highest, crossing) => {
@@ -712,9 +723,9 @@ class CrossingPlanner {
           continue;
         }
 
-        const crossing = fitFootbridgeAt(this.survey, candidate.span);
+        const crossing = fitFootbridgeAt(this.survey, candidate.span, this.#shore.shapedDepths);
 
-        if (hasSoundApproaches(this.survey, crossing, this.#regions)) {
+        if (hasSoundApproaches(this.survey, crossing, this.#regions, this.#shore)) {
           best = { along, crossing, score };
         }
       }
@@ -793,14 +804,26 @@ export function planCrossings(survey: CrossingSurvey, existing: readonly Crossin
     return [];
   }
 
+  const shapedDepths = new Float32Array(survey.grid.cellCount);
+
+  measureWaterShores(survey.grid, survey.water, shapedDepths);
+
+  const shore: ShoreTerrain = {
+    heights: survey.terrain.height,
+    levels: survey.terrain.waterSurface,
+    shapedDepths,
+    size: survey.grid.cellsPerSide,
+  };
   const passages = Array.from({ length: survey.grid.cellCount }, (_, cell) => {
     return passageIn(survey, cell);
   });
   const regions = new BankRegions(survey.grid, passages);
   const kept = existing.flatMap((crossing) => {
-    const fitted = stillStands(survey, crossing) ? fitFootbridgeAt(survey, crossing) : remeasure(survey, crossing);
+    const fitted = stillStands(survey, crossing)
+      ? fitFootbridgeAt(survey, crossing, shapedDepths)
+      : remeasure(survey, crossing, shapedDepths);
 
-    if (fitted === null || !hasSoundApproaches(survey, fitted, regions)) {
+    if (fitted === null || !hasSoundApproaches(survey, fitted, regions, shore)) {
       return [];
     }
 
@@ -808,7 +831,7 @@ export function planCrossings(survey: CrossingSurvey, existing: readonly Crossin
 
     return [fitted];
   });
-  const planner = new CrossingPlanner(survey, regions, kept);
+  const planner = new CrossingPlanner(survey, regions, shore, kept);
 
   for (const limits of [STRICT_BANKS, LENIENT_BANKS]) {
     for (const course of courses) {

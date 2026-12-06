@@ -3,9 +3,8 @@ import { Color, type DataTexture, RedFormat, RGBAFormat, RGFormat, type WebGPURe
 import { Ground, isPoolGround } from "../../content/grounds.ts";
 import type { WorldMirror } from "../../game/world-mirror.ts";
 import type { CellRegion, RowRun } from "../../world/change-tracking.ts";
-import { NOT_POND } from "../../world/shore-depth.ts";
+import { measureWaterShores } from "../../world/shore-depth.ts";
 import { sampleCells } from "../../world/terrain-sampling.ts";
-import { POND_SHORE_SLOPE, pondEdgeReach, pondOutlineExtent } from "../../world/water.ts";
 import { byteTexture, floatDataTexture } from "../data-textures.ts";
 import { CaveOutlets } from "../water/cave-outlets.ts";
 import {
@@ -25,7 +24,6 @@ import { LavaField } from "./lava-field.ts";
 import { PATCH_CELLS, PATCH_STEPS } from "./terrain-patches.ts";
 
 const SEASON_STEP = 0.01;
-const POND_SHORE_CELLS = 2;
 const BYTE = 255;
 const WETLAND_CHANNELS = 2;
 
@@ -47,7 +45,7 @@ export class TerrainTextures {
   readonly wetland: DataTexture;
   readonly #mirror: WorldMirror;
   readonly #patchStepData: Float32Array;
-  readonly #pondDepths: Float32Array;
+  readonly #shapedDepths: Float32Array;
   readonly #shoreData: Float32Array;
   readonly #shoreSource: ShoreSource;
   readonly #wetlandData: Uint8Array;
@@ -66,12 +64,12 @@ export class TerrainTextures {
     this.patchSteps = floatDataTexture(this.#patchStepData, this.patchesPerSide, this.patchesPerSide, RedFormat);
     this.water = floatDataTexture(mirror.terrain.waterSurface, size, size, RedFormat);
     this.#shoreData = new Float32Array(size * size * SHORE_CHANNELS);
-    this.#pondDepths = new Float32Array(size * size);
+    this.#shapedDepths = new Float32Array(size * size);
     this.#shoreSource = {
       cellSize: mirror.grid.cellSize,
       heights: mirror.terrain.height,
       levels: mirror.terrain.waterSurface,
-      pondDepths: this.#pondDepths,
+      shapedDepths: this.#shapedDepths,
       size,
     };
     this.shore = floatDataTexture(this.#shoreData, size, size, RGBAFormat);
@@ -176,30 +174,8 @@ export class TerrainTextures {
     }
   }
 
-  #measurePondShores(): void {
-    const { grid, water } = this.#mirror;
-
-    this.#pondDepths.fill(NOT_POND);
-
-    for (const spring of water.springs) {
-      if (spring.kind !== "pond") {
-        continue;
-      }
-
-      for (const cell of grid.cellsInRadius(
-        spring.x,
-        spring.z,
-        pondOutlineExtent(spring) + grid.cellSize * POND_SHORE_CELLS
-      )) {
-        const reach = pondEdgeReach(spring, grid.cellCenterX(cell), grid.cellCenterZ(cell));
-
-        this.#pondDepths[cell] = Math.min(this.#pondDepths[cell], reach * POND_SHORE_SLOPE);
-      }
-    }
-  }
-
   #buildShore(): void {
-    this.#measurePondShores();
+    measureWaterShores(this.#mirror.grid, this.#mirror.water, this.#shapedDepths);
     buildShoreField(this.#shoreSource, this.#shoreData);
     this.shore.needsUpdate = true;
   }

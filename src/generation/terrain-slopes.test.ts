@@ -3,7 +3,7 @@ import { createRandom } from "../shared/random.ts";
 import { slopeAt } from "../world/footing.ts";
 import type { TerrainData } from "../world/terrain-data.ts";
 import { WorldGrid } from "../world/world-grid.ts";
-import { limitSlopes, relaxSlopes, roundHillsides, smoothHeights } from "./terrain-slopes.ts";
+import { limitSlopes, polishSlopes, relaxSlopes, roundHillsides, smoothHeights } from "./terrain-slopes.ts";
 import { COARSE_DIMENSIONS, coarseWorld, FULL_SIZE_TIMEOUT, fullSizeWorld } from "./testing/generated-worlds.ts";
 import { meanOf, shareAbove } from "./testing/statistics.ts";
 import type { GeneratedWorld } from "./world-generator.ts";
@@ -227,6 +227,37 @@ describe("height smoothing", () => {
     roundHillsides(heights, grid, coastDistance, bankClearance, 0.55);
 
     expect(heights[shoulder]).toBeLessThan(original[shoulder]);
+    expect(heights[bank]).toBe(original[bank]);
+    expect(heights[rim]).toBe(original[rim]);
+    expect(heights[cliff]).toBe(original[cliff]);
+  });
+
+  it("polishes single-cell bumps on hillsides while protecting banks, the island rim and steep cliffs", () => {
+    const grid = new WorldGrid({ cellSize: CELL_SIZE, cellsPerSide: 24 });
+    const heights = Float32Array.from({ length: grid.cellCount }, (_, cell) => {
+      const x = grid.cellCenterX(cell);
+
+      return 100 + x * 0.25 + Math.max(0, x - 55) * 2;
+    });
+    const coastDistance = new Float32Array(grid.cellCount).fill(200);
+    const bankClearance = new Float32Array(grid.cellCount).fill(200);
+    const bump = grid.cellAt(-15, 5);
+    const bank = grid.cellAt(-15, 45);
+    const rim = grid.cellAt(-15, -45);
+    const cliff = grid.cellAt(85, 5);
+
+    heights[bump] += 6;
+    heights[bank] += 6;
+    heights[rim] += 6;
+    heights[cliff] += 6;
+    bankClearance[bank] = 10;
+    coastDistance[rim] = 10;
+
+    const original = heights.slice();
+
+    polishSlopes(heights, grid, coastDistance, bankClearance, 2);
+
+    expect(heights[bump]).toBeLessThan(original[bump] - 1);
     expect(heights[bank]).toBe(original[bank]);
     expect(heights[rim]).toBe(original[rim]);
     expect(heights[cliff]).toBe(original[cliff]);

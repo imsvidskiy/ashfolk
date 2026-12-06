@@ -1,4 +1,3 @@
-import { mirroredWater } from "../world/water.ts";
 import type { InitialWorld, PackedRows, SimulationFrame, TribeSummary } from "./frame.ts";
 import {
   allRows,
@@ -109,7 +108,7 @@ export class FrameBuilder {
         waterSurface: Float32Array.from(terrain.waterSurface),
       },
       vegetation: world.vegetation.exportBuffers(),
-      water: mirroredWater(world.water),
+      water: world.water,
     };
   }
 

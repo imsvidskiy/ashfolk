@@ -32,7 +32,7 @@ import { LegacyVegetation } from "./legacy-vegetation.ts";
 import { planMonuments } from "./monuments.ts";
 import { createRelief, islandPointAt, type Relief } from "./relief.ts";
 import { measureRockStrength } from "./rock-strength.ts";
-import { limitSlopes, relaxSlopes, roundHillsides, smoothHeights } from "./terrain-slopes.ts";
+import { limitSlopes, polishSlopes, relaxSlopes, roundHillsides, smoothHeights } from "./terrain-slopes.ts";
 import { carveValleys } from "./valleys.ts";
 import { plantInitialVegetation } from "./vegetation.ts";
 import { openWoodland } from "./woodland.ts";
@@ -218,17 +218,18 @@ export function generateWorld(
   smoothHeights(heights, size);
   const basins = fillSinks(heights, grid, dryness, coastDistance);
 
-  if (options.slopeRounding !== undefined && options.slopeRounding > 0) {
-    const bankClearance = distancesFromCells(grid, (cell) => {
-      return (
-        basins.lakeIds[cell] !== NO_CELL ||
-        basins.network.accumulation[cell] >= basins.riverThreshold * PROTECTED_CATCHMENT_SHARE
-      );
-    });
+  const bankClearance = distancesFromCells(grid, (cell) => {
+    return (
+      basins.lakeIds[cell] !== NO_CELL ||
+      basins.network.accumulation[cell] >= basins.riverThreshold * PROTECTED_CATCHMENT_SHARE
+    );
+  });
 
+  if (options.slopeRounding !== undefined && options.slopeRounding > 0) {
     roundHillsides(heights, grid, coastDistance, bankClearance, options.slopeRounding);
   }
 
+  polishSlopes(heights, grid, coastDistance, bankClearance, 4);
   easeLakeShores(heights, grid, coastDistance, basins);
   onProgress({ island: sketch, stage: "water" });
 

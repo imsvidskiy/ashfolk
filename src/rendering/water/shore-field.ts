@@ -14,7 +14,7 @@ export const SHORE_CHANNELS = 4;
 
 export interface ShoreSource extends ShoreTerrain {
   readonly cellSize: number;
-  readonly pondDepths: Float32Array;
+  readonly shapedDepths: Float32Array;
 }
 
 function flowAcross(before: number, after: number, cellSize: number): number {
@@ -55,7 +55,7 @@ function writeShore(source: ShoreSource, column: number, row: number, target: Fl
     return;
   }
 
-  target[offset + ShoreChannel.Depth] = bankDepthAt(source, column, row, source.pondDepths[cell]);
+  target[offset + ShoreChannel.Depth] = bankDepthAt(source, column, row, source.shapedDepths[cell]);
 }
 
 function reachThrough(target: Float32Array, size: number, column: number, row: number): number {

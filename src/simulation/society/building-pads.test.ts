@@ -130,7 +130,7 @@ describe("building pads", () => {
     world.water = { ...world.water, springs: [pond] };
 
     expect(planPad(world, [], { x: 0, z: 0 }, "hut")).toBeNull();
-    expect(planPad(world, [], { x: -45, z: 0 }, "hut")).not.toBeNull();
+    expect(planPad(world, [], { x: -75, z: 0 }, "hut")).not.toBeNull();
   });
 
   it("leaves the pad of a neighboring building as it is", () => {

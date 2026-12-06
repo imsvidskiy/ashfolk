@@ -1,7 +1,9 @@
 import { clamp, lerp } from "../shared/math.ts";
 import type { RandomSource } from "../shared/random.ts";
+import { boxBlurArray } from "./box-blur.ts";
 
 const BRUSH_RADIUS = 3;
+const DEPOSIT_BRUSH_RADIUS = 2;
 const CAPACITY = 4;
 const DEPOSITION_SPEED = 0.3;
 const EROSION_SPEED = 0.32;
@@ -22,6 +24,7 @@ interface ErosionBrush {
 
 interface DropletTerrain {
   readonly brush: ErosionBrush;
+  readonly depositBrush: ErosionBrush;
   readonly map: Float32Array;
   readonly resistance: Float32Array;
   readonly size: number;
@@ -143,6 +146,37 @@ function erode(
   return removed;
 }
 
+function deposit(
+  map: Float32Array,
+  size: number,
+  brush: ErosionBrush,
+  centerColumn: number,
+  centerRow: number,
+  amount: number
+): void {
+  const { offsets, radius, weights } = brush;
+
+  const center = centerRow * size + centerColumn;
+  const isInside =
+    centerColumn >= radius && centerRow >= radius && centerColumn < size - radius && centerRow < size - radius;
+
+  if (isInside) {
+    for (let brushIndex = 0; brushIndex < weights.length; brushIndex += 1) {
+      map[center + offsets[brushIndex]] += amount * weights[brushIndex];
+    }
+
+    return;
+  }
+
+  for (let brushIndex = 0; brushIndex < weights.length; brushIndex += 1) {
+    if (!isOnMap(centerColumn + brush.columns[brushIndex], centerRow + brush.rows[brushIndex], size)) {
+      continue;
+    }
+
+    map[center + offsets[brushIndex]] += amount * weights[brushIndex];
+  }
+}
+
 function depositedAmount(heightChange: number, sediment: number, capacity: number): number {
   if (heightChange > 0) {
     return Math.min(heightChange, sediment);
@@ -152,7 +186,7 @@ function depositedAmount(heightChange: number, sediment: number, capacity: numbe
 }
 
 function simulateDroplet(terrain: DropletTerrain, random: RandomSource): void {
-  const { brush, map, size } = terrain;
+  const { brush, depositBrush, map, size } = terrain;
 
   const limit = size - 2;
 
@@ -206,11 +240,7 @@ function simulateDroplet(terrain: DropletTerrain, random: RandomSource): void {
       const amount = depositedAmount(heightChange, sediment, capacity);
 
       sediment -= amount;
-
-      map[index] += amount * (1 - offsetX) * (1 - offsetZ);
-      map[index + 1] += amount * offsetX * (1 - offsetZ);
-      map[index + size] += amount * (1 - offsetX) * offsetZ;
-      map[index + size + 1] += amount * offsetX * offsetZ;
+      deposit(map, size, depositBrush, column, row, amount);
     } else {
       const softness = 1 - terrain.resistance[index];
       const amount = Math.min((capacity - sediment) * EROSION_SPEED, -heightChange) * softness;
@@ -233,7 +263,13 @@ function erodeHydraulically(
   const map = Float32Array.from(heights, (height) => {
     return height / HEIGHT_SCALE;
   });
-  const terrain: DropletTerrain = { brush: createBrush(BRUSH_RADIUS, size), map, resistance, size };
+  const terrain: DropletTerrain = {
+    brush: createBrush(BRUSH_RADIUS, size),
+    depositBrush: createBrush(DEPOSIT_BRUSH_RADIUS, size),
+    map,
+    resistance,
+    size,
+  };
 
   for (let droplet = 0; droplet < dropletCount; droplet += 1) {
     simulateDroplet(terrain, random);
@@ -288,6 +324,7 @@ function addUpsampledChange(
 ): void {
   const coarseSize = size / factor;
   const { after, amount, before } = coarseSpans(size, factor, coarseSize);
+  const upsampled = new Float32Array(size * size);
 
   for (let row = 0; row < size; row += 1) {
     const top = before[row] * coarseSize;
@@ -302,8 +339,14 @@ function addUpsampledChange(
       const upper = lerp(change[top + left], change[top + right], rightward);
       const lower = lerp(change[bottom + left], change[bottom + right], rightward);
 
-      heights[row * size + column] += lerp(upper, lower, downward) * reach[row * size + column];
+      upsampled[row * size + column] = lerp(upper, lower, downward);
     }
+  }
+
+  const smoothed = boxBlurArray(upsampled, size, Math.max(1, Math.floor(factor / 2)));
+
+  for (let cell = 0; cell < heights.length; cell += 1) {
+    heights[cell] += smoothed[cell] * reach[cell];
   }
 }
 
