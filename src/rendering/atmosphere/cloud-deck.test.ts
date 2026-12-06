@@ -3,13 +3,16 @@ import { describe, expect, it } from "vitest";
 import { buildCloudArchetypes } from "../../models/clouds.ts";
 import { RENDER_QUALITY } from "../render-quality.ts";
 import {
+  CLOUD_ABSORB_DURATION,
   CLOUD_DRAG_FACTOR,
   CLOUD_FADE_BAND,
   CLOUD_FADE_MARGIN,
   CLOUD_FADE_REACH,
   CLOUD_HIDDEN_SCALE,
+  CLOUD_MAX_MERGE_MASS,
   CLOUD_MINIMUM_CLEARANCE,
   CLOUD_PICK_MINIMUM_VISIBILITY,
+  CLOUD_RESPAWN_DELAY,
   CLOUD_WRAP_FACTOR,
   CloudDeck,
   type CloudInstanceState,
@@ -40,6 +43,7 @@ function createDeck(overrides: Partial<ConstructorParameters<typeof CloudDeck>[0
     heightAt: flatTerrain(250),
     initialCloudCover: 0.15,
     seed: 7,
+    shape: "round",
     ...overrides,
   });
 }
@@ -90,7 +94,7 @@ describe("cloud deck", () => {
     const overcast = visibleClouds(createDeck({ initialCloudCover: 0.92 })).length;
     const storm = visibleClouds(createDeck({ initialCloudCover: 1, initialStorm: 1 })).length;
 
-    expect(clear).toBeGreaterThanOrEqual(6);
+    expect(clear).toBeGreaterThanOrEqual(20);
     expect(heat).toBeLessThan(clear);
     expect(clear).toBeLessThan(cloudy);
     expect(cloudy).toBeLessThan(overcast);
@@ -202,8 +206,75 @@ describe("cloud deck", () => {
     expect(Math.min(...highAltitudes)).toBeGreaterThan(Math.max(...lowerAltitudes));
   });
 
+  it("keeps initial spawns, wrapping, and drag tightly hugged around round and square islands", () => {
+    const roundDeck = createDeck({ initialCloudCover: 1, shape: "round" });
+    const squareDeck = createDeck({ initialCloudCover: 1, shape: "square" });
+    const wrapLimit = HALF_SIZE * CLOUD_WRAP_FACTOR;
+    const dragLimit = HALF_SIZE * CLOUD_DRAG_FACTOR;
+
+    for (const cloud of roundDeck.clouds) {
+      expect(Math.hypot(cloud.x, cloud.z)).toBeLessThanOrEqual(HALF_SIZE);
+    }
+
+    for (const cloud of squareDeck.clouds) {
+      expect(Math.max(Math.abs(cloud.x), Math.abs(cloud.z))).toBeLessThanOrEqual(HALF_SIZE);
+    }
+
+    let hasVisibleRoundEdge = false;
+
+    for (let step = 0; step < 60; step += 1) {
+      roundDeck.update({
+        cameraPosition: FAR_CAMERA,
+        cloudCover: 0.8,
+        gameSeconds: 8,
+        realSeconds: 0.05,
+        storm: 0,
+        windX: 22,
+        windZ: 9,
+      });
+
+      for (const cloud of roundDeck.clouds) {
+        const radius = Math.hypot(cloud.x, cloud.z);
+
+        expect(radius).toBeLessThanOrEqual(wrapLimit + 0.02);
+
+        if (radius > wrapLimit - 2 && cloud.isVisible) {
+          hasVisibleRoundEdge = true;
+        }
+      }
+    }
+
+    expect(hasVisibleRoundEdge).toBe(false);
+
+    const [cornerCloud] = roundDeck.clouds;
+    const eye = new Vector3(0, cornerCloud.altitude + 2400, 0);
+
+    expect(
+      roundDeck.beginDrag(
+        cornerCloud.id,
+        rayFromTo(eye, new Vector3(cornerCloud.x, cornerCloud.altitude, cornerCloud.z))
+      )
+    ).toBe(true);
+    roundDeck.moveDrag(rayFromTo(eye, new Vector3(HALF_SIZE * 3, cornerCloud.altitude, HALF_SIZE * 3)));
+
+    for (let step = 0; step < 60; step += 1) {
+      roundDeck.update({
+        cameraPosition: eye,
+        cloudCover: 0.8,
+        gameSeconds: 0,
+        realSeconds: 0.05,
+        storm: 0,
+        windX: 0,
+        windZ: 0,
+      });
+    }
+
+    expect(Math.hypot(cornerCloud.x, cornerCloud.z)).toBeLessThanOrEqual(dragLimit + 0.02);
+    roundDeck.cancelDrag();
+  });
+
   it("freezes drift when paused and wraps smoothly with zero edge scale at the sky limit", () => {
-    const deck = createDeck({ initialCloudCover: 0.5 });
+    const deck = createDeck({ initialCloudCover: 0.5, shape: "square" });
     const snapshot = deck.clouds.map((cloud) => {
       return [cloud.x, cloud.drawnY, cloud.z];
     });
@@ -495,5 +566,387 @@ describe("cloud deck", () => {
     expect(deck.heldId).toBeNull();
     expect(cloud.velocityX).toBe(0);
     expect(cloud.velocityZ).toBe(0);
+  });
+
+  it("previews and merges dragged clouds smoothly while paused, keeps drag attached, evolves into thunderhead, and caps mass", () => {
+    const deck = createDeck({ initialCloudCover: 0.35, shape: "round" });
+    const visible = visibleClouds(deck);
+    const host = visible.find((candidate) => {
+      return archetypes[candidate.archetypeIndex].name === "puff";
+    });
+
+    if (host === undefined) {
+      throw new Error("Expected a visible puff cloud");
+    }
+
+    const targets = visible
+      .filter((candidate) => {
+        return candidate.id !== host.id && candidate.scaleFactor > 0.5;
+      })
+      .sort((first, second) => {
+        return Math.hypot(first.x - host.x, first.z - host.z) - Math.hypot(second.x - host.x, second.z - host.z);
+      });
+
+    const [firstTarget] = targets;
+    const planeY = host.altitude;
+    const eye = new Vector3(0, planeY + 2600, 0);
+    const initialScaleX = host.scaleX;
+    const initialScaleY = host.scaleY;
+    const initialThickness = host.thickness;
+
+    deck.update({
+      cameraPosition: eye,
+      cloudCover: 0.35,
+      gameSeconds: 0,
+      realSeconds: 0.016,
+      storm: 0,
+      windX: 0,
+      windZ: 0,
+    });
+
+    expect(deck.beginDrag(host.id, rayFromTo(eye, new Vector3(host.x, planeY, host.z)))).toBe(true);
+
+    const hostRadius = archetypes[host.archetypeIndex].footprintRadius * ((host.scaleX + host.scaleZ) * 0.5) * 0.85;
+    const targetRadius =
+      archetypes[firstTarget.archetypeIndex].footprintRadius * ((firstTarget.scaleX + firstTarget.scaleZ) * 0.5) * 0.85;
+    const deltaX = firstTarget.x - host.x;
+    const deltaZ = firstTarget.z - host.z;
+    const distance = Math.hypot(deltaX, deltaZ);
+    const previewDistance = (hostRadius + targetRadius) * 0.82;
+    const approachX = firstTarget.x - (deltaX / distance) * previewDistance;
+    const approachZ = firstTarget.z - (deltaZ / distance) * previewDistance;
+
+    expect(distance).toBeGreaterThan(previewDistance);
+    deck.moveDrag(rayFromTo(eye, new Vector3(approachX, planeY, approachZ)));
+
+    for (let step = 0; step < 35; step += 1) {
+      deck.update({
+        cameraPosition: eye,
+        cloudCover: 0.35,
+        gameSeconds: 0,
+        realSeconds: 0.03,
+        storm: 0,
+        windX: 0,
+        windZ: 0,
+      });
+    }
+
+    expect(deck.mergePreviewId).toBe(firstTarget.id);
+    expect(firstTarget.highlight).toBeGreaterThan(0.2);
+
+    deck.moveDrag(rayFromTo(eye, new Vector3(firstTarget.x, planeY, firstTarget.z)));
+
+    let sawAbsorbing = false;
+    let couldGrabAbsorbing = false;
+
+    for (let step = 0; step < 40; step += 1) {
+      deck.update({
+        cameraPosition: eye,
+        cloudCover: 0.35,
+        gameSeconds: 0,
+        realSeconds: 0.025,
+        storm: 0,
+        windX: 0,
+        windZ: 0,
+      });
+
+      if (firstTarget.isAbsorbing) {
+        sawAbsorbing = true;
+        couldGrabAbsorbing =
+          couldGrabAbsorbing ||
+          deck.beginDrag(firstTarget.id, rayFromTo(eye, new Vector3(firstTarget.x, planeY, firstTarget.z)));
+      }
+    }
+
+    expect(deck.heldId).toBe(host.id);
+    expect(sawAbsorbing).toBe(true);
+    expect(couldGrabAbsorbing).toBe(false);
+    expect(host.mass).toBeGreaterThanOrEqual(2);
+    expect(host.mergeCount).toBeGreaterThanOrEqual(1);
+    expect(host.thickness).toBeGreaterThan(initialThickness);
+
+    const absorbSteps = Math.ceil(CLOUD_ABSORB_DURATION / 0.05) + 12;
+
+    for (let step = 0; step < absorbSteps; step += 1) {
+      deck.update({
+        cameraPosition: eye,
+        cloudCover: 0.35,
+        gameSeconds: 0,
+        realSeconds: 0.05,
+        storm: 0,
+        windX: 0,
+        windZ: 0,
+      });
+    }
+
+    expect(firstTarget.isAbsorbing).toBe(false);
+    expect(firstTarget.isVisible).toBe(false);
+    expect(host.scaleX).toBeGreaterThan(initialScaleX * 1.15);
+    expect(host.scaleY).toBeGreaterThan(initialScaleY * 1.18);
+
+    const swallowedRay = new Ray(
+      new Vector3(firstTarget.x, firstTarget.drawnY + 600, firstTarget.z),
+      new Vector3(0, -1, 0)
+    );
+
+    expect(deck.pick(swallowedRay)?.id).not.toBe(firstTarget.id);
+
+    for (const candidate of targets.slice(1, 14)) {
+      if (!candidate.isVisible || candidate.isAbsorbing) {
+        continue;
+      }
+
+      deck.moveDrag(rayFromTo(eye, new Vector3(candidate.x, planeY, candidate.z)));
+
+      for (let step = 0; step < 30; step += 1) {
+        deck.update({
+          cameraPosition: eye,
+          cloudCover: 0.35,
+          gameSeconds: 0,
+          realSeconds: 0.04,
+          storm: 0,
+          windX: 0,
+          windZ: 0,
+        });
+      }
+    }
+
+    expect(deck.heldId).toBe(host.id);
+    expect(host.mass).toBe(CLOUD_MAX_MERGE_MASS);
+    expect(archetypes[host.archetypeIndex].name).toBe("thunderhead");
+    expect(deck.mergePreviewId).toBeNull();
+    deck.endDrag();
+  });
+
+  it("merges on gentle drop overlap and respawns absorbed clouds upwind only as game time advances", () => {
+    const deck = createDeck({ initialCloudCover: 0.12, shape: "round" });
+    const visible = visibleClouds(deck).filter((cloud) => {
+      return cloud.scaleFactor > 0.6;
+    });
+    const [host, ...others] = visible;
+    const [guest] = others.sort((first, second) => {
+      return Math.hypot(first.x - host.x, first.z - host.z) - Math.hypot(second.x - host.x, second.z - host.z);
+    });
+    const originalArchetype = guest.archetypeIndex;
+    const planeY = host.altitude;
+    const eye = new Vector3(0, planeY + 2600, 0);
+
+    expect(deck.beginDrag(host.id, rayFromTo(eye, new Vector3(host.x, planeY, host.z)))).toBe(true);
+
+    const hostRadius = archetypes[host.archetypeIndex].footprintRadius * ((host.scaleX + host.scaleZ) * 0.5) * 0.85;
+    const guestRadius = archetypes[guest.archetypeIndex].footprintRadius * ((guest.scaleX + guest.scaleZ) * 0.5) * 0.85;
+    const directionX = guest.x - host.x;
+    const directionZ = guest.z - host.z;
+    const length = Math.hypot(directionX, directionZ);
+    const dropGap = (hostRadius + guestRadius) * 0.66;
+    const dropX = guest.x - (directionX / length) * dropGap;
+    const dropZ = guest.z - (directionZ / length) * dropGap;
+
+    deck.moveDrag(rayFromTo(eye, new Vector3(dropX, planeY, dropZ)));
+
+    for (let step = 0; step < 60; step += 1) {
+      deck.update({
+        cameraPosition: eye,
+        cloudCover: 0.12,
+        gameSeconds: 0,
+        realSeconds: 0.04,
+        storm: 0,
+        windX: 0,
+        windZ: 0,
+      });
+    }
+
+    const beforeDropCount = host.mergeCount;
+
+    expect(guest.isAbsorbing).toBe(false);
+    deck.endDrag();
+    expect(guest.isAbsorbing).toBe(true);
+    expect(host.mergeCount).toBe(beforeDropCount + 1);
+
+    for (let step = 0; step < 30; step += 1) {
+      deck.update({
+        cameraPosition: eye,
+        cloudCover: 0.12,
+        gameSeconds: 0,
+        realSeconds: 0.05,
+        storm: 0,
+        windX: 15,
+        windZ: 0,
+      });
+    }
+
+    expect(guest.isVisible).toBe(false);
+
+    for (let step = 0; step < 40; step += 1) {
+      deck.update({
+        cameraPosition: eye,
+        cloudCover: 0.12,
+        gameSeconds: (CLOUD_RESPAWN_DELAY + 25) / 40,
+        realSeconds: 0.05,
+        storm: 0,
+        windX: 15,
+        windZ: 0,
+      });
+    }
+
+    expect(guest.mass).toBe(1);
+    expect(guest.mergeCount).toBe(0);
+    expect(guest.archetypeIndex).toBe(originalArchetype);
+    expect(guest.isVisible).toBe(true);
+    expect(guest.x).toBeLessThan(0);
+  });
+
+  it("merges clouds colliding on fling momentum without merging under steady wind drift", () => {
+    const driftDeck = createDeck({ initialCloudCover: 0.9, shape: "round" });
+
+    for (let step = 0; step < 50; step += 1) {
+      driftDeck.update({
+        cameraPosition: FAR_CAMERA,
+        cloudCover: 0.9,
+        gameSeconds: 4,
+        realSeconds: 0.05,
+        storm: 0,
+        windX: 18,
+        windZ: -7,
+      });
+    }
+
+    for (const cloud of driftDeck.clouds) {
+      expect(cloud.mergeCount).toBe(0);
+      expect(cloud.mass).toBe(1);
+    }
+
+    const flingDeck = createDeck({ initialCloudCover: 0.12, shape: "round" });
+    const visible = visibleClouds(flingDeck).filter((cloud) => {
+      return cloud.scaleFactor > 0.6;
+    });
+    const [mover, ...others] = visible;
+    const [target] = others.sort((first, second) => {
+      return Math.hypot(first.x - mover.x, first.z - mover.z) - Math.hypot(second.x - mover.x, second.z - mover.z);
+    });
+    const moverRadius = archetypes[mover.archetypeIndex].footprintRadius * ((mover.scaleX + mover.scaleZ) * 0.5) * 0.85;
+    const targetRadius =
+      archetypes[target.archetypeIndex].footprintRadius * ((target.scaleX + target.scaleZ) * 0.5) * 0.85;
+    const combinedRadius = moverRadius + targetRadius;
+    const planeY = mover.altitude;
+    const eye = new Vector3(0, planeY + 2600, 0);
+    const deltaX = target.x - mover.x;
+    const deltaZ = target.z - mover.z;
+    const distance = Math.hypot(deltaX, deltaZ);
+    const unitX = deltaX / distance;
+    const unitZ = deltaZ / distance;
+    const stageX = target.x - unitX * (combinedRadius * 1.15);
+    const stageZ = target.z - unitZ * (combinedRadius * 1.15);
+
+    expect(flingDeck.beginDrag(mover.id, rayFromTo(eye, new Vector3(mover.x, planeY, mover.z)))).toBe(true);
+    flingDeck.moveDrag(rayFromTo(eye, new Vector3(stageX, planeY, stageZ)));
+
+    for (let step = 0; step < 50; step += 1) {
+      flingDeck.update({
+        cameraPosition: eye,
+        cloudCover: 0.12,
+        gameSeconds: 0,
+        realSeconds: 0.04,
+        storm: 0,
+        windX: 0,
+        windZ: 0,
+      });
+    }
+
+    flingDeck.moveDrag(rayFromTo(eye, new Vector3(stageX + unitX * 620, planeY, stageZ + unitZ * 620)));
+
+    for (let step = 0; step < 3; step += 1) {
+      flingDeck.update({
+        cameraPosition: eye,
+        cloudCover: 0.12,
+        gameSeconds: 0,
+        realSeconds: 0.008,
+        storm: 0,
+        windX: 0,
+        windZ: 0,
+      });
+    }
+
+    flingDeck.endDrag();
+
+    const mergesAtRelease = flingDeck.clouds.reduce((sum, cloud) => {
+      return sum + cloud.mergeCount;
+    }, 0);
+
+    for (let step = 0; step < 60; step += 1) {
+      flingDeck.update({
+        cameraPosition: eye,
+        cloudCover: 0.12,
+        gameSeconds: 0,
+        realSeconds: 0.04,
+        storm: 0,
+        windX: 0,
+        windZ: 0,
+      });
+    }
+
+    const mergesAfterFling = flingDeck.clouds.reduce((sum, cloud) => {
+      return sum + cloud.mergeCount;
+    }, 0);
+
+    expect(mergesAtRelease).toBe(0);
+    expect(mergesAfterFling).toBeGreaterThan(0);
+  });
+
+  it("snaps angled drag rays onto cross-altitude clouds so perspective parallax never misses a merge", () => {
+    const deck = createDeck({ initialCloudCover: 0.4, shape: "round" });
+    const visible = visibleClouds(deck).filter((cloud) => {
+      return cloud.scaleFactor > 0.6;
+    });
+    const highCloud = visible.find((cloud) => {
+      return archetypes[cloud.archetypeIndex].isHighLayer;
+    });
+    const lowCloud = visible.find((cloud) => {
+      return !archetypes[cloud.archetypeIndex].isHighLayer && cloud.id !== highCloud?.id;
+    });
+
+    if (highCloud === undefined || lowCloud === undefined) {
+      throw new Error("Expected both a high-layer and a lower-layer visible cloud");
+    }
+
+    const lowArchetype = archetypes[lowCloud.archetypeIndex];
+    const lowCenter = new Vector3(
+      lowCloud.x,
+      lowCloud.drawnY + lowArchetype.boundingCenter[1] * lowCloud.scaleY,
+      lowCloud.z
+    );
+    const angledEye = new Vector3(lowCloud.x + 1400, highCloud.altitude + 900, lowCloud.z + 1400);
+
+    deck.update({
+      cameraPosition: angledEye,
+      cloudCover: 0.4,
+      gameSeconds: 0,
+      realSeconds: 0.016,
+      storm: 0,
+      windX: 0,
+      windZ: 0,
+    });
+
+    expect(
+      deck.beginDrag(highCloud.id, rayFromTo(angledEye, new Vector3(highCloud.x, highCloud.altitude, highCloud.z)))
+    ).toBe(true);
+    deck.moveDrag(rayFromTo(angledEye, lowCenter));
+
+    for (let step = 0; step < 50; step += 1) {
+      deck.update({
+        cameraPosition: angledEye,
+        cloudCover: 0.4,
+        gameSeconds: 0,
+        realSeconds: 0.03,
+        storm: 0,
+        windX: 0,
+        windZ: 0,
+      });
+    }
+
+    expect(deck.heldId).toBe(highCloud.id);
+    expect(highCloud.mass).toBeGreaterThanOrEqual(2);
+    expect(lowCloud.isVisible).toBe(false);
+    deck.endDrag();
   });
 });

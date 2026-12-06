@@ -17,7 +17,7 @@ export interface RenderQuality {
 export const RENDER_QUALITY: Readonly<Record<QualityLevel, RenderQuality>> = {
   high: {
     agentDetail: 1.3,
-    cloudCount: 44,
+    cloudCount: 64,
     grassClumpsPerSide: 288,
     hasAntialias: true,
     hasBloom: true,
@@ -28,7 +28,7 @@ export const RENDER_QUALITY: Readonly<Record<QualityLevel, RenderQuality>> = {
   },
   low: {
     agentDetail: 0.6,
-    cloudCount: 18,
+    cloudCount: 28,
     grassClumpsPerSide: 0,
     hasAntialias: false,
     hasBloom: false,
@@ -39,7 +39,7 @@ export const RENDER_QUALITY: Readonly<Record<QualityLevel, RenderQuality>> = {
   },
   medium: {
     agentDetail: 1,
-    cloudCount: 32,
+    cloudCount: 46,
     grassClumpsPerSide: 208,
     hasAntialias: true,
     hasBloom: true,
