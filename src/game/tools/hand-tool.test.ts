@@ -2,7 +2,7 @@ import { Vector3 } from "three/webgpu";
 import { describe, expect, it, vi } from "vitest";
 import type { SimulationCommand } from "../../simulation/commands.ts";
 import type { GrabTarget, HeldView } from "../../simulation/hand/grab-target.ts";
-import { HandTool } from "./hand-tool.ts";
+import { type CloudDragControls, type HandTarget, HandTool } from "./hand-tool.ts";
 
 const DEER: GrabTarget = { id: 7, kind: "animal" };
 const SCREEN = { x: 40, y: 30 };
@@ -180,5 +180,64 @@ describe("hand tool", () => {
     hand.move(PRESSED);
 
     expect(send.mock.calls.flat().filter(isCarry)).toHaveLength(2);
+  });
+
+  it("hovers, drags over empty sky, releases, and cancels a cloud without sending commands", () => {
+    const cloudTarget: HandTarget = { id: 3, kind: "cloud" };
+    const send = vi.fn<(command: SimulationCommand) => void>();
+    const pick = vi.fn<() => HandTarget | null>().mockReturnValue(cloudTarget);
+    const clouds: CloudDragControls = {
+      begin: vi.fn<CloudDragControls["begin"]>().mockReturnValue(true),
+      cancel: vi.fn<CloudDragControls["cancel"]>(),
+      end: vi.fn<CloudDragControls["end"]>(),
+      move: vi.fn<CloudDragControls["move"]>(),
+    };
+    const hand = new HandTool(send, pick, clouds);
+    const movedScreen = { x: 180, y: 90 };
+
+    hand.select(true);
+    hand.hover(null, SCREEN);
+
+    expect(hand.hovered).toBeNull();
+    expect(hand.hoveredCloud).toBe(3);
+    expect(hand.cursor(null)).toBe("open");
+
+    expect(hand.canBegin(null, SCREEN)).toBe(true);
+    hand.begin();
+
+    expect(clouds.begin).toHaveBeenCalledWith(3, SCREEN);
+    expect(hand.hoveredCloud).toBeNull();
+    expect(hand.cursor(BLOCKED)).toBe("closed");
+
+    hand.move(null, movedScreen);
+
+    expect(clouds.move).toHaveBeenCalledWith(movedScreen);
+
+    hand.end();
+
+    expect(clouds.end).toHaveBeenCalledOnce();
+    expect(hand.cursor(null)).toBe("open");
+
+    expect(hand.canBegin(null, SCREEN)).toBe(true);
+    hand.begin();
+    hand.select(false);
+
+    expect(clouds.cancel).toHaveBeenCalledOnce();
+    expect(hand.cursor(null)).toBe("none");
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("ignores cloud targets when no cloud controls are attached", () => {
+    const send = vi.fn<(command: SimulationCommand) => void>();
+    const hand = new HandTool(send, () => {
+      return { id: 2, kind: "cloud" };
+    });
+
+    hand.select(true);
+    hand.hover(null, SCREEN);
+
+    expect(hand.hoveredCloud).toBeNull();
+    expect(hand.canBegin(null, SCREEN)).toBe(false);
+    expect(send).not.toHaveBeenCalled();
   });
 });

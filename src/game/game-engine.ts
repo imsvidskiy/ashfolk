@@ -1,4 +1,4 @@
-import { Matrix4, PerspectiveCamera, type Vector3, type WebGPURenderer } from "three/webgpu";
+import { Matrix4, PerspectiveCamera, type Ray, Raycaster, type Vector3, type WebGPURenderer } from "three/webgpu";
 import { ANIMAL_WADING_DEPTH, PERSON_WADING_DEPTH, standingHeight } from "../rendering/agents/agent-view-input.ts";
 import { createGraphics, type Graphics } from "../rendering/create-graphics.ts";
 import { type QualityLevel, RENDER_QUALITY, type RenderQuality } from "../rendering/render-quality.ts";
@@ -7,21 +7,21 @@ import { ignore } from "../shared/ignore.ts";
 import { clamp, MILLISECONDS_PER_SECOND } from "../shared/math.ts";
 import type { SimulationCommand } from "../simulation/commands.ts";
 import type { SimulationFrame } from "../simulation/frame.ts";
-import type { GrabTarget } from "../simulation/hand/grab-target.ts";
 import { type CameraState, GodCamera, type GroundPoint } from "./camera/god-camera.ts";
 import type { EngineHandle } from "./engine-handle.ts";
 import { Filming, type FilmingSettings } from "./filming.ts";
 import { FramePacer } from "./frame-pacer.ts";
 import type { GameSession } from "./game-session.ts";
-import { EntityPicker } from "./input/entity-picker.ts";
+import { EntityPicker, type GrabbableHit } from "./input/entity-picker.ts";
 import { GroundPicker, type ScreenPoint, type ViewportSize } from "./input/ground-picker.ts";
 import { KeyboardControls } from "./input/keyboard-controls.ts";
 import { PointerControls } from "./input/pointer-controls.ts";
+import { aimRay } from "./input/screen-projection.ts";
 import { type LabelPlacement, LabelProjector } from "./label-projector.ts";
 import type { Landmark } from "./landmarks.ts";
 import { ResolutionGovernor } from "./resolution-governor.ts";
 import { showHandCursor } from "./tools/hand-cursor.ts";
-import { type HandCursor, HandTool } from "./tools/hand-tool.ts";
+import { type HandCursor, type HandTarget, HandTool } from "./tools/hand-tool.ts";
 import { type PowerSelection, PowerTool } from "./tools/power-tool.ts";
 
 const LONGEST_FRAME_SECONDS = 0.1;
@@ -88,6 +88,7 @@ export class GameEngine implements EngineHandle {
   readonly session: GameSession;
   readonly #activity = new AbortController();
   readonly #cameraPlacement = new Matrix4();
+  readonly #cloudRaycaster = new Raycaster();
   readonly #entityPicker: EntityPicker;
   readonly #keyboard: KeyboardControls;
   readonly #labels: LabelProjector;
@@ -160,9 +161,26 @@ export class GameEngine implements EngineHandle {
         this.#showCursor(point, radius, isPressed);
       },
     });
-    this.hand = new HandTool(send, (point, screen) => {
-      return this.#pickGrabbable(point, screen);
-    });
+    this.hand = new HandTool(
+      send,
+      (point, screen) => {
+        return this.#pickHandTarget(point, screen);
+      },
+      {
+        begin: (cloudId, screen) => {
+          return this.#world.beginCloudDrag(cloudId, this.#aimRay(screen));
+        },
+        cancel: () => {
+          this.#world.cancelCloudDrag();
+        },
+        end: () => {
+          this.#world.endCloudDrag();
+        },
+        move: (screen) => {
+          this.#world.moveCloudDrag(this.#aimRay(screen));
+        },
+      }
+    );
     this.#pointer = new PointerControls(
       parts.canvas,
       this.camera,
@@ -350,7 +368,7 @@ export class GameEngine implements EngineHandle {
   #rehoverOnNewFrame(): void {
     const { frame } = this.session;
 
-    if (frame !== this.#hoveredFrame) {
+    if (frame !== this.#hoveredFrame || (this.hand.isActive() && this.#world.hasMovingClouds)) {
       this.#hoveredFrame = frame;
       this.#pointer.rehover();
     }
@@ -360,6 +378,7 @@ export class GameEngine implements EngineHandle {
     const cursor = this.hand.cursor(this.session.frame.held);
 
     this.#world.highlight(this.hand.hovered);
+    this.#world.highlightCloud(this.hand.hoveredCloud);
 
     if (cursor !== this.#handCursor) {
       this.#handCursor = cursor;
@@ -423,7 +442,24 @@ export class GameEngine implements EngineHandle {
     this.session.send({ selection, type: "setSelection" });
   }
 
-  #pickGrabbable(point: Vector3 | null, screen: ScreenPoint): GrabTarget | null {
+  #aimRay(screen: ScreenPoint): Ray {
+    return aimRay(this.#cloudRaycaster, this.camera.camera, screen, this.#viewport);
+  }
+
+  #pickHandTarget(point: Vector3 | null, screen: ScreenPoint): HandTarget | null {
+    const entityHit = this.#pickGrabbableHit(point, screen);
+    const groundDistance = point === null ? Number.POSITIVE_INFINITY : this.camera.camera.position.distanceTo(point);
+    const entityDistance = entityHit === null ? Number.POSITIVE_INFINITY : entityHit.reach;
+    const cloudId = this.#world.pickCloud(this.#aimRay(screen), Math.min(groundDistance, entityDistance));
+
+    if (cloudId !== null) {
+      return { id: cloudId, kind: "cloud" };
+    }
+
+    return entityHit === null ? null : entityHit.target;
+  }
+
+  #pickGrabbableHit(point: Vector3 | null, screen: ScreenPoint): GrabbableHit | null {
     const { frame, vegetation } = this.session.mirror;
 
     const scene = {
@@ -435,7 +471,7 @@ export class GameEngine implements EngineHandle {
       vegetation,
     };
 
-    return this.#entityPicker.pickGrabbable(scene, screen, this.#viewport, point);
+    return this.#entityPicker.pickGrabbableHit(scene, screen, this.#viewport, point);
   }
 
   #secondsSinceTick(): number {

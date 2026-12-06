@@ -5,12 +5,18 @@ export interface PowerCast {
   readonly z: number;
 }
 
+export interface WeatherSetup {
+  readonly kind: string;
+  readonly minimumCover: number;
+}
+
 export interface Scene {
   readonly cast?: PowerCast;
   readonly name: string;
   readonly query: string;
   readonly seconds?: number;
   readonly ticksAfterCast?: number;
+  readonly weather?: WeatherSetup;
 }
 
 const FOREST_TARGET = { x: 1480, z: 1360 };
@@ -145,5 +151,22 @@ export const SCENES: readonly Scene[] = [
     name: "smoke-over-forest",
     query: "seed=7&shape=round&quality=high&hours=11&camera=-1545,1457,160,0.5,-2.45",
     seconds: 25,
+  },
+  {
+    name: "clouds-overview",
+    query: "seed=7&shape=round&quality=high&paused=1&hours=11&camera=0,0,3400,0.46,0.55",
+  },
+  {
+    name: "clouds-cloudy",
+    query: "seed=7&shape=round&quality=high&paused=1&hours=11&camera=0,0,3400,0.46,0.55",
+    weather: { kind: "cloudy", minimumCover: 0.45 },
+  },
+  {
+    name: "clouds-golden-hour",
+    query: "seed=7&shape=round&quality=high&paused=1&hours=17.6&camera=0,0,3400,0.34,1.25",
+  },
+  {
+    name: "inside-cloud",
+    query: "seed=7&shape=round&quality=high&paused=1&hours=11&camera=337.7,318.7,1176.1,0.52,-2.4",
   },
 ];

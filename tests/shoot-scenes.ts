@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { type Browser, type BrowserContextOptions, chromium, expect, type Page } from "@playwright/test";
 import { createChromiumLaunchOptions } from "./chromium.ts";
 import { WORLD_RISING_TIMEOUT } from "./launch.ts";
-import { type PowerCast, SCENES, type Scene } from "./scenes.ts";
+import { type PowerCast, SCENES, type Scene, type WeatherSetup } from "./scenes.ts";
 
 const SYSTEM_CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const SETTLE_FRAMES = 60;
@@ -104,6 +104,32 @@ async function castPower(page: Page, cast: PowerCast, ticks?: number): Promise<v
   }, start + ticks);
 }
 
+async function applyWeather(page: Page, weather: WeatherSetup): Promise<void> {
+  await page.evaluate((kind) => {
+    const { session } = Reflect.get(window, "ashfolk");
+
+    session.send({ type: "setWeather", weather: kind });
+    session.send({ speed: 4, type: "setSpeed" });
+    session.send({ isPaused: false, type: "setPaused" });
+  }, weather.kind);
+  await page.waitForFunction(
+    (minimumCover) => {
+      const { session } = Reflect.get(window, "ashfolk");
+
+      if (session.frame.weather.cloudCover < minimumCover) {
+        return false;
+      }
+
+      session.send({ isPaused: true, type: "setPaused" });
+
+      return true;
+    },
+    weather.minimumCover,
+    { timeout: WORLD_RISING_TIMEOUT }
+  );
+  await waitForFrames(page, SETTLE_FRAMES);
+}
+
 async function adapterName(browser: Browser, baseUrl: string): Promise<string> {
   const page = await browser.newPage();
 
@@ -145,6 +171,10 @@ async function shoot(browser: Browser, address: string, scene: Scene, device: De
     await expect(page.getByRole("status")).toBeHidden({ timeout: WORLD_RISING_TIMEOUT });
 
     await waitForFrames(page, SETTLE_FRAMES);
+
+    if (scene.weather !== undefined) {
+      await applyWeather(page, scene.weather);
+    }
 
     if (scene.cast !== undefined) {
       await castPower(page, scene.cast, scene.ticksAfterCast);
