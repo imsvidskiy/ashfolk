@@ -25,15 +25,18 @@ const MINIMUM_BANK_WIDTH = 6;
 const BANK_HEIGHT = 1.6;
 const DEEPEST_BANK_CUT = 2;
 const DEEPEST_BANK_LOWERING = 10;
-const BANK_LOWERING_FADE = 0.2;
+const DEEPEST_SUNKEN_BANK_LOWERING = 22;
+const BANK_LOWERING_FADE = 0.14;
+const BANK_BOWL_SLOPE = 0.08;
 const SHALLOWEST_CHANNEL = 0.6;
 const DESCENT_PASSES = 8;
-const GENTLE_BANK_SLOPE = 0.2;
-const WIDEST_SIDE_CUT = 40;
+const GENTLE_BANK_SLOPE = 0.14;
+const WIDEST_SIDE_CUT = 70;
 const PINCH_PASSES = 2;
 const PINCHED_DEPTH = 0.6;
-const BANK_SMOOTHING_PASSES = 2;
+const BANK_SMOOTHING_PASSES = 6;
 const BANK_SMOOTHING_WEIGHT = 0.5;
+const BANK_SMOOTHING_COLLAR = 2;
 const CARVED_BANK_THRESHOLD = 0.05;
 const OPPOSITE_SIDES = [
   [0, 1],
@@ -67,9 +70,11 @@ interface PinchedBank {
 
 interface BankLowering {
   readonly cuts: Float32Array;
+  readonly distances: Float32Array;
   readonly floors: Float32Array;
   readonly heap: MinHeap;
   readonly isBesideWater: Uint8Array;
+  readonly origins: Float32Array;
 }
 
 export function bankWidthOf(point: RiverPoint): number {
@@ -283,13 +288,19 @@ function riverPathCells(grid: WorldGrid, river: River): number[] {
 }
 
 function lowerAlongPath(targets: ChannelTargets, path: readonly number[]): boolean {
-  const { heights, lakeIds, waterSurface } = targets;
+  const { heights, lakeIds, riverStrength, waterSurface } = targets;
 
   let level = Number.POSITIVE_INFINITY;
   let hasLowered = false;
 
   for (const cell of path) {
     if (lakeIds[cell] !== NO_CELL || waterSurface[cell] === NO_WATER) {
+      continue;
+    }
+
+    if (riverStrength[cell] === 0) {
+      level = Math.min(level, waterSurface[cell]);
+
       continue;
     }
 
@@ -460,14 +471,38 @@ function waterLevelBeside(targets: ChannelTargets, cell: number): number {
   return isBesideRiver ? total / count : NO_WATER;
 }
 
+function deepestRiverSinkBeside(targets: ChannelTargets, cell: number): number {
+  const { grid, heights, riverStrength, uncarvedHeights, waterSurface } = targets;
+
+  const column = grid.columnOf(cell);
+  const row = grid.rowOf(cell);
+  let deepest = 0;
+
+  for (const offset of NEIGHBOR_OFFSETS) {
+    const neighbor = grid.neighborIndex(column, row, offset);
+
+    if (neighbor < 0 || riverStrength[neighbor] === 0) {
+      continue;
+    }
+
+    if (hasWater(waterSurface[neighbor], heights[neighbor])) {
+      deepest = Math.max(deepest, uncarvedHeights[neighbor] - waterSurface[neighbor]);
+    }
+  }
+
+  return deepest;
+}
+
 function startBankLowering(targets: ChannelTargets): BankLowering {
   const { grid, uncarvedHeights } = targets;
 
   const lowering: BankLowering = {
     cuts: new Float32Array(grid.cellCount),
+    distances: new Float32Array(grid.cellCount),
     floors: new Float32Array(grid.cellCount).fill(Number.NEGATIVE_INFINITY),
     heap: new MinHeap(grid.cellsPerSide * 16),
     isBesideWater: new Uint8Array(grid.cellCount),
+    origins: new Float32Array(grid.cellCount),
   };
 
   for (let cell = 0; cell < grid.cellCount; cell += 1) {
@@ -482,13 +517,19 @@ function startBankLowering(targets: ChannelTargets): BankLowering {
     }
 
     const floor = water + BANK_FREEBOARD;
-    const cut = clamp(uncarvedHeights[cell] - floor, 0, DEEPEST_BANK_LOWERING);
+    const limit = clamp(
+      Math.max(DEEPEST_BANK_LOWERING, deepestRiverSinkBeside(targets, cell)),
+      DEEPEST_BANK_LOWERING,
+      DEEPEST_SUNKEN_BANK_LOWERING
+    );
+    const cut = clamp(uncarvedHeights[cell] - floor, 0, limit);
 
     lowering.floors[cell] = floor;
     lowering.isBesideWater[cell] = 1;
 
     if (cut > 0) {
       lowering.cuts[cell] = cut;
+      lowering.origins[cell] = cut;
       lowering.heap.push(cell, -cut);
     }
   }
@@ -496,8 +537,18 @@ function startBankLowering(targets: ChannelTargets): BankLowering {
   return lowering;
 }
 
+function easedLoweringCut(origin: number, distance: number): number {
+  const reach = origin / BANK_LOWERING_FADE;
+
+  if (distance >= reach) {
+    return 0;
+  }
+
+  return origin * smoothstep(0, 1, 1 - distance / reach);
+}
+
 function spreadBankLowering(targets: ChannelTargets, lowering: BankLowering): void {
-  const { cuts, floors, heap, isBesideWater } = lowering;
+  const { cuts, distances, floors, heap, isBesideWater, origins } = lowering;
   const { grid } = targets;
 
   const settled = new Uint8Array(grid.cellCount);
@@ -513,6 +564,7 @@ function spreadBankLowering(targets: ChannelTargets, lowering: BankLowering): vo
 
     const column = grid.columnOf(cell);
     const row = grid.rowOf(cell);
+    const origin = origins[cell];
 
     for (const offset of NEIGHBOR_OFFSETS) {
       const neighbor = grid.neighborIndex(column, row, offset);
@@ -521,13 +573,16 @@ function spreadBankLowering(targets: ChannelTargets, lowering: BankLowering): vo
         continue;
       }
 
-      const cut = cuts[cell] - BANK_LOWERING_FADE * offset.distance * grid.cellSize;
+      const distance = distances[cell] + offset.distance * grid.cellSize;
+      const cut = easedLoweringCut(origin, distance);
 
       if (cut <= cuts[neighbor] || settled[neighbor] === 1 || !isDryLand(targets, neighbor)) {
         continue;
       }
 
       cuts[neighbor] = cut;
+      distances[neighbor] = distance;
+      origins[neighbor] = origin;
       heap.push(neighbor, -cut);
 
       if (isBesideWater[neighbor] === 0) {
@@ -537,10 +592,87 @@ function spreadBankLowering(targets: ChannelTargets, lowering: BankLowering): vo
   }
 }
 
+interface BankFloorSearch {
+  readonly bankDistance: Float32Array;
+  readonly heap: MinHeap;
+  readonly maxReach: number;
+  readonly nearest: Float32Array;
+  readonly settled: Uint8Array;
+}
+
+function relaxBankFloorNeighbors(targets: ChannelTargets, search: BankFloorSearch, cell: number): void {
+  const { grid } = targets;
+  const { bankDistance, heap, maxReach, nearest, settled } = search;
+  const column = grid.columnOf(cell);
+  const row = grid.rowOf(cell);
+
+  for (const offset of NEIGHBOR_OFFSETS) {
+    const neighbor = grid.neighborIndex(column, row, offset);
+
+    if (neighbor < 0 || settled[neighbor] === 1 || !isDryLand(targets, neighbor)) {
+      continue;
+    }
+
+    const distance = bankDistance[cell] + offset.distance * grid.cellSize;
+
+    if (distance > maxReach || distance > bankDistance[neighbor] + 1e-4) {
+      continue;
+    }
+
+    if (distance < bankDistance[neighbor] - 1e-4) {
+      bankDistance[neighbor] = distance;
+      nearest[neighbor] = nearest[cell];
+      heap.push(neighbor, distance);
+    } else {
+      nearest[neighbor] = Math.max(nearest[neighbor], nearest[cell]);
+    }
+  }
+}
+
+function nearestBankFloors(targets: ChannelTargets, lowering: BankLowering): Float32Array {
+  const { grid } = targets;
+  const search: BankFloorSearch = {
+    bankDistance: new Float32Array(grid.cellCount).fill(Number.POSITIVE_INFINITY),
+    heap: new MinHeap(grid.cellsPerSide * 16),
+    maxReach: DEEPEST_SUNKEN_BANK_LOWERING / BANK_LOWERING_FADE,
+    nearest: Float32Array.from(lowering.floors),
+    settled: new Uint8Array(grid.cellCount),
+  };
+
+  for (let cell = 0; cell < grid.cellCount; cell += 1) {
+    if (lowering.isBesideWater[cell] === 1) {
+      search.bankDistance[cell] = 0;
+      search.heap.push(cell, 0);
+    }
+  }
+
+  while (search.heap.size > 0) {
+    const cell = search.heap.pop();
+
+    if (search.settled[cell] === 1) {
+      continue;
+    }
+
+    search.settled[cell] = 1;
+    relaxBankFloorNeighbors(targets, search, cell);
+  }
+
+  for (let cell = 0; cell < grid.cellCount; cell += 1) {
+    const distance = search.bankDistance[cell];
+
+    if (distance > 0 && Number.isFinite(distance)) {
+      search.nearest[cell] += distance * BANK_BOWL_SLOPE;
+    }
+  }
+
+  return search.nearest;
+}
+
 function lowerBanks(targets: ChannelTargets): void {
   const { heights, uncarvedHeights } = targets;
 
   const lowering = startBankLowering(targets);
+  const bankFloors = nearestBankFloors(targets, lowering);
 
   spreadBankLowering(targets, lowering);
 
@@ -551,7 +683,7 @@ function lowerBanks(targets: ChannelTargets): void {
       continue;
     }
 
-    const floor = Math.max(lowering.floors[cell], highestWaterBeside(targets, cell, true));
+    const floor = Math.max(lowering.floors[cell], bankFloors[cell], highestWaterBeside(targets, cell, true));
 
     heights[cell] = Math.min(heights[cell], Math.max(uncarvedHeights[cell] - cut, floor));
   }
@@ -603,6 +735,26 @@ function smoothedNeighborHeight(heights: Float32Array, size: number, column: num
   );
 }
 
+function markUphillCollar(targets: ChannelTargets, isCarved: Uint8Array): Uint8Array {
+  const current = Uint8Array.from(isCarved);
+
+  for (let ring = 0; ring < BANK_SMOOTHING_COLLAR; ring += 1) {
+    const added: number[] = [];
+
+    for (let cell = 0; cell < targets.grid.cellCount; cell += 1) {
+      if (current[cell] === 0 && isDryLand(targets, cell) && isUphillOfCarved(targets, current, cell)) {
+        added.push(cell);
+      }
+    }
+
+    for (const cell of added) {
+      current[cell] = 1;
+    }
+  }
+
+  return current;
+}
+
 function smoothCarvedBanks(targets: ChannelTargets): void {
   const { grid, heights, uncarvedHeights } = targets;
   const size = grid.cellsPerSide;
@@ -615,20 +767,17 @@ function smoothCarvedBanks(targets: ChannelTargets): void {
     }
   }
 
+  const band = markUphillCollar(targets, isCarved);
   const cells: number[] = [];
   const ceilings = new Float32Array(grid.cellCount);
   const floors = new Float32Array(grid.cellCount);
 
   for (let cell = 0; cell < grid.cellCount; cell += 1) {
-    if (!isDryLand(targets, cell) || grid.isOnEdge(cell)) {
+    if (!isDryLand(targets, cell) || grid.isOnEdge(cell) || band[cell] === 0) {
       continue;
     }
 
     if (highestWaterBeside(targets, cell, false) !== Number.NEGATIVE_INFINITY) {
-      continue;
-    }
-
-    if (isCarved[cell] === 0 && !isUphillOfCarved(targets, isCarved, cell)) {
       continue;
     }
 

@@ -27,14 +27,15 @@ const POSITIVE_BYTE_SPAN = 127;
 const FULL_BYTE = 255;
 const MINIMUM_HALF_WIDTH_CELLS = 0.54;
 const JUNCTION_FILLET = 6;
-const SMOOTHING_PASSES = 18;
+const SMOOTHING_PASSES = 12;
 const SMOOTHING_WEIGHT = 0.5;
-const MAX_CENTERLINE_SHIFT = 4.5;
+const MAX_CENTERLINE_SHIFT = 2.5;
 const CAVE_PIN_DISTANCE = 18;
 const BRIDGE_PIN_MARGIN = 14;
 const SURFACE_MARGIN_CELLS = 1.8;
 const LAKE_BORDER_CUTOFF_CELLS = 0.6;
-const MAX_BANK_CLIMB = 1.6;
+const MAX_BANK_CLIMB = 0.55;
+const MAX_BANK_FLOAT = 0.15;
 const MINIMUM_CROSSING_FRACTION = 0.05;
 const MINIMUM_RIVER_SLOPE = 0.008;
 const MAXIMUM_RIVER_SLOPE = 0.35;
@@ -181,11 +182,55 @@ function clampShift(origin: RiverPoint, x: number, z: number): readonly [number,
   return [origin.x + shiftX * scale, origin.z + shiftZ * scale];
 }
 
-export function smoothRiverContour(river: River, source: ContourSource): ContourPoint[] {
+function liveSurfaceForPoint(grid: WorldGrid, levels: Float32Array, point: RiverPoint): number {
+  if (levels.length !== grid.cellCount) {
+    return point.surface;
+  }
+
+  const cell = grid.cellAt(point.x, point.z);
+
+  if (cell >= 0 && isWet(levels[cell])) {
+    return Math.min(point.surface, levels[cell]);
+  }
+
+  const column = grid.columnAt(point.x);
+  const row = grid.rowAt(point.z);
+  let total = 0;
+  let count = 0;
+
+  for (const offset of NEIGHBOR_OFFSETS) {
+    const neighbor = grid.neighborIndex(column, row, offset);
+
+    if (neighbor >= 0 && isWet(levels[neighbor])) {
+      total += levels[neighbor];
+      count += 1;
+    }
+  }
+
+  return count > 0 ? Math.min(point.surface, total / count) : point.surface;
+}
+
+function anchorContourSurfaces(grid: WorldGrid, levels: Float32Array, points: readonly ContourPoint[]): void {
+  if (levels.length !== grid.cellCount) {
+    return;
+  }
+
+  for (const point of points) {
+    const cell = grid.cellAt(point.x, point.z);
+
+    if (cell >= 0 && isWet(levels[cell])) {
+      point.surface = Math.min(point.surface, levels[cell]);
+    }
+  }
+}
+
+export function smoothRiverContour(river: River, source: ContourSource, grid?: WorldGrid): ContourPoint[] {
   const { points } = river;
   const count = points.length;
   const smoothed: ContourPoint[] = points.map((point) => {
-    return { surface: point.surface, width: point.width, x: point.x, z: point.z };
+    const surface = grid === undefined ? point.surface : liveSurfaceForPoint(grid, source.levels, point);
+
+    return { surface, width: point.width, x: point.x, z: point.z };
   });
 
   if (count < 3) {
@@ -233,6 +278,10 @@ export function smoothRiverContour(river: River, source: ContourSource): Contour
       current.width = nextWidth[index];
       current.surface = nextSurface[index];
     }
+  }
+
+  if (grid !== undefined) {
+    anchorContourSurfaces(grid, source.levels, smoothed);
   }
 
   return smoothed;
@@ -423,10 +472,15 @@ function rasterizeRiverCells(grid: WorldGrid, start: ContourPoint, end: ContourP
       }
 
       const cell = grid.index(column, row);
+      const segmentSurface = lerp(start.surface, end.surface, along);
+      const existingReach = scratch.rawReach[cell];
 
-      if (reach > scratch.rawReach[cell]) {
+      if (reach >= 0 && existingReach >= 0) {
+        scratch.rawReach[cell] = Math.max(existingReach, reach);
+        scratch.rawSurface[cell] = Math.min(scratch.rawSurface[cell], segmentSurface);
+      } else if (reach > existingReach) {
         scratch.rawReach[cell] = reach;
-        scratch.rawSurface[cell] = lerp(start.surface, end.surface, along);
+        scratch.rawSurface[cell] = segmentSurface;
       }
 
       if (reach > scratch.bestRiverReach[cell]) {
@@ -465,7 +519,7 @@ function rasterizeRiver(
     return;
   }
 
-  const smoothed = smoothRiverContour(river, source);
+  const smoothed = smoothRiverContour(river, source, grid);
   const box = createRiverBox(grid, smoothed, contourSize);
 
   if (box === null) {
@@ -510,14 +564,16 @@ function fittedBankLevel(
   const reach = scratch.rawReach[cell];
 
   if (reach >= 0) {
-    return Math.min(baseSurface + MAX_BANK_CLIMB, Math.max(baseSurface, ground + EDGE_CLEARANCE));
+    const rested = Math.min(baseSurface, ground + MAX_BANK_FLOAT);
+
+    return Math.min(baseSurface + MAX_BANK_CLIMB, Math.max(rested, ground + EDGE_CLEARANCE));
   }
 
   const column = grid.columnOf(cell);
   const row = grid.rowOf(cell);
   const lakeCutoff = -grid.cellSize * LAKE_BORDER_CUTOFF_CELLS;
 
-  let level = baseSurface;
+  let level = Math.min(baseSurface, ground + MAX_BANK_FLOAT);
 
   for (const offset of NEIGHBOR_OFFSETS) {
     const neighbor = grid.neighborIndex(column, row, offset);

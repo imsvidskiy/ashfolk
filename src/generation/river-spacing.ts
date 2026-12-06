@@ -16,7 +16,8 @@ const SHORTEST_RIVER = 250;
 const CAPTURE_REACH = 350;
 const CAPTURE_DROP = 0.12;
 const CAPTURE_FACING = 0.5;
-const CAPTURE_BUMP = 8;
+const CAPTURE_BUMP = 4;
+const CAPTURE_DIP = 1;
 const RIVER_LOW_BLOCK = 8;
 const FLOW_LOOKAROUND = 3;
 const PARALLEL_REACH = 180;
@@ -272,6 +273,7 @@ function isConnectorClear(spacing: Spacing, connector: readonly number[], from: 
       basins.lakeIds[cell] === NO_CELL &&
       isOnIsland(coastDistance, cell) &&
       heights[cell] <= expected + CAPTURE_BUMP &&
+      heights[cell] >= heights[to] - CAPTURE_DIP &&
       nearestRiver(spacing, cell, SMALLEST_SPACING, (other) => {
         return owners[other] !== owners[to] || grid.distanceBetween(other, to) > JUNCTION_APPROACH;
       }) === null

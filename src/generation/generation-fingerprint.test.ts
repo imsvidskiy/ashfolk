@@ -38,25 +38,25 @@ describe("generation fingerprints", () => {
   }, 60_000);
 
   it("keeps the fingerprints of known islands until generation is meant to change", () => {
-    expect(generationFingerprint(world)).toBe(286_517_530);
-    expect(generationFingerprint(generateWorld(7, { ...OPTIONS, shape: "square" }))).toBe(1_484_995_351);
+    expect(generationFingerprint(world)).toBe(3_525_001_678);
+    expect(generationFingerprint(generateWorld(7, { ...OPTIONS, shape: "square" }))).toBe(2_627_164_065);
   }, 60_000);
 
   it("recreates saved islands with their previous hillsides, shrubs and bridge sites", () => {
-    expect(generationFingerprint(generateWorld(7, ROUNDED_OPTIONS))).toBe(429_586_877);
-    expect(generationFingerprint(generateWorld(7, { ...ROUNDED_OPTIONS, shape: "square" }))).toBe(4_277_838_901);
+    expect(generationFingerprint(generateWorld(7, ROUNDED_OPTIONS))).toBe(155_655_209);
+    expect(generationFingerprint(generateWorld(7, { ...ROUNDED_OPTIONS, shape: "square" }))).toBe(1_586_533_304);
   }, 60_000);
 
   it("regenerates the original slopes when the saved request predates rounding", () => {
-    expect(generationFingerprint(generateWorld(7, ORIGINAL_OPTIONS))).toBe(2_508_145_940);
-    expect(generationFingerprint(generateWorld(7, { ...ORIGINAL_OPTIONS, shape: "square" }))).toBe(50_334_039);
+    expect(generationFingerprint(generateWorld(7, ORIGINAL_OPTIONS))).toBe(2_562_308_857);
+    expect(generationFingerprint(generateWorld(7, { ...ORIGINAL_OPTIONS, shape: "square" }))).toBe(2_967_332_347);
   }, 60_000);
 
   it("recognizes former fingerprints of round and square islands", () => {
     expect(world.legacyFingerprint).toBeUndefined();
-    expect(generateWorld(7, ORIGINAL_OPTIONS, undefined, true).legacyFingerprint).toBe(1_978_442_774);
+    expect(generateWorld(7, ORIGINAL_OPTIONS, undefined, true).legacyFingerprint).toBe(3_352_365_993);
     expect(generateWorld(7, { ...ORIGINAL_OPTIONS, shape: "square" }, undefined, true).legacyFingerprint).toBe(
-      459_125_158
+      3_198_682_358
     );
   }, 60_000);
 

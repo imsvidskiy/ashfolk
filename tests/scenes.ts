@@ -113,6 +113,10 @@ export const SCENES: readonly Scene[] = [
     query: "seed=7&shape=round&quality=high&paused=1&hours=11&camera=-2244,-1827,100,0.9,0",
   },
   {
+    name: "sidehill-confluence",
+    query: "seed=10&shape=round&quality=high&paused=1&hours=11&camera=1835,1725,140,0.55,0.6",
+  },
+  {
     name: "narrow-river-footbridge",
     query: "seed=7&shape=round&quality=high&paused=1&hours=11&camera=-435.2,1725.2,65,0.64,0.39",
   },

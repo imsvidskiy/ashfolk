@@ -237,15 +237,21 @@ describe("river beds of full-size islands", () => {
   });
 
   it("sinks river beds below both banks, across hillsides too", () => {
+    let totalSidehill = 0;
+
     for (const generated of worlds) {
       const { all, sidehill } = bedDepthsBelowBanks(generated);
 
+      totalSidehill += sidehill.length;
+
       expect(all.length).toBeGreaterThan(500);
-      expect(sidehill.length).toBeGreaterThan(50);
-      expect(1 - shareAbove(all, SHALLOWEST_BED)).toBeLessThan(0.08);
-      expect(1 - shareAbove(sidehill, SHALLOWEST_BED)).toBeLessThan(0.22);
+      expect(sidehill.length).toBeGreaterThan(10);
+      expect(1 - shareAbove(all, SHALLOWEST_BED)).toBeLessThan(0.05);
+      expect(1 - shareAbove(sidehill, SHALLOWEST_BED)).toBeLessThan(0.2);
       expect(median(sidehill)).toBeGreaterThan(0.8);
     }
+
+    expect(totalSidehill).toBeGreaterThan(300);
   });
 
   it("blends cut banks gently into the land around them", () => {

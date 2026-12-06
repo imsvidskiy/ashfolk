@@ -19,13 +19,16 @@ import { type RiverLand, spaceRiverChains } from "./river-spacing.ts";
 import { placeSprings } from "./springs.ts";
 
 const MINIMUM_POINT_DROP = 0.04;
+const SMOOTHED_POINT_DROP = 0.01;
 const SURFACE_INSET = 0.3;
 const SLOPE_LOOKAROUND = 2;
+const SMOOTHED_LOOKAROUND = 8;
 const BANK_SAMPLES = 3;
-const OUTER_BANK_SLOPE = 0.3;
-const FLAT_CROSS_SLOPE = 0.04;
-const STEEP_CROSS_SLOPE = 0.12;
+const OUTER_BANK_SLOPE = 0.28;
+const FLAT_CROSS_SLOPE = 0.03;
+const STEEP_CROSS_SLOPE = 0.09;
 const CHANNEL_SETTLE_SAMPLES = 3;
+const CHANNEL_EDGE_PADDING_CELLS = 0.25;
 const FLOW_REACH = 15;
 
 interface HydrologyResult {
@@ -106,7 +109,8 @@ function lowestBankGround(land: RiverLand, point: RiverPoint, acrossX: number, a
 }
 
 function lowestChannelGround(land: RiverLand, point: RiverPoint, acrossX: number, acrossZ: number): number {
-  const halfWidth = riverChannelHalfWidth(point.width, land.grid.cellSize);
+  const halfWidth =
+    riverChannelHalfWidth(point.width, land.grid.cellSize) + land.grid.cellSize * CHANNEL_EDGE_PADDING_CELLS;
   let lowest = Number.POSITIVE_INFINITY;
 
   for (let sample = -CHANNEL_SETTLE_SAMPLES; sample <= CHANNEL_SETTLE_SAMPLES; sample += 1) {
@@ -121,45 +125,66 @@ function lowestChannelGround(land: RiverLand, point: RiverPoint, acrossX: number
   return lowest;
 }
 
+function fittedSurfaceForPoint(
+  land: RiverLand,
+  points: readonly RiverPoint[],
+  index: number,
+  lookaround: number
+): number {
+  const point = points[index];
+  let surface = channelGroundAt(land, point.x, point.z) - SURFACE_INSET;
+
+  const before = points[Math.max(0, index - lookaround)];
+  const after = points[Math.min(points.length - 1, index + lookaround)];
+  const length = Math.hypot(after.x - before.x, after.z - before.z);
+
+  if (length < 1e-6) {
+    return surface;
+  }
+
+  const acrossX = -(after.z - before.z) / length;
+  const acrossZ = (after.x - before.x) / length;
+
+  const lowestChannel = lowestChannelGround(land, point, acrossX, acrossZ);
+
+  if (Number.isFinite(lowestChannel)) {
+    surface = Math.min(surface, lowestChannel + LIFT_ALLOWANCE);
+  }
+
+  const left = lowestBankGround(land, point, acrossX, acrossZ);
+  const right = lowestBankGround(land, point, -acrossX, -acrossZ);
+
+  if (Number.isNaN(left) || Number.isNaN(right)) {
+    return surface;
+  }
+
+  const halfWidth = riverChannelHalfWidth(point.width, land.grid.cellSize);
+  const span = 2 * (halfWidth + bankWidthOf(point) + land.grid.cellSize);
+  const sinking = smoothstep(FLAT_CROSS_SLOPE, STEEP_CROSS_SLOPE, Math.abs(left - right) / span);
+  const lowestBank = Math.min(left, right) - BANK_FREEBOARD;
+
+  if (lowestBank < surface) {
+    surface -= sinking * (surface - lowestBank);
+  }
+
+  return surface;
+}
+
 function fitSurfacesToTerrain(land: RiverLand, points: RiverPoint[]): void {
-  for (const point of points) {
-    point.surface = channelGroundAt(land, point.x, point.z) - SURFACE_INSET;
+  for (let index = 0; index < points.length; index += 1) {
+    points[index].surface = fittedSurfaceForPoint(land, points, index, SLOPE_LOOKAROUND);
+  }
+}
+
+function lowerSmoothedSurfaces(land: RiverLand, points: RiverPoint[], targetSurface: number | undefined): void {
+  for (let index = 1; index < points.length - 1; index += 1) {
+    const fitted = fittedSurfaceForPoint(land, points, index, SMOOTHED_LOOKAROUND);
+
+    points[index].surface = Math.min(points[index].surface, fitted);
   }
 
-  for (const [index, point] of points.entries()) {
-    const before = points[Math.max(0, index - SLOPE_LOOKAROUND)];
-    const after = points[Math.min(points.length - 1, index + SLOPE_LOOKAROUND)];
-    const length = Math.hypot(after.x - before.x, after.z - before.z);
-
-    if (length < 1e-6) {
-      continue;
-    }
-
-    const acrossX = -(after.z - before.z) / length;
-    const acrossZ = (after.x - before.x) / length;
-
-    const lowestChannel = lowestChannelGround(land, point, acrossX, acrossZ);
-
-    if (Number.isFinite(lowestChannel)) {
-      point.surface = Math.min(point.surface, lowestChannel + LIFT_ALLOWANCE);
-    }
-
-    const left = lowestBankGround(land, point, acrossX, acrossZ);
-    const right = lowestBankGround(land, point, -acrossX, -acrossZ);
-
-    if (Number.isNaN(left) || Number.isNaN(right)) {
-      continue;
-    }
-
-    const halfWidth = riverChannelHalfWidth(point.width, land.grid.cellSize);
-    const span = 2 * (halfWidth + bankWidthOf(point) + land.grid.cellSize);
-    const sinking = smoothstep(FLAT_CROSS_SLOPE, STEEP_CROSS_SLOPE, Math.abs(left - right) / span);
-    const lowestBank = Math.min(left, right) - BANK_FREEBOARD;
-
-    if (lowestBank < point.surface) {
-      point.surface -= sinking * (point.surface - lowestBank);
-    }
-  }
+  smoothSurfaceProfile(points, SMOOTHED_POINT_DROP);
+  settleIntoLevel(points, targetSurface);
 }
 
 function settleIntoLevel(points: RiverPoint[], targetSurface: number | undefined): void {
@@ -299,14 +324,23 @@ function buildRivers(land: RiverLand, chains: readonly RiverChain[]): River[] {
       appendLakeEntry(grid, points, basins.lakes[lakeId], chain.mouthReceiver);
     }
 
-    smoothSurfaceProfile(points, MINIMUM_POINT_DROP);
-    settleIntoLevel(points, lakeId >= 0 ? basins.lakes[lakeId].level : joinedSurface);
+    const targetSurface = lakeId >= 0 ? basins.lakes[lakeId].level : joinedSurface;
 
-    for (const [index, cell] of chain.cells.entries()) {
-      targets.set(cell, points[index].surface);
-    }
+    smoothSurfaceProfile(points, MINIMUM_POINT_DROP);
+    settleIntoLevel(points, targetSurface);
 
     const smoothed = smoothRiverPath(points);
+
+    lowerSmoothedSurfaces(land, smoothed, targetSurface);
+
+    for (const [index, cell] of chain.cells.entries()) {
+      const smoothedIndex = Math.min(
+        smoothed.length - 1,
+        Math.round((index * (smoothed.length - 1)) / Math.max(1, points.length - 1))
+      );
+
+      targets.set(cell, smoothed[smoothedIndex].surface);
+    }
 
     if (reachesEdge) {
       runPastCoast(land, smoothed, claimedPastCoast);
