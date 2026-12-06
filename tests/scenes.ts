@@ -70,7 +70,11 @@ export const SCENES: readonly Scene[] = [
   },
   {
     name: "spring-pond",
-    query: "seed=7&shape=round&quality=high&paused=1&hours=11&camera=-427.5,1536.9,130,0.75,0.8",
+    query: "seed=7&shape=round&quality=high&paused=1&hours=11&camera=-480,1850,220,0.75,0.4",
+  },
+  {
+    name: "source-lake-outlet",
+    query: "seed=7&shape=round&quality=high&paused=1&hours=11&camera=2170,1122,160,0.75,0.4",
   },
   {
     name: "lake-shore",

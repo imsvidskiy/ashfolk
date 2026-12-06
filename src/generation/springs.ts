@@ -11,6 +11,7 @@ import {
 import type { WorldGrid } from "../world/world-grid.ts";
 import { isNearLake } from "./drainage.ts";
 import { pondCut, pondFits, pondShoreReach } from "./ponds.ts";
+import { interpolatePoint } from "./river-paths.ts";
 import { SOURCE_REACH } from "./river-spacing.ts";
 
 const CAVE_SLOPE = 0.35;
@@ -18,20 +19,21 @@ const SLOPE_REACHES = [10, 20, 30] as const;
 const DIRECTION_REACH = 25;
 const LAKE_REACH_CELLS = 2;
 
-const SMALLEST_POND = 12.5;
-const SMALLEST_DRAWN_POND = 16;
-const POND_SIZE_SPAN = 72;
-const POND_SIZE_SKEW = 1.3;
-const LARGEST_POND = 95;
+const SMALLEST_POND = 26;
+const SMALLEST_DRAWN_POND = 36;
+const POND_SIZE_SPAN = 88;
+const POND_SIZE_SKEW = 1.15;
+const LARGEST_POND = 150;
 const POND_FLOW_DOUBLINGS = 4;
-const POND_FLOW_SCALE = { least: 0.8, most: 1.3 } as const;
-const POND_FLAT_BONUS = 1.2;
-const POND_FLAT_SLOPE = { flat: 0.03, steep: 0.12 } as const;
+const POND_FLOW_SCALE = { least: 0.9, most: 1.35 } as const;
+const POND_FLAT_BONUS = 1.25;
+const POND_FLAT_SLOPE = { flat: 0.03, steep: 0.14 } as const;
 const POND_OUTLET_SHARE = 0.85;
+const POND_OUTLET_OVERLAP = 4;
 
 const SEAT_STEP = 40;
-const SEAT_REACH = 200;
-const SEAT_RIVER_SHARE = 0.4;
+const SEAT_REACH = 280;
+const SEAT_RIVER_SHARE = 0.45;
 const JOIN_REACH_CELLS = 2;
 
 const POND_SHRINK = 0.86;
@@ -178,7 +180,9 @@ function pondAround(site: SpringSite, radius: number, seed: number): Spring {
     x: head.x,
     z: head.z,
   };
-  const outlet = pondOutlineRadius(shape, Math.atan2(direction.z, direction.x)) * POND_OUTLET_SHARE;
+  const outletRadius = pondOutlineRadius(shape, Math.atan2(direction.z, direction.x));
+  const overlap = Math.min(outletRadius * (1 - POND_OUTLET_SHARE), POND_OUTLET_OVERLAP);
+  const outlet = Math.max(0, outletRadius - overlap);
 
   return { ...shape, x: head.x - direction.x * outlet, z: head.z - direction.z * outlet };
 }
@@ -300,6 +304,45 @@ function fittedPond(siting: SpringSiting, neighbors: SpringNeighbors, seats: rea
   }
 }
 
+function levelRiverInPond(river: River, pond: Spring): River {
+  const points: RiverPoint[] = [];
+
+  let isLeaving = false;
+
+  for (const [index, point] of river.points.entries()) {
+    if (isLeaving) {
+      points.push(point);
+
+      continue;
+    }
+
+    const reach = pondEdgeReach(pond, point.x, point.z);
+
+    if (reach >= 0) {
+      points.push({ ...point, surface: pond.level });
+
+      continue;
+    }
+
+    const previous = points.at(-1);
+
+    if (previous !== undefined && index > 0) {
+      const previousReach = pondEdgeReach(pond, previous.x, previous.z);
+
+      if (previousReach > 0) {
+        const crossing = previousReach / (previousReach - reach);
+
+        points.push({ ...interpolatePoint(previous, point, crossing), surface: pond.level });
+      }
+    }
+
+    isLeaving = true;
+    points.push(point);
+  }
+
+  return { ...river, points };
+}
+
 function pondSpring(siting: SpringSiting, { pond, site }: SeatedPond): SpringPlanEntry {
   const { grid } = siting;
 
@@ -307,7 +350,7 @@ function pondSpring(siting: SpringSiting, { pond, site }: SeatedPond): SpringPla
     return pondEdgeReach(pond, grid.cellCenterX(cell), grid.cellCenterZ(cell)) > -POND_RIM;
   });
 
-  return { channel: null, river: site.river, spring: { ...pond, cells } };
+  return { channel: null, river: levelRiverInPond(site.river, pond), spring: { ...pond, cells } };
 }
 
 function caveSpring(siting: SpringSiting, site: SpringSite): SpringPlanEntry {

@@ -59,9 +59,13 @@ export function fitFootbridge(
   span: CrossingSpan,
   terrain: SampledTerrain,
   grid: WorldGrid,
-  canLand: BankCheck
+  canLand: BankCheck,
+  shapedDepths?: Float32Array
 ): Crossing {
-  const shore = { heights: terrain.height, levels: terrain.waterSurface, size: grid.cellsPerSide };
+  const shore: ShoreTerrain =
+    shapedDepths === undefined
+      ? { heights: terrain.height, levels: terrain.waterSurface, size: grid.cellsPerSide }
+      : { heights: terrain.height, levels: terrain.waterSurface, shapedDepths, size: grid.cellsPerSide };
   const length = crossingLength(span);
   const startExtension = bankExtension(span, shore, grid, -1, canLand);
   const endExtension = bankExtension(span, shore, grid, 1, canLand);

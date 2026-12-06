@@ -16,7 +16,7 @@ import {
   type VegetationChannels,
   type VegetationPatch,
 } from "../world/vegetation-store.ts";
-import type { MirroredWater } from "../world/water.ts";
+import type { WaterFeatures } from "../world/water.ts";
 import { WorldGrid } from "../world/world-grid.ts";
 import { findLandmarks, type Landmark } from "./landmarks.ts";
 
@@ -127,7 +127,7 @@ export class WorldMirror {
   crossings: readonly Crossing[];
   frame: SimulationFrame;
   landVersion = 0;
-  water: MirroredWater;
+  water: WaterFeatures;
   waterVersion = 0;
   #crossingIndex: CrossingIndex;
   #frameReceivedAt: number;

@@ -10,7 +10,7 @@ import type { IslandShapeKind } from "../world/island-shape.ts";
 import type { Monument } from "../world/monuments.ts";
 import type { TerrainData } from "../world/terrain-data.ts";
 import type { VegetationBuffers, VegetationPatch } from "../world/vegetation-store.ts";
-import type { MirroredWater } from "../world/water.ts";
+import type { WaterFeatures } from "../world/water.ts";
 import type { GridDimensions } from "../world/world-grid.ts";
 import type { ChronicleEntry } from "./chronicle.ts";
 import type { SimulationEffect } from "./effects.ts";
@@ -38,7 +38,7 @@ export interface LavaView {
 
 export interface WaterUpdate {
   crossings: readonly Crossing[];
-  features: MirroredWater;
+  features: WaterFeatures;
   riverStrength: Uint8Array;
   waterSurface: Float32Array;
 }
@@ -180,5 +180,5 @@ export interface InitialWorld {
   surface: Uint8Array;
   terrain: TerrainSnapshot;
   vegetation: VegetationBuffers;
-  water: MirroredWater;
+  water: WaterFeatures;
 }

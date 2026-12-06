@@ -1,8 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { createRandom } from "../../shared/random.ts";
 import type { CellRegion } from "../../world/change-tracking.ts";
-import { BANK_SINK, DRY_DEPTH, NOT_POND } from "../../world/shore-depth.ts";
-import { NO_WATER } from "../../world/water.ts";
+import {
+  BANK_SINK,
+  DRY_DEPTH,
+  measureWaterShores,
+  NO_SHAPED_SHORE,
+  sampleRiverShore,
+} from "../../world/shore-depth.ts";
+import { NO_WATER, type River, type Spring } from "../../world/water.ts";
+import { WorldGrid } from "../../world/world-grid.ts";
 import {
   buildShoreField,
   MAXIMUM_REACH,
@@ -33,7 +40,13 @@ function createSource(): ShoreSource {
     heights[cell] = riverLevel(column) - 1;
   }
 
-  return { cellSize: CELL_SIZE, heights, levels, pondDepths: new Float32Array(SIZE * SIZE).fill(NOT_POND), size: SIZE };
+  return {
+    cellSize: CELL_SIZE,
+    heights,
+    levels,
+    shapedDepths: new Float32Array(SIZE * SIZE).fill(NO_SHAPED_SHORE),
+    size: SIZE,
+  };
 }
 
 function build(source: ShoreSource): Float32Array {
@@ -83,7 +96,7 @@ describe("buildShoreField", () => {
       cellSize: CELL_SIZE,
       heights: new Float32Array(size * size),
       levels,
-      pondDepths: new Float32Array(size * size).fill(NOT_POND),
+      shapedDepths: new Float32Array(size * size).fill(NO_SHAPED_SHORE),
       size,
     });
 
@@ -136,7 +149,8 @@ describe("buildShoreField", () => {
 
       source.heights[river] = riverLevel(column) - 1;
       source.heights[river - SIZE] = riverLevel(column) + 0.2;
-      source.pondDepths[river - SIZE] = -column * 0.2;
+      source.shapedDepths[river] = 1;
+      source.shapedDepths[river - SIZE] = -column * 0.2;
     }
 
     const field = build(source);
@@ -159,7 +173,7 @@ describe("buildShoreField", () => {
       cellSize: CELL_SIZE,
       heights,
       levels,
-      pondDepths: new Float32Array(SIZE * SIZE).fill(NOT_POND),
+      shapedDepths: new Float32Array(SIZE * SIZE).fill(NO_SHAPED_SHORE),
       size: SIZE,
     });
 
@@ -199,7 +213,7 @@ describe("updateShoreField", () => {
       cellSize: CELL_SIZE,
       heights: new Float32Array(size * size),
       levels: new Float32Array(size * size).fill(NO_WATER),
-      pondDepths: new Float32Array(size * size).fill(NOT_POND),
+      shapedDepths: new Float32Array(size * size).fill(NO_SHAPED_SHORE),
       size,
     };
   }
@@ -260,5 +274,90 @@ describe("updateShoreField", () => {
     updateShoreField(source, region, field);
 
     expect(Array.from(field)).toEqual(Array.from(build(source)));
+  });
+});
+
+describe("measureWaterShores", () => {
+  it("unions a spring pond with its outgoing river instead of pinching the river outlet", () => {
+    const grid = new WorldGrid({ cellSize: 10, cellsPerSide: 24 });
+    const pond: Spring = {
+      cells: [],
+      directionX: 1,
+      directionZ: 0,
+      kind: "pond",
+      level: 10,
+      radius: 30,
+      river: 0,
+      seed: 0.4,
+      x: -40,
+      z: 0,
+    };
+    const river: River = {
+      id: 0,
+      points: [
+        { depth: 1.4, flow: 100, surface: 10, width: 10, x: -15, z: 0 },
+        { depth: 1.4, flow: 100, surface: 9.8, width: 10, x: 20, z: 0 },
+        { depth: 1.4, flow: 100, surface: 9.6, width: 10, x: 60, z: 0 },
+      ],
+      reachesEdge: false,
+    };
+
+    const pondOnly = new Float32Array(grid.cellCount);
+    const unified = new Float32Array(grid.cellCount);
+
+    measureWaterShores(grid, { rivers: [], springs: [pond] }, pondOnly);
+    measureWaterShores(grid, { rivers: [river], springs: [pond] }, unified);
+
+    const besideOutlet = grid.cellAt(5, 15);
+    const downstreamBank = grid.cellAt(45, 15);
+
+    expect(pondOnly[besideOutlet]).toBeLessThan(unified[besideOutlet]);
+    expect(unified[besideOutlet]).toBeCloseTo(unified[downstreamBank], 4);
+  });
+
+  it("keeps sampled width steady along a diagonal river without blocky staircase jumps", () => {
+    const grid = new WorldGrid({ cellSize: 10, cellsPerSide: 32 });
+    const river: River = {
+      id: 0,
+      points: [
+        { depth: 1.6, flow: 150, surface: 10, width: 12, x: -100, z: -100 },
+        { depth: 1.6, flow: 150, surface: 10, width: 12, x: 100, z: 100 },
+      ],
+      reachesEdge: false,
+    };
+    const heights = new Float32Array(grid.cellCount).fill(11);
+    const levels = new Float32Array(grid.cellCount).fill(NO_WATER);
+    const shapedDepths = new Float32Array(grid.cellCount);
+
+    measureWaterShores(grid, { rivers: [river], springs: [] }, shapedDepths);
+
+    for (let cell = 0; cell < grid.cellCount; cell += 1) {
+      const distance = Math.abs(grid.cellCenterX(cell) - grid.cellCenterZ(cell)) / Math.SQRT2;
+
+      if (distance <= 7.5) {
+        levels[cell] = 10;
+        heights[cell] = 10 - Math.max(0.12, 1.6 * (1 - (distance / 7.5) ** 3));
+      }
+    }
+
+    const terrain = { heights, levels, shapedDepths, size: grid.cellsPerSide };
+    const widths: number[] = [];
+
+    for (let along = -50; along <= 50; along += 2) {
+      let wet = 0;
+
+      for (let across = -15; across <= 15; across += 0.5) {
+        const x = (along - across) / Math.SQRT2;
+        const z = (along + across) / Math.SQRT2;
+
+        if (sampleRiverShore(terrain, grid, x, z) > 0) {
+          wet += 0.5;
+        }
+      }
+
+      widths.push(wet);
+    }
+
+    expect(Math.max(...widths) / Math.min(...widths)).toBeLessThan(1.25);
   });
 });

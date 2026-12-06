@@ -9,6 +9,14 @@ const SETTLED_EXCESS = 0.02;
 const SMOOTHING = 0.2;
 const SHOULDER_REACH = 60;
 const MAXIMUM_SHOULDER_SHIFT = 6;
+const POLISH_CELL_SIZE = 10;
+const POLISH_WEIGHT = 0.6;
+const POLISH_COAST_START = 20;
+const POLISH_COAST_END = 40;
+const POLISH_BANK_START = 20;
+const POLISH_BANK_END = 45;
+const POLISH_CLIFF_START = 0.85;
+const POLISH_CLIFF_END = 1.25;
 
 interface Neighborhood {
   columns: Int32Array;
@@ -205,8 +213,8 @@ export function roundHillsides(
   bankClearance: Float32Array,
   strength: number
 ): void {
-  const reach = Math.max(1, Math.round(SHOULDER_REACH / grid.cellSize));
-  const shoulders = boxBlur(grid, heights, reach);
+  const halfReach = Math.max(1, Math.round(SHOULDER_REACH / (2 * grid.cellSize)));
+  const shoulders = boxBlur(grid, boxBlur(grid, heights, halfReach), halfReach);
 
   for (let cell = 0; cell < grid.cellCount; cell += 1) {
     const inland = smoothstep(
@@ -220,9 +228,70 @@ export function roundHillsides(
     }
 
     const grade = slopeAt(shoulders, grid, cell);
-    const hillside = smoothstep(0.05, 0.25, grade) * (1 - smoothstep(0.95, 1.25, grade));
+    const hillside = smoothstep(0.05, 0.25, grade) * (1 - smoothstep(0.85, 1.35, grade));
     const shift = clamp((shoulders[cell] - heights[cell]) * strength, -MAXIMUM_SHOULDER_SHIFT, MAXIMUM_SHOULDER_SHIFT);
 
     heights[cell] += shift * inland * hillside;
+  }
+}
+
+export function polishSlopes(
+  heights: Float32Array,
+  grid: WorldGrid,
+  coastDistance: Float32Array,
+  bankClearance: Float32Array,
+  passes: number
+): void {
+  const scaleWeight = POLISH_WEIGHT * clamp((POLISH_CELL_SIZE / grid.cellSize) ** 2, 0, 1);
+
+  if (scaleWeight <= 0.05) {
+    return;
+  }
+
+  const size = grid.cellsPerSide;
+  const next = new Float32Array(heights.length);
+
+  for (let pass = 0; pass < passes; pass += 1) {
+    for (let row = 0; row < size; row += 1) {
+      const above = Math.max(0, row - 1) * size;
+      const center = row * size;
+      const below = Math.min(size - 1, row + 1) * size;
+
+      for (let column = 0; column < size; column += 1) {
+        const cell = center + column;
+        const inland =
+          smoothstep(POLISH_COAST_START, POLISH_COAST_END, coastDistance[cell]) *
+          smoothstep(POLISH_BANK_START, POLISH_BANK_END, bankClearance[cell]);
+
+        if (inland === 0) {
+          next[cell] = heights[cell];
+
+          continue;
+        }
+
+        const cliffFade = 1 - smoothstep(POLISH_CLIFF_START, POLISH_CLIFF_END, slopeAt(heights, grid, cell));
+
+        if (cliffFade === 0) {
+          next[cell] = heights[cell];
+
+          continue;
+        }
+
+        const left = Math.max(0, column - 1);
+        const right = Math.min(size - 1, column + 1);
+        const average =
+          (4 * heights[cell] +
+            2 * (heights[center + left] + heights[center + right] + heights[above + column] + heights[below + column]) +
+            heights[above + left] +
+            heights[above + right] +
+            heights[below + left] +
+            heights[below + right]) /
+          16;
+
+        next[cell] = lerp(heights[cell], average, scaleWeight * inland * cliffFade);
+      }
+    }
+
+    heights.set(next);
   }
 }

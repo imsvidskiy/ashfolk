@@ -9,15 +9,16 @@ import { DEFAULT_HYDROLOGY, type HydrologyOptions, NO_CELL } from "./drainage.ts
 import { computeHydrology } from "./hydrology.ts";
 import { pondShoreReach } from "./ponds.ts";
 import { coarseWorld, FULL_SIZE_TIMEOUT, fullSizeWorld } from "./testing/generated-worlds.ts";
-import { mouthFaults, riverEnd, riverFaults } from "./testing/water-checks.ts";
+import { isLakeWater, mouthFaults, riverEnd, riverFaults } from "./testing/water-checks.ts";
 import type { GeneratedWorld } from "./world-generator.ts";
 
 const VALLEY_FLOOR_HALF_WIDTH = 10;
 const GENTLE_WALLS = 0.6;
+const POND_WALLS = 0.5;
 const STEEP_WALLS = 2;
 const BANK_FREEBOARD = 0.2;
 const DEEPEST_BANK_LOWERING = 10;
-const DEEPEST_POND_SHORE_CUT = 12;
+const DEEPEST_POND_SHORE_CUT = 15;
 const UNTOUCHED_DISTANCE = 120;
 const RIDGE_HEIGHT = 10;
 const RIDGE_SPREAD = 2 * 30 * 30;
@@ -50,7 +51,7 @@ const DEEPENING_TOLERANCE = 1;
 const RIVER_SAMPLE_STEP = 5;
 const STRAIGHT_RUN = 150;
 const STRAIGHT_DEVIATION = 3;
-const OUTLET_REACH_PER_CELL = 12;
+const OUTLET_LAKE_CELLS = 2.5;
 const OUTLET_LEVEL_SLACK = 1.5;
 const RIVER_COUNT_SLACK = 1;
 
@@ -248,13 +249,14 @@ function distanceToWaterfall(generated: GeneratedWorld, grid: WorldGrid, cell: n
   );
 }
 
-function leavesLake(lake: Lake, point: RiverPoint): boolean {
-  const reach = Math.sqrt(lake.cellCount) * OUTLET_REACH_PER_CELL;
+function leavesLake(generated: GeneratedWorld, grid: WorldGrid, lake: Lake, point: RiverPoint): boolean {
+  if (Math.abs(point.surface - lake.level) >= OUTLET_LEVEL_SLACK) {
+    return false;
+  }
 
-  return (
-    Math.hypot(point.x - lake.centerX, point.z - lake.centerZ) < reach &&
-    Math.abs(point.surface - lake.level) < OUTLET_LEVEL_SLACK
-  );
+  return grid.cellsInRadius(point.x, point.z, grid.cellSize * OUTLET_LAKE_CELLS).some((cell) => {
+    return isLakeWater(generated.terrain, cell) && Math.abs(generated.terrain.waterSurface[cell] - lake.level) < 0.05;
+  });
 }
 
 describe("river carving", () => {
@@ -311,35 +313,41 @@ describe("river carving", () => {
     }
   });
 
-  it("lowers steep valley walls by at most ten meters beside the river and twelve at a pond, and never notches them", () => {
-    const { carved, grid, result, uncarved } = carveValley(STEEP_WALLS);
+  it("lowers steep valley walls by at most ten meters beside the river and fifteen at a pond, and never notches them", () => {
+    const steep = carveValley(STEEP_WALLS);
+    const pondValley = carveValley(POND_WALLS);
 
     let deepestWallCut = 0;
     let deepestShoreCut = 0;
 
-    for (let cell = 0; cell < grid.cellCount; cell += 1) {
-      const isPondShore = result.features.springs.some((spring) => {
+    for (let cell = 0; cell < steep.grid.cellCount; cell += 1) {
+      if (Math.abs(steep.grid.cellCenterX(cell)) > VALLEY_FLOOR_HALF_WIDTH) {
+        deepestWallCut = Math.max(deepestWallCut, steep.uncarved[cell] - steep.carved[cell]);
+      }
+    }
+
+    for (let cell = 0; cell < pondValley.grid.cellCount; cell += 1) {
+      const isPondShore = pondValley.result.features.springs.some((spring) => {
         return (
           spring.kind === "pond" &&
-          Math.hypot(grid.cellCenterX(cell) - spring.x, grid.cellCenterZ(cell) - spring.z) < pondShoreReach(spring)
+          Math.hypot(pondValley.grid.cellCenterX(cell) - spring.x, pondValley.grid.cellCenterZ(cell) - spring.z) <
+            pondShoreReach(spring)
         );
       });
 
       if (isPondShore) {
-        deepestShoreCut = Math.max(deepestShoreCut, uncarved[cell] - carved[cell]);
-      } else if (Math.abs(grid.cellCenterX(cell)) > VALLEY_FLOOR_HALF_WIDTH) {
-        deepestWallCut = Math.max(deepestWallCut, uncarved[cell] - carved[cell]);
+        deepestShoreCut = Math.max(deepestShoreCut, pondValley.uncarved[cell] - pondValley.carved[cell]);
       }
     }
 
-    const row = grid.rowAt(-150);
+    const row = steep.grid.rowAt(-150);
     const profile = Array.from({ length: 12 }, (_, step) => {
-      return carved[grid.index(grid.columnAt(15 + step * 10), row)];
+      return steep.carved[steep.grid.index(steep.grid.columnAt(15 + step * 10), row)];
     });
 
     expect(deepestWallCut).toBeGreaterThan(5);
     expect(deepestWallCut).toBeLessThanOrEqual(DEEPEST_BANK_LOWERING + 0.01);
-    expect(deepestShoreCut).toBeGreaterThan(0);
+    expect(deepestShoreCut).toBeGreaterThan(5);
     expect(deepestShoreCut).toBeLessThanOrEqual(DEEPEST_POND_SHORE_CUT + 0.01);
 
     for (let step = 1; step < profile.length; step += 1) {
@@ -752,7 +760,7 @@ describe("rivers of coarse islands", () => {
 describe("rivers of full-size islands", () => {
   const pinnedRiverCounts = new Map([
     [7, 25],
-    [10, 30],
+    [10, 32],
   ]);
 
   let round: GeneratedWorld;
@@ -788,9 +796,10 @@ describe("rivers of full-size islands", () => {
 
   it("sends a river out of every lake on seeds 7 and 10", () => {
     for (const [generated] of pinned) {
+      const grid = new WorldGrid(generated.dimensions);
       const closed = generated.water.lakes.filter((lake) => {
         return !generated.water.rivers.some((river) => {
-          return leavesLake(lake, river.points[0]);
+          return leavesLake(generated, grid, lake, river.points[0]);
         });
       });
 

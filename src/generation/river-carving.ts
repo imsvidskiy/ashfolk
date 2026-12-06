@@ -1,7 +1,15 @@
 import { clamp, saturate, smoothstep } from "../shared/math.ts";
 import { MinHeap } from "../shared/min-heap.ts";
 import { isOnIsland } from "../world/coast.ts";
-import { hasWater, NO_WATER, type River, type RiverPoint, riverCodeOfStrength, type Spring } from "../world/water.ts";
+import {
+  hasWater,
+  NO_WATER,
+  type River,
+  type RiverPoint,
+  riverChannelHalfWidth,
+  riverCodeOfStrength,
+  type Spring,
+} from "../world/water.ts";
 import { NEIGHBOR_OFFSETS, type WorldGrid } from "../world/world-grid.ts";
 import { NO_CELL } from "./drainage.ts";
 import { carvePond, isRiverWater } from "./ponds.ts";
@@ -9,10 +17,9 @@ import { riverStrengthFor } from "./river-chains.ts";
 import { interpolatePoint } from "./river-paths.ts";
 
 export const BANK_FREEBOARD = 0.2;
+export const LIFT_ALLOWANCE = 0.3;
 
-const DIAGONAL_REACH = 0.75;
-const BANK_DEPTH = 0.7;
-const SHALLOWEST_WATER = 0.05;
+const SHALLOWEST_EDGE_DEPTH = 0.12;
 const MINIMUM_BANK_WIDTH = 6;
 const BANK_HEIGHT = 1.6;
 const DEEPEST_BANK_CUT = 2;
@@ -20,11 +27,13 @@ const DEEPEST_BANK_LOWERING = 10;
 const BANK_LOWERING_FADE = 0.2;
 const SHALLOWEST_CHANNEL = 0.6;
 const DESCENT_PASSES = 8;
-const LIFT_ALLOWANCE = 0.3;
 const GENTLE_BANK_SLOPE = 0.2;
 const WIDEST_SIDE_CUT = 40;
 const PINCH_PASSES = 2;
 const PINCHED_DEPTH = 0.6;
+const BANK_SMOOTHING_PASSES = 2;
+const BANK_SMOOTHING_WEIGHT = 0.5;
+const CARVED_BANK_THRESHOLD = 0.05;
 const OPPOSITE_SIDES = [
   [0, 1],
   [1, 0],
@@ -66,24 +75,23 @@ export function bankWidthOf(point: RiverPoint): number {
   return Math.max(MINIMUM_BANK_WIDTH, point.width);
 }
 
-function channelBed(distanceFromCenter: number, point: RiverPoint, uncarvedHeight: number): number {
-  const halfWidth = point.width / 2;
-
-  if (distanceFromCenter < halfWidth) {
+function channelBed(distanceFromCenter: number, point: RiverPoint, halfWidth: number, uncarvedHeight: number): number {
+  if (distanceFromCenter <= halfWidth) {
     const across = distanceFromCenter / halfWidth;
+    const bedDepth = Math.max(SHALLOWEST_EDGE_DEPTH, point.depth * (1 - across * across * across));
 
-    return point.surface - point.depth * (1 - across * across * 0.7);
+    return point.surface - bedDepth;
   }
 
   const bank = smoothstep(0, 1, (distanceFromCenter - halfWidth) / bankWidthOf(point));
 
-  const shapedBank = point.surface - 0.3 * point.depth + (0.3 * point.depth + BANK_HEIGHT) * bank;
-  const lowestBank = uncarvedHeight - (0.3 * point.depth + DEEPEST_BANK_CUT) * (1 - bank);
+  const shapedBank = point.surface - SHALLOWEST_EDGE_DEPTH + (SHALLOWEST_EDGE_DEPTH + BANK_HEIGHT) * bank;
+  const lowestBank = uncarvedHeight - (SHALLOWEST_EDGE_DEPTH + DEEPEST_BANK_CUT) * (1 - bank);
 
   return Math.max(shapedBank, lowestBank);
 }
 
-function sideCut(distanceFromCenter: number, point: RiverPoint, uncarvedHeight: number): number {
+function sideCut(distanceFromCenter: number, point: RiverPoint, halfWidth: number, uncarvedHeight: number): number {
   const brink = point.surface + BANK_HEIGHT;
   const rise = uncarvedHeight - brink;
 
@@ -92,7 +100,7 @@ function sideCut(distanceFromCenter: number, point: RiverPoint, uncarvedHeight: 
   }
 
   const cutWidth = clamp(rise / GENTLE_BANK_SLOPE, MINIMUM_BANK_WIDTH, WIDEST_SIDE_CUT);
-  const blend = smoothstep(0, 1, (distanceFromCenter - point.width / 2) / cutWidth);
+  const blend = smoothstep(0, 1, (distanceFromCenter - halfWidth) / cutWidth);
 
   return uncarvedHeight - Math.min(rise, DEEPEST_BANK_LOWERING) * (1 - blend);
 }
@@ -115,8 +123,11 @@ function sampleSegment(grid: WorldGrid, points: readonly RiverPoint[], segment: 
   const segmentX = end.x - start.x;
   const segmentZ = end.z - start.z;
 
-  const reach =
-    Math.max(start.width, end.width) / 2 + Math.max(WIDEST_SIDE_CUT, start.width, end.width) + grid.cellSize;
+  const widestHalf = Math.max(
+    riverChannelHalfWidth(start.width, grid.cellSize),
+    riverChannelHalfWidth(end.width, grid.cellSize)
+  );
+  const reach = widestHalf + Math.max(WIDEST_SIDE_CUT, bankWidthOf(start), bankWidthOf(end)) + grid.cellSize;
   const lengthSquared = Math.max(1e-6, segmentX * segmentX + segmentZ * segmentZ);
 
   const firstColumn = Math.max(0, grid.columnAt(Math.min(start.x, end.x) - reach));
@@ -148,26 +159,15 @@ function sampleSegment(grid: WorldGrid, points: readonly RiverPoint[], segment: 
   }
 }
 
-function settledOnGround(point: RiverPoint, ground: number): RiverPoint {
-  const highest = ground + LIFT_ALLOWANCE;
-
-  if (point.surface <= highest) {
-    return point;
-  }
-
-  return { ...point, surface: highest };
-}
-
 function carveCell(
   targets: ChannelTargets,
   cell: number,
   distanceFromCenter: number,
-  sampled: RiverPoint,
+  point: RiverPoint,
   isPastCoast: boolean
 ): void {
-  const halfWidth = sampled.width / 2;
-  const wetReach = Math.max(halfWidth, targets.grid.cellSize * DIAGONAL_REACH);
-  const channelReach = Math.max(halfWidth + bankWidthOf(sampled), wetReach);
+  const halfWidth = riverChannelHalfWidth(point.width, targets.grid.cellSize);
+  const channelReach = halfWidth + bankWidthOf(point);
 
   if (distanceFromCenter > Math.max(halfWidth + WIDEST_SIDE_CUT, channelReach)) {
     return;
@@ -178,9 +178,7 @@ function carveCell(
   }
 
   const uncarvedHeight = targets.uncarvedHeights[cell];
-
-  const point = isPastCoast ? sampled : settledOnGround(sampled, uncarvedHeight);
-  const cut = sideCut(distanceFromCenter, point, uncarvedHeight);
+  const cut = sideCut(distanceFromCenter, point, halfWidth, uncarvedHeight);
 
   if (distanceFromCenter > channelReach) {
     targets.sideCuts[cell] = Math.min(targets.sideCuts[cell], cut);
@@ -188,16 +186,18 @@ function carveCell(
     return;
   }
 
-  const bed = Math.min(channelBed(distanceFromCenter, point, uncarvedHeight), cut);
-  const isUnderWater = distanceFromCenter <= wetReach || bed < point.surface - SHALLOWEST_WATER;
+  if (distanceFromCenter > halfWidth) {
+    const bed = Math.min(channelBed(distanceFromCenter, point, halfWidth, uncarvedHeight), cut);
 
-  if (!isUnderWater) {
     targets.heights[cell] = Math.min(targets.heights[cell], Math.max(bed, point.surface));
 
     return;
   }
 
-  targets.heights[cell] = Math.min(targets.heights[cell], bed, point.surface - point.depth * BANK_DEPTH);
+  const level = isPastCoast ? point.surface : Math.min(point.surface, uncarvedHeight + LIFT_ALLOWANCE);
+  const bed = channelBed(distanceFromCenter, { ...point, surface: level }, halfWidth, uncarvedHeight);
+
+  targets.heights[cell] = Math.min(targets.heights[cell], bed);
 
   if (targets.lakeIds[cell] !== NO_CELL) {
     return;
@@ -205,7 +205,7 @@ function carveCell(
 
   const surface = targets.waterSurface[cell];
 
-  targets.waterSurface[cell] = surface === NO_WATER ? point.surface : Math.min(surface, point.surface);
+  targets.waterSurface[cell] = surface === NO_WATER ? level : Math.min(surface, level);
 
   const strength = riverCodeOfStrength(riverStrengthFor(point.flow, targets.threshold));
 
@@ -560,6 +560,100 @@ function dropShallowWater(heights: Float32Array, waterSurface: Float32Array, riv
   }
 }
 
+function isUphillOfCarved(targets: ChannelTargets, isCarved: Uint8Array, cell: number): boolean {
+  const { grid, heights } = targets;
+
+  const column = grid.columnOf(cell);
+  const row = grid.rowOf(cell);
+
+  for (const offset of NEIGHBOR_OFFSETS) {
+    const neighbor = grid.neighborIndex(column, row, offset);
+
+    if (neighbor >= 0 && isCarved[neighbor] === 1 && heights[cell] > heights[neighbor]) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function smoothedNeighborHeight(heights: Float32Array, size: number, column: number, row: number): number {
+  const above = (row - 1) * size;
+  const center = row * size;
+  const below = (row + 1) * size;
+
+  return (
+    (4 * heights[center + column] +
+      2 *
+        (heights[center + column - 1] +
+          heights[center + column + 1] +
+          heights[above + column] +
+          heights[below + column]) +
+      heights[above + column - 1] +
+      heights[above + column + 1] +
+      heights[below + column - 1] +
+      heights[below + column + 1]) /
+    16
+  );
+}
+
+function smoothCarvedBanks(targets: ChannelTargets): void {
+  const { grid, heights, uncarvedHeights } = targets;
+  const size = grid.cellsPerSide;
+
+  const isCarved = new Uint8Array(grid.cellCount);
+
+  for (let cell = 0; cell < grid.cellCount; cell += 1) {
+    if (isDryLand(targets, cell) && uncarvedHeights[cell] - heights[cell] > CARVED_BANK_THRESHOLD) {
+      isCarved[cell] = 1;
+    }
+  }
+
+  const cells: number[] = [];
+  const ceilings = new Float32Array(grid.cellCount);
+  const floors = new Float32Array(grid.cellCount);
+
+  for (let cell = 0; cell < grid.cellCount; cell += 1) {
+    if (!isDryLand(targets, cell) || grid.isOnEdge(cell)) {
+      continue;
+    }
+
+    if (highestWaterBeside(targets, cell, false) !== Number.NEGATIVE_INFINITY) {
+      continue;
+    }
+
+    if (isCarved[cell] === 0 && !isUphillOfCarved(targets, isCarved, cell)) {
+      continue;
+    }
+
+    const cut = uncarvedHeights[cell] - heights[cell];
+
+    cells.push(cell);
+    ceilings[cell] = uncarvedHeights[cell];
+    floors[cell] = uncarvedHeights[cell] - Math.max(cut, DEEPEST_BANK_LOWERING);
+  }
+
+  if (cells.length === 0) {
+    return;
+  }
+
+  const next = new Float32Array(cells.length);
+
+  for (let pass = 0; pass < BANK_SMOOTHING_PASSES; pass += 1) {
+    for (let index = 0; index < cells.length; index += 1) {
+      const cell = cells[index];
+      const average = smoothedNeighborHeight(heights, size, grid.columnOf(cell), grid.rowOf(cell));
+      const blended = heights[cell] + (average - heights[cell]) * BANK_SMOOTHING_WEIGHT;
+
+      next[index] = clamp(blended, floors[cell], ceilings[cell]);
+    }
+
+    for (let index = 0; index < cells.length; index += 1) {
+      heights[cells[index]] = next[index];
+    }
+  }
+}
+
 export function carveWaterways(
   targets: ChannelTargets,
   rivers: readonly River[],
@@ -583,6 +677,7 @@ export function carveWaterways(
   applySideCuts(targets);
   keepRiversDescending(targets, rivers);
   dropShallowWater(targets.heights, targets.waterSurface, targets.riverStrength);
-  lowerBanks(targets);
   fillPinchedBanks(targets);
+  lowerBanks(targets);
+  smoothCarvedBanks(targets);
 }

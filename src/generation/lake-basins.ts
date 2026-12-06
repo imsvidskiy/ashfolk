@@ -16,8 +16,8 @@ const DRIEST_SITE = 0.15;
 const NEAREST_BOUNDARY = 0.22;
 const SITE_SEPARATION = 900;
 const LAKE_CLEARANCE = 400;
-const SHALLOWEST_DIG = 12;
-const DEEPEST_DIG = 45;
+const SHALLOWEST_DIG = 14;
+const DEEPEST_DIG = 55;
 const CLOSING_MARGIN = 2.2;
 const SHORE_BAND = 150;
 const GENTLE_SHORE_SLOPE = 0.12;
@@ -139,8 +139,8 @@ function chooseSites(heights: Float32Array, basins: DrainageBasins, siting: Lake
 }
 
 function digBasin(heights: Float32Array, grid: WorldGrid, site: LakeSite, random: RandomSource): void {
-  const spread = random.between(110, 170);
-  const depth = clamp(8 + CLOSING_MARGIN * site.riverSlope * spread, SHALLOWEST_DIG, DEEPEST_DIG);
+  const spread = random.between(135, 205);
+  const depth = clamp(10 + CLOSING_MARGIN * site.riverSlope * spread, SHALLOWEST_DIG, DEEPEST_DIG);
 
   const x = grid.cellCenterX(site.cell);
   const z = grid.cellCenterZ(site.cell);

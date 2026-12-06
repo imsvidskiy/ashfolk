@@ -3,6 +3,7 @@ import { clamp, FULL_TURN, hashToUnit, lerp, smoothstep, wrapAngle } from "../sh
 export const NO_WATER = -10_000;
 
 export const POND_SHORE_SLOPE = 0.3;
+const RIVER_CHANNEL_CELLS = 0.75;
 
 export const SPRING_KINDS = ["pond", "cave"] as const;
 
@@ -15,7 +16,7 @@ const POND_LOBES = 2;
 const POND_SPIT_FEATURE = POND_LOBES + 1;
 const POND_SHAPE_FEATURE = POND_LOBES + 2;
 const POND_LOBE = { least: -0.1, most: 0.32, narrowest: 0.25, widest: 0.6 } as const;
-const POND_SPIT = { chance: 0.5, deepest: 0.42, least: 0.22, narrowest: 0.16, widest: 0.28 } as const;
+const POND_SPIT = { chance: 0.5, deepest: 0.34, least: 0.18, narrowest: 0.24, widest: 0.38 } as const;
 
 const POND_RIPPLES = [
   { most: 0.045, order: 3 },
@@ -121,12 +122,6 @@ export interface WaterFeatures {
   rivers: River[];
   springs: Spring[];
   waterfalls: Waterfall[];
-}
-
-export type MirroredWater = Omit<WaterFeatures, "rivers">;
-
-export function mirroredWater({ lakes, springs, waterfalls }: WaterFeatures): MirroredWater {
-  return { lakes, springs, waterfalls };
 }
 
 function featureDraw(spring: Spring, feature: number, index: number): number {
@@ -275,6 +270,10 @@ export function hasWater(waterSurface: number, ground: number): boolean {
 
 export function riverWidthOfStrength(strength: number): number {
   return clamp(NARROWEST_RIVER + RIVER_WIDTH_PER_STRENGTH * strength, NARROWEST_RIVER, WIDEST_RIVER);
+}
+
+export function riverChannelHalfWidth(width: number, cellSize: number): number {
+  return Math.max(width / 2, cellSize * RIVER_CHANNEL_CELLS);
 }
 
 export function riverCodeOfStrength(strength: number): number {
