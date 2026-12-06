@@ -105,6 +105,14 @@ export const SCENES: readonly Scene[] = [
     query: "seed=7&shape=round&quality=high&paused=1&hours=11&camera=-2308.7,-135,180,0.7,2.84",
   },
   {
+    name: "steep-river-slope",
+    query: "seed=7&shape=round&quality=high&paused=1&hours=11&camera=-2416,-1244,120,0.85,0",
+  },
+  {
+    name: "hairpin-river-bend",
+    query: "seed=7&shape=round&quality=high&paused=1&hours=11&camera=-2244,-1827,100,0.9,0",
+  },
+  {
     name: "narrow-river-footbridge",
     query: "seed=7&shape=round&quality=high&paused=1&hours=11&camera=-435.2,1725.2,65,0.64,0.39",
   },

@@ -1,4 +1,5 @@
 import {
+  abs,
   attribute,
   cameraPosition,
   clamp,
@@ -30,6 +31,7 @@ import {
 } from "three/tsl";
 import { Color, MeshPhysicalNodeMaterial, type MeshStandardNodeMaterial, type Node } from "three/webgpu";
 import { PRESENT_LEVEL } from "../../world/shore-depth.ts";
+import { POND_SHORE_SLOPE } from "../../world/water.ts";
 import type { WorldGrid } from "../../world/world-grid.ts";
 import { mapCoordinatesNode, sampleCellsNode } from "../terrain/height-sampling.ts";
 import type { TerrainTextures } from "../terrain/terrain-textures.ts";
@@ -37,6 +39,7 @@ import { rippleAt } from "./current-ripples.ts";
 import { rainDimples } from "./rain-dimples.ts";
 import { BANK_STEP } from "./shore-field.ts";
 import { shoreSwash } from "./shore-swash.ts";
+import { CONTOUR_RANGE, EDGE_CLEARANCE } from "./water-contours.ts";
 
 const HIDDEN_DEPTH = 40;
 const SHORE_FADE = 0.2;
@@ -60,9 +63,18 @@ const RAIN_SKY_DAMPING = 0.35;
 const RAIN_SUN_DAMPING = 0.88;
 const OUTLET_FLOW = 0.02;
 const CAVE_DARKNESS = 0.85;
+const LAKE_SHARE_EDGE = 0.02;
+const LAKE_MOUTH_FILLET = 0.35;
+const MAX_CENTER_LIFT = 1.6;
 const NO_LOWER_WATER = 1e6;
 const BESIDE_OFFSETS = [vec2(1, 0), vec2(-1, 0), vec2(0, 1), vec2(0, -1)];
 const DIAGONAL_OFFSETS = [vec2(1, 1), vec2(-1, -1), vec2(1, -1), vec2(-1, 1)];
+
+function smoothMaxNode(first: Node<"float">, second: Node<"float">, radius: number): Node<"float"> {
+  const overlap = max(float(radius).sub(abs(first.sub(second))), float(0)).div(radius);
+
+  return max(first, second).add(overlap.mul(overlap).mul(radius * 0.25));
+}
 
 function waterPlacement(textures: TerrainTextures, grid: WorldGrid): Node<"vec4"> {
   const last = grid.cellsPerSide - 1;
@@ -99,6 +111,7 @@ function waterPlacement(textures: TerrainTextures, grid: WorldGrid): Node<"vec4"
     const own = textureLoad(textures.water, ownCell).x;
     const ground = textureLoad(textures.height, ownCell).x;
     const shore = textureLoad(textures.shore, ownCell);
+    const shaped = textureLoad(textures.waterContours.surface, ownCell).x;
 
     const isCoarse = step.greaterThan(1.5);
     const isCoarseShore = isCoarse.and(shore.w.lessThanEqual(step.add(COARSE_REACH_MARGIN)));
@@ -110,6 +123,9 @@ function waterPlacement(textures: TerrainTextures, grid: WorldGrid): Node<"vec4"
     })
       .ElseIf(isCoarseShore, () => {
         level.assign(coarseGround);
+      })
+      .ElseIf(shaped.greaterThan(PRESENT_LEVEL), () => {
+        level.assign(shaped);
       })
       .Else(() => {
         const beside = bankAround(vertex, BESIDE_OFFSETS);
@@ -142,6 +158,15 @@ function waterPlacement(textures: TerrainTextures, grid: WorldGrid): Node<"vec4"
           .add(levelAndDepthAt(diagonal))
           .mul(0.25)
       );
+
+      const centerWorld = point.add(0.5).mul(cellSize).sub(halfSize);
+      const isInsideContour = step.lessThanEqual(1.5).and(textures.waterContours.reachAt(centerWorld).greaterThan(0));
+
+      If(isInsideContour.and(levelAndDepth.y.lessThan(EDGE_CLEARANCE)), () => {
+        const lift = min(float(EDGE_CLEARANCE).sub(levelAndDepth.y), float(MAX_CENTER_LIFT));
+
+        levelAndDepth.assign(vec2(levelAndDepth.x.add(lift), levelAndDepth.y.add(lift)));
+      });
     }).Else(() => {
       levelAndDepth.assign(levelAndDepthAt(cell));
     });
@@ -174,9 +199,17 @@ export function createWaterMaterial(
   const outlet = textures.caveOutlets.outletAt(positionWorld.xz);
   const flow = mix(shore.yz, outlet.direction.mul(max(length(shore.yz), OUTLET_FLOW)), outlet.share);
   const ice = smoothstep(THIN_ICE, SOLID_ICE, texture(textures.surface, mapCoordinates).r);
+  const contourReach = textures.waterContours.reachAt(positionWorld.xz);
+  const contourDepth = contourReach.mul(POND_SHORE_SLOPE);
+  const lakeShare = smoothstep(0, LAKE_SHARE_EDGE, textures.waterContours.unshapedAt(positionWorld.xz));
   const bankDepth = select(attribute("patchStep", "float").greaterThan(1), shore.x, varying(placement.w));
-  const contactDepth = mix(bankDepth, outlet.depth, outlet.share);
-  const shoreDepth = mix(shore.x, outlet.depth, outlet.share);
+  const lakeContact = mix(float(-CONTOUR_RANGE), bankDepth, lakeShare);
+  const lakeShade = mix(float(-CONTOUR_RANGE), shore.x, lakeShare);
+  const shapedShade = mix(contourDepth, max(max(shore.x, 0), contourDepth.mul(0.5)), smoothstep(1.5, 6, contourReach));
+  const baseContact = smoothMaxNode(contourDepth, lakeContact, LAKE_MOUTH_FILLET);
+  const baseShore = smoothMaxNode(shapedShade, lakeShade, LAKE_MOUTH_FILLET);
+  const contactDepth = mix(baseContact, outlet.depth, outlet.share);
+  const shoreDepth = mix(baseShore, outlet.depth, outlet.share);
 
   const isWet = contactDepth.greaterThan(0);
   const depth = max(shoreDepth, 0);

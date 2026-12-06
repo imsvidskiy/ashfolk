@@ -6,7 +6,7 @@ import { type HeightRange, type PatchContent, PatchGrid, type PatchPiece } from 
 import type { TerrainTextures } from "../terrain/terrain-textures.ts";
 import { createWaterMaterial, WaterLook } from "./water-material.ts";
 
-const NEIGHBOR_MARGIN = 1;
+const NEIGHBOR_MARGIN = 2;
 const WAVE_ALLOWANCE = 4;
 const PIECE_CELLS = 16;
 

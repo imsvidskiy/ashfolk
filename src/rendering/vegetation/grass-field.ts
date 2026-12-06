@@ -191,7 +191,9 @@ function createGrassMaterial(options: GrassFieldOptions, uniforms: GrassUniforms
   }
 
   const nearestWater = max(max(waterAt(0, 0), waterAt(1, 0)), max(waterAt(0, 1), waterAt(1, 1)));
-  const isDry = nearestWater.lessThan(height.add(DRY_MARGIN));
+  const isDry = nearestWater
+    .lessThan(height.add(DRY_MARGIN))
+    .and(textures.waterContours.reachAt(root).lessThanEqual(0));
   const isOnIsland = textures.outline.insideNode(root);
   const reach = length(root.sub(center)).div(perSide.mul(spacing).mul(0.5));
 
