@@ -1,7 +1,7 @@
 import { distanceSquared, FULL_TURN } from "../../shared/math.ts";
 import type { RandomSource } from "../../shared/random.ts";
 import { NO_PLANT } from "../../world/vegetation-store.ts";
-import { ORTHOGONAL_STEPS } from "../../world/world-grid.ts";
+import { ORTHOGONAL_OFFSETS } from "../../world/world-grid.ts";
 import type { Waypoint } from "../agents/navigation.ts";
 import type { WorldState } from "../world/world-state.ts";
 
@@ -121,14 +121,13 @@ function shoreSpotAt(world: WorldState, x: number, z: number): ShoreSpot | null 
   const cellColumn = grid.columnOf(cell);
   const cellRow = grid.rowOf(cell);
 
-  for (const [columnStep, rowStep] of ORTHOGONAL_STEPS) {
-    const column = cellColumn + columnStep;
-    const row = cellRow + rowStep;
+  for (const offset of ORTHOGONAL_OFFSETS) {
+    const neighbor = grid.neighborIndex(cellColumn, cellRow, offset);
 
-    if (isFishingWater(world, column, row)) {
+    if (neighbor >= 0 && world.isWater(neighbor) && world.waterDepth(neighbor) > FISHING_DEPTH) {
       return {
-        waterX: grid.centerX(column),
-        waterZ: grid.centerZ(row),
+        waterX: grid.cellCenterX(neighbor),
+        waterZ: grid.cellCenterZ(neighbor),
         x: grid.cellCenterX(cell),
         z: grid.cellCenterZ(cell),
       };
@@ -136,14 +135,4 @@ function shoreSpotAt(world: WorldState, x: number, z: number): ShoreSpot | null 
   }
 
   return null;
-}
-
-function isFishingWater(world: WorldState, column: number, row: number): boolean {
-  if (!world.grid.contains(column, row)) {
-    return false;
-  }
-
-  const cell = world.grid.index(column, row);
-
-  return world.isWater(cell) && world.waterDepth(cell) > FISHING_DEPTH;
 }

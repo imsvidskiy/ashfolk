@@ -4,19 +4,11 @@ import { CROP_KINDS, CROPS } from "../content/crops.ts";
 import { depositCode } from "../content/deposits.ts";
 import { currentEra, ERA_COUNT, nextEra } from "../content/eras.ts";
 import { toByte } from "../shared/color.ts";
-import {
-  ANIMAL_STRIDE,
-  AnimalField,
-  GROUND_CHANNELS,
-  GroundChannel,
-  PERSON_STRIDE,
-  PersonField,
-  SURFACE_CHANNELS,
-  SurfaceChannel,
-} from "../world/agent-buffers.ts";
+import { ANIMAL_STRIDE, AnimalField, PERSON_STRIDE, PersonField } from "../world/agent-buffers.ts";
 import { animalPoseCode, carriedItemCode, personPoseCode } from "../world/agent-poses.ts";
 import type { CellRegion, RowRun } from "../world/change-tracking.ts";
 import { gearCode, NO_WEAPON_CODE, weaponCode } from "../world/gear.ts";
+import { GROUND_CHANNELS, GroundChannel, SURFACE_CHANNELS, SurfaceChannel } from "../world/terrain-data.ts";
 import type { Animal } from "./fauna/fauna.ts";
 import type {
   BuildingCount,

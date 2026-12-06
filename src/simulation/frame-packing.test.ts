@@ -4,9 +4,10 @@ import { Ground } from "../content/grounds.ts";
 import { tribeIdentity } from "../content/names.ts";
 import { TOOL_MATERIALS, WEAPON_KINDS } from "../content/weapons.ts";
 import { createRandom } from "../shared/random.ts";
-import { AnimalField, GROUND_CHANNELS, PersonField, SURFACE_CHANNELS } from "../world/agent-buffers.ts";
+import { AnimalField, PersonField } from "../world/agent-buffers.ts";
 import { ANIMAL_POSES, CARRIED_ITEMS, PERSON_POSES } from "../world/agent-poses.ts";
 import { NO_WEAPON_CODE } from "../world/gear.ts";
+import { GROUND_CHANNELS, SURFACE_CHANNELS } from "../world/terrain-data.ts";
 import { createMover } from "./agents/movement.ts";
 import type { Animal } from "./fauna/fauna.ts";
 import {

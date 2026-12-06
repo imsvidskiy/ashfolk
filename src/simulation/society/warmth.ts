@@ -3,7 +3,7 @@ import { type Building, isComplete } from "./buildings.ts";
 import { walkSpeed } from "./person.ts";
 import type { PersonTick } from "./society-context.ts";
 import { knows, type Tribe } from "./tribe.ts";
-import { completedBuilding, tribeBuildings } from "./tribe-places.ts";
+import { completedBuilding, forEachTribeBuilding } from "./tribe-places.ts";
 
 const COMFORTABLE_TEMPERATURE = 9;
 const WET_COLD_FACTOR = 1.4;
@@ -93,15 +93,20 @@ export function nearestWarmPlace(tick: PersonTick): WarmPlace | null {
   let nearest: WarmPlace | null = null;
   let nearestDistance = Number.POSITIVE_INFINITY;
 
-  for (const building of tribeBuildings(tick.tribe, tick.context.buildings)) {
+  forEachTribeBuilding(tick.tribe, tick.context.buildings, (building) => {
     const reach = warmReach(building);
+
+    if (reach <= 0) {
+      return;
+    }
+
     const distance = distanceTo(tick, building);
 
-    if (reach > 0 && distance < nearestDistance) {
+    if (distance < nearestDistance) {
       nearest = { building, reach, seat: warmSeat(building) };
       nearestDistance = distance;
     }
-  }
+  });
 
   return nearest;
 }
@@ -123,7 +128,13 @@ function isSleepingAtHome(tick: PersonTick, isAsleep: boolean): boolean {
 function isWarmedBy(tick: PersonTick, id: number | null): boolean {
   const building = tick.context.buildings.find(id);
 
-  return building !== null && distanceTo(tick, building) < warmReach(building);
+  if (building === null) {
+    return false;
+  }
+
+  const reach = warmReach(building);
+
+  return reach > 0 && distanceTo(tick, building) < reach;
 }
 
 function isWarmedByAny(tick: PersonTick, ids: readonly number[]): boolean {
@@ -141,12 +152,11 @@ export function isSheltered(tick: PersonTick, isAsleep: boolean): boolean {
     return true;
   }
 
-  const { campfireId, shelterIds, storehouseId, structureIds, totemId } = tick.tribe.buildings;
+  const { campfireId, shelterIds, storehouseId, structureIds } = tick.tribe.buildings;
 
   return (
     isWarmedBy(tick, campfireId) ||
     isWarmedBy(tick, storehouseId) ||
-    isWarmedBy(tick, totemId) ||
     isWarmedByAny(tick, shelterIds) ||
     isWarmedByAny(tick, structureIds)
   );

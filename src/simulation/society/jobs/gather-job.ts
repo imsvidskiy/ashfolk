@@ -67,14 +67,22 @@ export function findBerries(tick: PersonTick): ForageJob | null {
   return new ForageJob(tick, bush, "gather");
 }
 
-export function findFruit(tick: PersonTick): ForageJob | null {
-  const tree = ripestFruitTree(tick.tribe, tick.context.world);
-
-  if (tree === null || !canWorkAtPlant(tick, tree, GATHERING_REACH)) {
+export function pickFruitFrom(tick: PersonTick, tree: number): ForageJob | null {
+  if (!canWorkAtPlant(tick, tree, GATHERING_REACH)) {
     return null;
   }
 
   return new ForageJob(tick, tree, "pick");
+}
+
+export function findFruit(tick: PersonTick): ForageJob | null {
+  const tree = ripestFruitTree(tick.tribe, tick.context.world);
+
+  if (tree === null) {
+    return null;
+  }
+
+  return pickFruitFrom(tick, tree);
 }
 
 class ForageJob implements Job {

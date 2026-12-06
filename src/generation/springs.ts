@@ -1,16 +1,18 @@
-import { clamp, hashToUnit, lerp, smoothstep } from "../shared/math.ts";
+import { clamp, hashToUnit, lerp, saturate, smoothstep } from "../shared/math.ts";
 import { sampleHeight } from "../world/terrain-sampling.ts";
 import {
   pondEdgeReach,
   pondOutlineExtent,
   pondOutlineRadius,
+  pondShoreReach,
   type River,
   type RiverPoint,
   type Spring,
 } from "../world/water.ts";
 import type { WorldGrid } from "../world/world-grid.ts";
 import { isNearLake } from "./drainage.ts";
-import { pondCut, pondFits, pondShoreReach } from "./ponds.ts";
+import { pondCut, pondFits } from "./ponds.ts";
+import { riverStrengthFor } from "./river-chains.ts";
 import { interpolatePoint } from "./river-paths.ts";
 import { SOURCE_REACH } from "./river-spacing.ts";
 
@@ -150,7 +152,7 @@ function pondRadius(site: SpringSite, threshold: number): number {
   const flow = mouth === undefined ? site.head.flow : mouth.flow;
 
   const drawn = SMALLEST_DRAWN_POND + POND_SIZE_SPAN * site.sizing ** POND_SIZE_SKEW;
-  const flowShare = clamp(Math.log2(Math.max(1, flow / threshold)) / POND_FLOW_DOUBLINGS, 0, 1);
+  const flowShare = saturate(riverStrengthFor(flow, threshold) / POND_FLOW_DOUBLINGS);
   const flatness = 1 - smoothstep(POND_FLAT_SLOPE.flat, POND_FLAT_SLOPE.steep, site.slope);
   const scale = lerp(POND_FLOW_SCALE.least, POND_FLOW_SCALE.most, flowShare) * lerp(1, POND_FLAT_BONUS, flatness);
 
@@ -224,9 +226,15 @@ function turnsBackIntoPond(pond: Spring, river: River): boolean {
     return false;
   }
 
-  return river.points.slice(leaving).some((point) => {
-    return pondEdgeReach(pond, point.x, point.z) > -point.width / 2;
-  });
+  for (let index = leaving; index < river.points.length; index += 1) {
+    const point = river.points[index];
+
+    if (pondEdgeReach(pond, point.x, point.z) > -point.width / 2) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 function crowdsSpring(pond: Spring, spring: Spring): boolean {

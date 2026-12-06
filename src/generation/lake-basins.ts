@@ -1,4 +1,4 @@
-import { clamp, lerp, smoothstep } from "../shared/math.ts";
+import { clamp, gaussian, lerp, smoothstep } from "../shared/math.ts";
 import { MinHeap } from "../shared/min-heap.ts";
 import { type RandomSource, shuffle } from "../shared/random.ts";
 import { isOnIsland } from "../world/coast.ts";
@@ -93,7 +93,10 @@ function feedingCells(basins: DrainageBasins, siting: LakeSiting): number[] {
   const lakeFeed = DEFAULT_HYDROLOGY.lakeMinimumCatchmentArea / (grid.cellSize * grid.cellSize);
   const candidates: number[] = [];
 
-  for (const [cell, flow] of basins.network.accumulation.entries()) {
+  const { accumulation } = basins.network;
+
+  for (let cell = 0; cell < accumulation.length; cell += 1) {
+    const flow = accumulation[cell];
     const isFedRiver = flow >= SMALLEST_FEED * lakeFeed && flow <= LARGEST_FEED * lakeFeed;
 
     if (isFedRiver && basins.lakeIds[cell] === NO_CELL && siting.dryness[cell] < DRIEST_SITE) {
@@ -146,9 +149,7 @@ function digBasin(heights: Float32Array, grid: WorldGrid, site: LakeSite, random
   const z = grid.cellCenterZ(site.cell);
 
   for (const cell of grid.cellsInRadius(x, z, spread * 3)) {
-    const distanceSquared = (grid.cellCenterX(cell) - x) ** 2 + (grid.cellCenterZ(cell) - z) ** 2;
-
-    heights[cell] -= depth * Math.exp(-distanceSquared / (2 * spread * spread));
+    heights[cell] -= depth * gaussian(grid.cellCenterX(cell), grid.cellCenterZ(cell), x, z, spread);
   }
 }
 
@@ -286,11 +287,7 @@ function measureRimFloors(grid: WorldGrid, basins: DrainageBasins, ceilings: Flo
 
 function smoothCuts(grid: WorldGrid, heights: Float32Array, uneased: Float32Array, distances: Float32Array): void {
   const radius = Math.max(1, Math.round(SMOOTHING_RADIUS / grid.cellSize));
-  let smooth: Float32Array = heights;
-
-  for (let pass = 0; pass < SMOOTHING_PASSES; pass += 1) {
-    smooth = boxBlur(grid, smooth, radius);
-  }
+  const smooth = boxBlur(grid, heights, radius, SMOOTHING_PASSES);
 
   for (let cell = 0; cell < grid.cellCount; cell += 1) {
     const cut = uneased[cell] - heights[cell];
@@ -313,6 +310,10 @@ export function easeLakeShores(
   coastDistance: Float32Array,
   basins: DrainageBasins
 ): void {
+  if (basins.lakes.length === 0) {
+    return;
+  }
+
   const { ceilings, distances } = measureShoreCut(heights, grid, basins);
   const floors = measureRimFloors(grid, basins, ceilings);
 
@@ -343,9 +344,11 @@ export function fillSinks(
 ): DrainageBasins {
   const basins = analyzeDrainage(heights, grid, dryness, coastDistance);
 
-  for (const [cell, level] of basins.network.filled.entries()) {
+  const { filled } = basins.network;
+
+  for (let cell = 0; cell < filled.length; cell += 1) {
     if (basins.lakeIds[cell] === NO_CELL) {
-      heights[cell] = Math.max(heights[cell], level);
+      heights[cell] = Math.max(heights[cell], filled[cell]);
     }
   }
 

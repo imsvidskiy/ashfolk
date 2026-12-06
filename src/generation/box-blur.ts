@@ -1,6 +1,6 @@
 import type { WorldGrid } from "../world/world-grid.ts";
 
-export function boxBlurArray(values: Float32Array, size: number, radius: number): Float32Array {
+export function boxBlurArray(values: Float32Array, size: number, radius: number, passes = 1): Float32Array {
   const across = new Float32Array(values.length);
   const result = new Float32Array(values.length);
 
@@ -31,17 +31,21 @@ export function boxBlurArray(values: Float32Array, size: number, radius: number)
     }
   }
 
-  for (let row = 0; row < size; row += 1) {
-    blurLine(values, across, row * size, 1);
-  }
+  for (let pass = 0; pass < passes; pass += 1) {
+    const source = pass === 0 ? values : result;
 
-  for (let column = 0; column < size; column += 1) {
-    blurLine(across, result, column, size);
+    for (let row = 0; row < size; row += 1) {
+      blurLine(source, across, row * size, 1);
+    }
+
+    for (let column = 0; column < size; column += 1) {
+      blurLine(across, result, column, size);
+    }
   }
 
   return result;
 }
 
-export function boxBlur(grid: WorldGrid, values: Float32Array, radius: number): Float32Array {
-  return boxBlurArray(values, grid.cellsPerSide, radius);
+export function boxBlur(grid: WorldGrid, values: Float32Array, radius: number, passes = 1): Float32Array {
+  return boxBlurArray(values, grid.cellsPerSide, radius, passes);
 }

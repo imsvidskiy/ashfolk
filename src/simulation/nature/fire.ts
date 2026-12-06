@@ -60,7 +60,11 @@ export class FireSystem {
   #downwindColumn = 0;
   #downwindRow = 0;
   #downwindWeight = 0;
+  #isWindDirty = false;
+  #windInfluence = 0;
   #windStrength = 0;
+  #windX = 0;
+  #windZ = 0;
 
   constructor(world: WorldState) {
     this.#world = world;
@@ -91,23 +95,11 @@ export class FireSystem {
   }
 
   setWind(windX: number, windZ: number, windSpeed: number, rules: WorldRules): void {
-    const strength = Math.min(MAXIMUM_WIND_STRENGTH, windSpeed / FULL_WIND_SPEED);
-    const influence = rules.fire.windInfluence;
-
-    for (let index = 0; index < NEIGHBOR_OFFSETS.length; index += 1) {
-      const offset = NEIGHBOR_OFFSETS[index];
-      const alignment = (offset.column * windX + offset.row * windZ) / offset.distance;
-      const diagonalDamping = offset.distance > 1 ? DIAGONAL_WIND_DAMPING : 1;
-
-      const push = Math.exp(strength * 1.6 * influence * alignment);
-
-      this.#windFactors[index] = (push * diagonalDamping) / (1 + 0.3 * strength);
-    }
-
-    this.#downwindColumn = Math.round(windX * DOWNWIND_CELLS);
-    this.#downwindRow = Math.round(windZ * DOWNWIND_CELLS);
-    this.#downwindWeight = DOWNWIND_WEIGHT * strength * influence;
-    this.#windStrength = strength;
+    this.#windStrength = Math.min(MAXIMUM_WIND_STRENGTH, windSpeed / FULL_WIND_SPEED);
+    this.#windX = windX;
+    this.#windZ = windZ;
+    this.#windInfluence = rules.fire.windInfluence;
+    this.#isWindDirty = true;
   }
 
   ignite(cell: number, intensity: number): boolean {
@@ -154,6 +146,14 @@ export class FireSystem {
   }
 
   update(seconds: number, conditions: FireConditions, rules: WorldRules, random: RandomSource): number[] {
+    if (this.#burning.size === 0 && this.#heated.size === 0) {
+      return [];
+    }
+
+    if (this.#burning.size > 0 && this.#isWindDirty) {
+      this.#refreshWind();
+    }
+
     const tick: FireTick = {
       burnMultiplier: (0.75 + 0.5 * conditions.drought) / rules.fire.burnDuration,
       conditions,
@@ -172,6 +172,25 @@ export class FireSystem {
     });
 
     return tick.emberCells;
+  }
+
+  #refreshWind(): void {
+    const strength = this.#windStrength;
+    const influence = this.#windInfluence;
+
+    for (let index = 0; index < NEIGHBOR_OFFSETS.length; index += 1) {
+      const offset = NEIGHBOR_OFFSETS[index];
+      const alignment = (offset.column * this.#windX + offset.row * this.#windZ) / offset.distance;
+      const diagonalDamping = offset.distance > 1 ? DIAGONAL_WIND_DAMPING : 1;
+      const push = Math.exp(strength * 1.6 * influence * alignment);
+
+      this.#windFactors[index] = (push * diagonalDamping) / (1 + 0.3 * strength);
+    }
+
+    this.#downwindColumn = Math.round(this.#windX * DOWNWIND_CELLS);
+    this.#downwindRow = Math.round(this.#windZ * DOWNWIND_CELLS);
+    this.#downwindWeight = DOWNWIND_WEIGHT * strength * influence;
+    this.#isWindDirty = false;
   }
 
   #canBurn(cell: number): boolean {
@@ -295,16 +314,9 @@ export class FireSystem {
 
     for (let index = 0; index < NEIGHBOR_OFFSETS.length; index += 1) {
       const offset = NEIGHBOR_OFFSETS[index];
-      const neighborColumn = column + offset.column;
-      const neighborRow = row + offset.row;
+      const neighbor = grid.neighborIndex(column, row, offset);
 
-      if (!grid.contains(neighborColumn, neighborRow)) {
-        continue;
-      }
-
-      const neighbor = grid.index(neighborColumn, neighborRow);
-
-      if (fields.fire[neighbor] > 0) {
+      if (neighbor < 0 || fields.fire[neighbor] > 0) {
         continue;
       }
 

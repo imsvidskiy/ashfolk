@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useEngine } from "../../app/use-engine.ts";
 import { TextButton } from "../../design/buttons.tsx";
 import { Island } from "../../design/island.tsx";
@@ -46,9 +46,7 @@ function useInterfaceKey(): void {
   }, [engine]);
 }
 
-function usePutToolsDownOnTouch(): void {
-  const { isInterfaceHidden } = useFilming();
-
+function usePutToolsDownOnTouch(isInterfaceHidden: boolean): void {
   useEffect(() => {
     if (!isInterfaceHidden) {
       return;
@@ -74,8 +72,7 @@ function usePutToolsDownOnTouch(): void {
   }, [isInterfaceHidden]);
 }
 
-function useIsHintShown(): boolean {
-  const { isInterfaceHidden } = useFilming();
+function useIsHintShown(isInterfaceHidden: boolean): boolean {
   const isSettingsOpen = useInterfaceStore((state) => {
     return state.isSettingsOpen;
   });
@@ -135,15 +132,11 @@ function useIsHintShown(): boolean {
   return isHintShown;
 }
 
-function useShowInterface(filming: Filming) {
-  return () => {
-    filming.set({ isInterfaceHidden: false });
-  };
-}
-
 function HintContent({ filming }: { readonly filming: Filming }) {
   const isTouch = useIsTouch();
-  const handleShow = useShowInterface(filming);
+  const handleShow = useCallback(() => {
+    filming.set({ isInterfaceHidden: false });
+  }, [filming]);
 
   return (
     <Island className="pointer-events-auto flex items-center gap-2 py-1.5 pr-1.5 pl-4 text-sm">
@@ -157,11 +150,13 @@ function HintContent({ filming }: { readonly filming: Filming }) {
 }
 
 export function FilmingHint() {
+  const { isInterfaceHidden } = useFilming();
+
   useInterfaceKey();
-  usePutToolsDownOnTouch();
+  usePutToolsDownOnTouch(isInterfaceHidden);
 
   const engine = useEngine();
-  const isHintShown = useIsHintShown();
+  const isHintShown = useIsHintShown(isInterfaceHidden);
 
   if (engine === null || !isHintShown) {
     return null;

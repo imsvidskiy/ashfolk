@@ -45,21 +45,23 @@ function isLand(planner: DepositPlanner, cell: number): boolean {
 }
 
 function hillHeight(planner: DepositPlanner): number {
-  const heights: number[] = [];
+  const heights = new Float32Array(planner.grid.cellCount);
+  let count = 0;
 
   for (let cell = 0; cell < planner.grid.cellCount; cell += 1) {
     if (isLand(planner, cell)) {
-      heights.push(planner.terrain.height[cell]);
+      heights[count] = planner.terrain.height[cell];
+      count += 1;
     }
   }
 
-  const sorted = Float32Array.from(heights).sort();
-
-  if (sorted.length === 0) {
+  if (count === 0) {
     return Number.POSITIVE_INFINITY;
   }
 
-  return sorted[Math.floor(sorted.length * HILL_SHARE)];
+  const sorted = heights.subarray(0, count).sort();
+
+  return sorted[Math.floor(count * HILL_SHARE)];
 }
 
 function isVeinGround(planner: DepositPlanner, cell: number): boolean {
@@ -89,7 +91,7 @@ function isNearWater(planner: DepositPlanner, cell: number): boolean {
 
   const reach = grid.cellSize * CLAY_WATER_REACH;
 
-  return grid.cellsInRadius(grid.cellCenterX(cell), grid.cellCenterZ(cell), reach).some((other) => {
+  return grid.someCellInRadius(grid.cellCenterX(cell), grid.cellCenterZ(cell), reach, (other) => {
     return isWaterCell(terrain, other);
   });
 }

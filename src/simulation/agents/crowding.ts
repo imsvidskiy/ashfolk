@@ -47,9 +47,19 @@ export function keepApart(movers: readonly Mover[], world: WorldState, seconds: 
     }
   }
 
-  const pushes = movers.filter(mayBePushed).map((mover) => {
-    return pushAway(mover, crowd, world);
-  });
+  const pushes: Push[] = [];
+
+  for (const mover of movers) {
+    if (!mayBePushed(mover)) {
+      continue;
+    }
+
+    const push = pushAway(mover, crowd, world);
+
+    if (push.x !== 0 || push.z !== 0) {
+      pushes.push(push);
+    }
+  }
 
   for (const push of pushes) {
     nudge(push, world, seconds);

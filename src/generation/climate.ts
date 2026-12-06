@@ -3,9 +3,9 @@ import { Ground, type GroundIndex } from "../content/grounds.ts";
 import { lerp, saturate, smoothstep } from "../shared/math.ts";
 import { createNoiseSampler, type NoiseSampler } from "../shared/noise.ts";
 import { createRandom } from "../shared/random.ts";
-import { gradientXAt, gradientZAt, slopeAt } from "../world/footing.ts";
-import { hasWater } from "../world/water.ts";
-import { ORTHOGONAL_STEPS, type WorldGrid } from "../world/world-grid.ts";
+import { gradientXAt, gradientZAt } from "../world/footing.ts";
+import { hasWater, isRiverWater } from "../world/water.ts";
+import { ORTHOGONAL_OFFSETS, type WorldGrid } from "../world/world-grid.ts";
 import type { ClimateProfile } from "./island-layout.ts";
 import { type IslandPoint, islandPointAt } from "./relief.ts";
 import {
@@ -85,6 +85,7 @@ interface CellClimate {
 }
 
 interface Slopes {
+  exact: Float64Array;
   shaded: Float32Array;
   slope: Float32Array;
 }
@@ -220,8 +221,8 @@ function distanceToWater(grid: WorldGrid, waterSurface: Float32Array, heights: F
   let head = 0;
   let tail = 0;
 
-  for (const [cell, surface] of waterSurface.entries()) {
-    if (hasWater(surface, heights[cell])) {
+  for (let cell = 0; cell < waterSurface.length; cell += 1) {
+    if (hasWater(waterSurface[cell], heights[cell])) {
       distances[cell] = 0;
       queue[tail] = cell;
       tail += 1;
@@ -241,14 +242,10 @@ function distanceToWater(grid: WorldGrid, waterSurface: Float32Array, heights: F
     const column = grid.columnOf(cell);
     const row = grid.rowOf(cell);
 
-    for (const [columnOffset, rowOffset] of ORTHOGONAL_STEPS) {
-      if (!grid.contains(column + columnOffset, row + rowOffset)) {
-        continue;
-      }
+    for (const offset of ORTHOGONAL_OFFSETS) {
+      const neighbor = grid.neighborIndex(column, row, offset);
 
-      const neighbor = grid.index(column + columnOffset, row + rowOffset);
-
-      if (distances[neighbor] > next) {
+      if (neighbor >= 0 && distances[neighbor] > next) {
         distances[neighbor] = next;
         queue[tail] = neighbor;
         tail += 1;
@@ -275,14 +272,23 @@ function shadedFacing(
   return (uphillTowardWarmth / slope) * Math.min(1, slope * 3);
 }
 
-function measureSlopes(profile: ClimateProfile, grid: WorldGrid, heights: Float32Array, slopes: Float64Array): Slopes {
+function measureSlopes(profile: ClimateProfile, grid: WorldGrid, heights: Float32Array): Slopes {
   const warmth = Math.hypot(profile.warmthX, profile.warmthZ);
+  const exact = new Float64Array(grid.cellCount);
+  const slope = new Float32Array(grid.cellCount);
+  const shaded = new Float32Array(grid.cellCount);
 
-  const shaded = slopes.map((slope, cell) => {
-    return shadedFacing(profile, warmth, gradientXAt(heights, grid, cell), gradientZAt(heights, grid, cell), slope);
-  });
+  for (let cell = 0; cell < grid.cellCount; cell += 1) {
+    const gradientX = gradientXAt(heights, grid, cell);
+    const gradientZ = gradientZAt(heights, grid, cell);
+    const cellSlope = Math.hypot(gradientX, gradientZ);
 
-  return { shaded: Float32Array.from(shaded), slope: Float32Array.from(slopes) };
+    exact[cell] = cellSlope;
+    slope[cell] = cellSlope;
+    shaded[cell] = shadedFacing(profile, warmth, gradientX, gradientZ, cellSlope);
+  }
+
+  return { exact, shaded, slope };
 }
 
 function riverBankWidth(strength: number): number {
@@ -324,8 +330,8 @@ function findRiverBanks(inputs: WetlandInputs, slopes: Float32Array): Uint8Array
 
   const banks = new Uint8Array(heights.length);
 
-  for (const [cell, strength] of riverStrength.entries()) {
-    if (strength > 0 && hasWater(waterSurface[cell], heights[cell])) {
+  for (let cell = 0; cell < riverStrength.length; cell += 1) {
+    if (isRiverWater(waterSurface[cell], heights[cell], riverStrength[cell])) {
       markRiverBank(inputs, slopes, banks, cell);
     }
   }
@@ -431,12 +437,9 @@ export function buildClimate(
 
   const noise = createNoiseSampler(createRandom(inputs.seed * 13 + 5));
   const waterDistance = distanceToWater(grid, waterSurface, heights);
-  const exactSlopes = Float64Array.from({ length: grid.cellCount }, (_, cell) => {
-    return slopeAt(heights, grid, cell);
-  });
-  const slopes = measureSlopes(profile, grid, heights, exactSlopes);
+  const slopes = measureSlopes(profile, grid, heights);
   const riverBanks = findRiverBanks(inputs, slopes.slope);
-  const wetness = measureWetness(inputs, exactSlopes);
+  const wetness = measureWetness(inputs, slopes.exact);
   const fields: ClimateFields = { inputs, noise, profile, riverBanks, rockStrength, slopes, waterDistance, wetness };
   const drained = new Uint8Array(grid.cellCount);
   const drainedGround = new Uint8Array(grid.cellCount);

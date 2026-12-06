@@ -1,5 +1,5 @@
 import { BUILDINGS, type BuildingKind, isEnclosure } from "../../content/buildings.ts";
-import { pondShoreReach } from "../../generation/ponds.ts";
+import { pondShoreReach } from "../../world/water.ts";
 import { NEIGHBOR_OFFSETS, type WorldGrid } from "../../world/world-grid.ts";
 import type { Waypoint } from "../agents/navigation.ts";
 import { levelGround } from "../world/terrain-editing.ts";
@@ -69,16 +69,9 @@ function lowestAround(world: WorldState, cells: readonly number[]): number {
     const cellRow = grid.rowOf(cell);
 
     for (const offset of NEIGHBOR_OFFSETS) {
-      const column = cellColumn + offset.column;
-      const row = cellRow + offset.row;
+      const neighbor = grid.neighborIndex(cellColumn, cellRow, offset);
 
-      if (!grid.contains(column, row)) {
-        continue;
-      }
-
-      const neighbor = grid.index(column, row);
-
-      if (!inside.has(neighbor)) {
+      if (neighbor >= 0 && !inside.has(neighbor)) {
         lowest = Math.min(lowest, world.terrain.height[neighbor]);
       }
     }

@@ -1,12 +1,5 @@
 import type { CellRegion } from "./change-tracking.ts";
 
-export const ORTHOGONAL_STEPS: readonly (readonly [number, number])[] = [
-  [1, 0],
-  [-1, 0],
-  [0, 1],
-  [0, -1],
-];
-
 const SQUARE_METERS_PER_SQUARE_KILOMETER = 1_000_000;
 
 export interface GridDimensions {
@@ -22,11 +15,15 @@ interface NeighborOffset {
   row: number;
 }
 
-export const NEIGHBOR_OFFSETS: readonly NeighborOffset[] = [
+export const ORTHOGONAL_OFFSETS: readonly NeighborOffset[] = [
   { column: 1, distance: 1, row: 0 },
   { column: -1, distance: 1, row: 0 },
   { column: 0, distance: 1, row: 1 },
   { column: 0, distance: 1, row: -1 },
+];
+
+export const NEIGHBOR_OFFSETS: readonly NeighborOffset[] = [
+  ...ORTHOGONAL_OFFSETS,
   { column: 1, distance: Math.SQRT2, row: 1 },
   { column: 1, distance: Math.SQRT2, row: -1 },
   { column: -1, distance: Math.SQRT2, row: 1 },
@@ -189,6 +186,25 @@ export class WorldGrid {
     }
 
     return cells;
+  }
+
+  someCellInRadius(x: number, z: number, radius: number, predicate: (cell: number) => boolean): boolean {
+    const bounds = this.circleBounds(x, z, radius);
+    const radiusSquared = radius * radius;
+
+    for (let row = bounds.firstRow; row <= bounds.lastRow; row += 1) {
+      const deltaZ = this.centerZ(row) - z;
+
+      for (let column = bounds.firstColumn; column <= bounds.lastColumn; column += 1) {
+        const deltaX = this.centerX(column) - x;
+
+        if (deltaX * deltaX + deltaZ * deltaZ <= radiusSquared && predicate(this.index(column, row))) {
+          return true;
+        }
+      }
+    }
+
+    return false;
   }
 
   #walk(

@@ -3,14 +3,13 @@ import { Toggle } from "@base-ui/react/toggle";
 import { ToggleGroup } from "@base-ui/react/toggle-group";
 import { Pause } from "lucide-react";
 import type { ChangeEvent } from "react";
-import { useSendCommand } from "../../app/use-engine.ts";
+import { sendCommand } from "../../app/use-engine.ts";
 import { cn } from "../../design/cn.ts";
 import { FOCUS_RING, SEGMENT, SEGMENT_CHOSEN, SEGMENT_TRACK } from "../../design/styles.ts";
 import { SIMULATION_SPEEDS } from "../../simulation/tick.ts";
 import { useWorldStore } from "../world/world-store.ts";
 
 function useTimeControls() {
-  const send = useSendCommand();
   const isPaused = useWorldStore((state) => {
     return state.snapshot?.isPaused === true;
   });
@@ -19,7 +18,7 @@ function useTimeControls() {
   });
 
   function handlePauseToggle(): void {
-    send({ isPaused: !isPaused, type: "setPaused" });
+    sendCommand({ isPaused: !isPaused, type: "setPaused" });
   }
 
   function selectSpeed(selected: string | undefined): void {
@@ -27,10 +26,10 @@ function useTimeControls() {
       return;
     }
 
-    send({ speed: Number(selected), type: "setSpeed" });
+    sendCommand({ speed: Number(selected), type: "setSpeed" });
 
     if (isPaused) {
-      send({ isPaused: false, type: "setPaused" });
+      sendCommand({ isPaused: false, type: "setPaused" });
     }
   }
 

@@ -5,6 +5,7 @@ import {
   pondEdgeReach,
   pondOutlineExtent,
   pondOutlineRadius,
+  pondShoreReach,
   type River,
   type RiverPoint,
   SPRING_KINDS,
@@ -12,7 +13,6 @@ import {
 } from "../world/water.ts";
 import { NEIGHBOR_OFFSETS, WorldGrid } from "../world/world-grid.ts";
 import { NO_CELL } from "./drainage.ts";
-import { pondShoreReach } from "./ponds.ts";
 import { SOURCE_REACH } from "./river-spacing.ts";
 import { placeSprings } from "./springs.ts";
 import { coarseWorld, FULL_SIZE_TIMEOUT, fullSizeWorld } from "./testing/generated-worlds.ts";

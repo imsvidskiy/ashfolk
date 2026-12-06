@@ -1,4 +1,4 @@
-import type { PowerId } from "../content/powers.ts";
+import { type PowerId, parsePowerParameters } from "../content/powers.ts";
 import type { WeatherKind } from "../content/weather.ts";
 import { DEFAULT_WORLD_RULES, readWorldRules, type WorldRules } from "../content/world-rules.ts";
 import type { GenerationOptions, GenerationProgress } from "../generation/generation-options.ts";
@@ -30,7 +30,7 @@ import { type BlackHole, BlackHoleSystem } from "./powers/black-holes.ts";
 import { type FallingBomb, FallingBombs } from "./powers/falling-bombs.ts";
 import { naturalStrikeSite, strikeLightning } from "./powers/lightning.ts";
 import { type PowerOutcome, type PowerServices, type PowerTarget, percent } from "./powers/power-handler.ts";
-import { applyPower, parsePowerParameters } from "./powers/power-registry.ts";
+import { applyPower } from "./powers/power-registry.ts";
 import { type Tornado, TornadoSystem } from "./powers/tornadoes.ts";
 import { type Volcano, VolcanoSystem } from "./powers/volcanoes.ts";
 import { type BuildingIncidentKind, BuildingSystem, type BuildingsSnapshot } from "./society/buildings.ts";
@@ -742,19 +742,33 @@ export class Simulation {
   }
 
   #runTasks(seconds: number): void {
-    const due: ScheduledTask[] = [];
+    if (this.#tasks.length === 0) {
+      return;
+    }
+
+    let due: ScheduledTask[] | null = null;
+    let kept = 0;
 
     for (const task of this.#tasks) {
       task.remainingSeconds -= seconds;
 
       if (task.remainingSeconds <= 0) {
-        due.push(task);
+        if (due === null) {
+          due = [task];
+        } else {
+          due.push(task);
+        }
+      } else {
+        this.#tasks[kept] = task;
+        kept += 1;
       }
     }
 
-    this.#tasks = this.#tasks.filter((task) => {
-      return task.remainingSeconds > 0;
-    });
+    this.#tasks.length = kept;
+
+    if (due === null) {
+      return;
+    }
 
     for (const task of due) {
       task.run();

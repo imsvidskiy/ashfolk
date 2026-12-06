@@ -1,4 +1,4 @@
-import { useSendCommand } from "../../app/use-engine.ts";
+import { sendCommand } from "../../app/use-engine.ts";
 import { SEASONS } from "../../content/seasons.ts";
 import { ChoiceField } from "../../design/choice-field.tsx";
 import { clockMinutes, formatClockMinutes, MINUTES_PER_DAY } from "../../design/format.ts";
@@ -18,42 +18,27 @@ const SEASON_OPTIONS = SEASONS.map((season, index) => {
   return { label: season, value: String(index) };
 });
 
-function useTimeSettings() {
-  const send = useSendCommand();
+function handleTimeChange(minutes: number): void {
+  sendCommand({ hours: minutes / 60, type: "setHours" });
+}
 
-  function handleTimeChange(minutes: number): void {
-    send({ hours: minutes / 60, type: "setHours" });
-  }
+function handleSeasonChange(value: string): void {
+  sendCommand({ season: Number(value), type: "setSeason" });
+}
 
-  function handleSeasonChange(value: string): void {
-    send({ season: Number(value), type: "setSeason" });
-  }
+function handleDayLengthChange(seconds: number): void {
+  sendCommand({ seconds, type: "setDaySeconds" });
+}
 
-  function handleDayLengthChange(seconds: number): void {
-    send({ seconds, type: "setDaySeconds" });
-  }
+function handleSeasonLengthChange(days: number): void {
+  sendCommand({ days, type: "setDaysPerSeason" });
+}
 
-  function handleSeasonLengthChange(days: number): void {
-    send({ days, type: "setDaysPerSeason" });
-  }
-
-  function handleFrozenChange(isFrozen: boolean): void {
-    send({ isFrozen, type: "setTimeFrozen" });
-  }
-
-  return {
-    handleDayLengthChange,
-    handleFrozenChange,
-    handleTimeChange,
-    handleSeasonChange,
-    handleSeasonLengthChange,
-  };
+function handleFrozenChange(isFrozen: boolean): void {
+  sendCommand({ isFrozen, type: "setTimeFrozen" });
 }
 
 function TimeSettings({ calendar }: { readonly calendar: CalendarView }) {
-  const { handleDayLengthChange, handleFrozenChange, handleTimeChange, handleSeasonChange, handleSeasonLengthChange } =
-    useTimeSettings();
-
   return (
     <>
       <SettingsGroup description="Move the sun and pick the season." title="Today">

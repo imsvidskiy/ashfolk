@@ -13,7 +13,7 @@ import { Engagement, runningPose } from "./engagement.ts";
 import { type Foe, personFoe } from "./foes.ts";
 import { plunderSurplus, totalGoods, unpack } from "./provisions.ts";
 import { buildingName, burnableBuilding, eatRation, MARCH_SPEED, type Raid } from "./raids.ts";
-import { assailantOf, formationOffset, nearbyFighters, nearestFoeAmong, offsetFrom } from "./war-parties.ts";
+import { assailantOf, formationOffset, nearestStandingFighter, offsetFrom } from "./war-parties.ts";
 
 const ENGAGE_RADIUS = 22;
 const CORNERED_RADIUS = 16;
@@ -95,7 +95,7 @@ function nearestFoe(tick: PersonTick, raid: Raid, radius: number): Foe | null {
     return personFoe(attacker);
   }
 
-  return nearestFoeAmong(tick, nearbyFighters(tick, raid.defenderId, radius), radius);
+  return nearestStandingFighter(tick, raid.defenderId, radius);
 }
 
 export class RaidJob implements Job {

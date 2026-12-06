@@ -45,6 +45,7 @@ interface TileHintProps {
 
 interface PowerTileProps {
   readonly hotkey: string | undefined;
+  readonly isSuggested: boolean;
   readonly powerId: PowerId;
 }
 
@@ -62,11 +63,11 @@ function useSuggestedPower(): PowerId | null {
   const suggested = useGuideStore((state) => {
     return suggestedPowerId(state.progress);
   });
-  const selected = usePowerStore((state) => {
-    return state.selectedPowerId;
+  const isSuggestedSelected = usePowerStore((state) => {
+    return suggested !== null && state.selectedPowerId === suggested;
   });
 
-  return suggested === selected ? null : suggested;
+  return isSuggestedSelected ? null : suggested;
 }
 
 function usePowerSelection(powerId: PowerId) {
@@ -81,7 +82,6 @@ function usePowerSelection(powerId: PowerId) {
   const selectPower = usePowerStore((state) => {
     return state.selectPower;
   });
-  const isSuggested = useSuggestedPower() === powerId;
 
   useEffect(() => {
     const button = buttonReference.current;
@@ -102,7 +102,7 @@ function usePowerSelection(powerId: PowerId) {
     selectPower(isSelected ? null : powerId);
   }
 
-  return { buttonReference, handleToggle, isSelected, isSuggested };
+  return { buttonReference, handleToggle, hasFamily: family !== undefined, isSelected };
 }
 
 function useClearPower() {
@@ -204,8 +204,8 @@ function TileHint({ description, hotkey, name }: TileHintProps) {
   );
 }
 
-function PowerTile({ hotkey, powerId }: PowerTileProps) {
-  const { buttonReference, handleToggle, isSelected, isSuggested } = usePowerSelection(powerId);
+function PowerTile({ hotkey, isSuggested, powerId }: PowerTileProps) {
+  const { buttonReference, handleToggle, hasFamily, isSelected } = usePowerSelection(powerId);
 
   const power = POWERS[powerId];
 
@@ -221,13 +221,13 @@ function PowerTile({ hotkey, powerId }: PowerTileProps) {
       >
         <GameIcon name={POWER_ICONS[powerId]} size={30} />
 
-        {powerFamily(powerId) === undefined ? null : (
+        {hasFamily ? (
           <Layers2
             aria-hidden="true"
             className="bg-paper text-ink-soft absolute right-0.5 bottom-0.5 rounded-sm"
             size={12}
           />
-        )}
+        ) : null}
       </Toolbar.Button>
     </WithTooltip>
   );
@@ -322,7 +322,14 @@ export function PowerDock({ className }: { readonly className?: string | undefin
 
           <div className="grid grid-cols-[repeat(auto-fit,minmax(max(2.75rem,16%),1fr))] justify-items-center pt-1 @min-[31rem]:grid-cols-[repeat(auto-fit,minmax(2.75rem,1fr))]">
             {powers.map((powerId, index) => {
-              return <PowerTile hotkey={hotkeyOf(index)} key={powerId} powerId={powerId} />;
+              return (
+                <PowerTile
+                  hotkey={hotkeyOf(index)}
+                  isSuggested={suggested === powerId}
+                  key={powerId}
+                  powerId={powerId}
+                />
+              );
             })}
           </div>
         </Island>
@@ -348,7 +355,14 @@ export function PowerDock({ className }: { readonly className?: string | undefin
                 {groupIndex === 0 ? null : <DockSeparator />}
 
                 {group.map((powerId) => {
-                  return <PowerTile hotkey={hotkeyOf(powers.indexOf(powerId))} key={powerId} powerId={powerId} />;
+                  return (
+                    <PowerTile
+                      hotkey={hotkeyOf(powers.indexOf(powerId))}
+                      isSuggested={suggested === powerId}
+                      key={powerId}
+                      powerId={powerId}
+                    />
+                  );
                 })}
               </Fragment>
             );

@@ -1,9 +1,8 @@
 import { Biome, isBiomeIndex } from "../../content/biomes.ts";
 import { groundDefinition } from "../../content/grounds.ts";
-import { regrowingSpecies, TREE_SPACING } from "../../content/plants.ts";
+import { plantHeight, regrowingSpecies, TREE_SPACING } from "../../content/plants.ts";
 import { isGrowingSeason } from "../../content/seasons.ts";
 import type { WorldRules } from "../../content/world-rules.ts";
-import { plantHeight } from "../../generation/vegetation.ts";
 import { FULL_TURN } from "../../shared/math.ts";
 import type { RandomSource } from "../../shared/random.ts";
 import { NO_BUILDING, type WorldState } from "../world/world-state.ts";

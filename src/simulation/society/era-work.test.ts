@@ -55,14 +55,16 @@ describe("mining work", () => {
     const tick = firstMemberTick(harness, tribe);
     const option = eraOption("mine");
 
-    expect(option.weight(tick, NO_CONSTRUCTION)).toBeCloseTo(2.4);
+    expect(option.offer(tick, NO_CONSTRUCTION)?.weight).toBeCloseTo(2.4);
 
     for (const miner of harness.society.membersOf(tribe).slice(1, 3)) {
       miner.job = new MineJob({ ...tick, person: miner }, copperMine, "copper");
     }
 
-    expect(option.weight(tick, NO_CONSTRUCTION)).toBeCloseTo(2.4);
-    expect(option.start(tick, NO_CONSTRUCTION)).toMatchObject({ ore: "tin" });
+    const offer = option.offer(tick, NO_CONSTRUCTION);
+
+    expect(offer?.weight).toBeCloseTo(2.4);
+    expect(offer?.start()).toMatchObject({ ore: "tin" });
   });
 
   it("counts ore carried home once, not as a miner's share", () => {
@@ -78,7 +80,7 @@ describe("mining work", () => {
 
     pickUp(carrier, "copperOre", 7, "ore");
 
-    expect(eraOption("mine").weight(tick, NO_CONSTRUCTION)).toBeCloseTo(1.2);
+    expect(eraOption("mine").offer(tick, NO_CONSTRUCTION)?.weight).toBeCloseTo(1.2);
   });
 
   it("waits for the expedition season", () => {
@@ -92,11 +94,11 @@ describe("mining work", () => {
     const tick = firstMemberTick(harness, tribe);
     const option = eraOption("mine");
 
-    expect(option.weight(tick, NO_CONSTRUCTION)).toBe(0);
+    expect(option.offer(tick, NO_CONSTRUCTION)).toBeNull();
 
     moveToSeason(harness, 1);
 
-    expect(option.weight(tick, NO_CONSTRUCTION)).toBeCloseTo(2.4);
+    expect(option.offer(tick, NO_CONSTRUCTION)?.weight).toBeCloseTo(2.4);
   });
 });
 
@@ -124,11 +126,11 @@ describe("planting work", () => {
     const tick = firstMemberTick(harness, tribe);
     const option = eraOption("plant");
 
-    expect(option.weight(tick, NO_CONSTRUCTION)).toBeCloseTo(1.3);
+    expect(option.offer(tick, NO_CONSTRUCTION)?.weight).toBeCloseTo(1.3);
 
     planter.job = findPlanting({ ...tick, person: planter });
 
     expect(planter.job).not.toBeNull();
-    expect(option.weight(tick, NO_CONSTRUCTION)).toBe(0);
+    expect(option.offer(tick, NO_CONSTRUCTION)).toBeNull();
   });
 });

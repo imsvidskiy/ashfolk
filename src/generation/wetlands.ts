@@ -3,7 +3,7 @@ import { createNoiseSampler } from "../shared/noise.ts";
 import { createRandom } from "../shared/random.ts";
 import { isOnIsland } from "../world/coast.ts";
 import { hasWater, type River, type RiverPoint } from "../world/water.ts";
-import { ORTHOGONAL_STEPS, type WorldGrid } from "../world/world-grid.ts";
+import { NEIGHBOR_OFFSETS, ORTHOGONAL_OFFSETS, type WorldGrid } from "../world/world-grid.ts";
 import { boxBlur } from "./box-blur.ts";
 
 const UNREACHED = -1;
@@ -94,14 +94,10 @@ function spreadReach(grid: WorldGrid, reach: WaterReach, queue: Int32Array, sour
     const column = grid.columnOf(cell);
     const row = grid.rowOf(cell);
 
-    for (const [columnOffset, rowOffset] of ORTHOGONAL_STEPS) {
-      if (!grid.contains(column + columnOffset, row + rowOffset)) {
-        continue;
-      }
+    for (const offset of ORTHOGONAL_OFFSETS) {
+      const neighbor = grid.neighborIndex(column, row, offset);
 
-      const neighbor = grid.index(column + columnOffset, row + rowOffset);
-
-      if (reach.distance[neighbor] !== UNREACHED) {
+      if (neighbor < 0 || reach.distance[neighbor] !== UNREACHED) {
         continue;
       }
 
@@ -202,11 +198,13 @@ function basinDepths(inputs: WetlandInputs): Float32Array {
   const { grid, heights } = inputs;
 
   const radius = Math.max(1, Math.round(BASIN_RADIUS / grid.cellSize / 2));
-  const surroundings = boxBlur(grid, boxBlur(grid, heights, radius), radius);
+  const surroundings = boxBlur(grid, heights, radius, 2);
 
-  return surroundings.map((surrounding, cell) => {
-    return surrounding - heights[cell];
-  });
+  for (let cell = 0; cell < surroundings.length; cell += 1) {
+    surroundings[cell] -= heights[cell];
+  }
+
+  return surroundings;
 }
 
 export function measureWetness(inputs: WetlandInputs, slopes: Float64Array): Float32Array {
@@ -246,7 +244,7 @@ export function measureWetness(inputs: WetlandInputs, slopes: Float64Array): Flo
   }
 
   const radius = Math.max(1, Math.round(WETNESS_SPREAD / grid.cellSize / 2));
-  const spread = boxBlur(grid, boxBlur(grid, wetness, radius), radius);
+  const spread = boxBlur(grid, wetness, radius, 2);
 
   for (let cell = 0; cell < grid.cellCount; cell += 1) {
     if (slopes[cell] > STEEPEST_WETLAND) {
@@ -300,14 +298,10 @@ function collectArea(grid: WorldGrid, isMember: (cell: number) => boolean, start
     const column = grid.columnOf(cell);
     const row = grid.rowOf(cell);
 
-    for (const [columnOffset, rowOffset] of ORTHOGONAL_STEPS) {
-      if (!grid.contains(column + columnOffset, row + rowOffset)) {
-        continue;
-      }
+    for (const offset of ORTHOGONAL_OFFSETS) {
+      const neighbor = grid.neighborIndex(column, row, offset);
 
-      const neighbor = grid.index(column + columnOffset, row + rowOffset);
-
-      if (seen[neighbor] === 0 && isMember(neighbor)) {
+      if (neighbor >= 0 && seen[neighbor] === 0 && isMember(neighbor)) {
         seen[neighbor] = 1;
         area.push(neighbor);
       }
@@ -341,15 +335,11 @@ function isInterior(grid: WorldGrid, cell: number, isMarsh: (cell: number) => bo
   const column = grid.columnOf(cell);
   const row = grid.rowOf(cell);
 
-  for (let rowOffset = -1; rowOffset <= 1; rowOffset += 1) {
-    for (let columnOffset = -1; columnOffset <= 1; columnOffset += 1) {
-      if (!grid.contains(column + columnOffset, row + rowOffset)) {
-        return false;
-      }
+  for (const offset of NEIGHBOR_OFFSETS) {
+    const neighbor = grid.neighborIndex(column, row, offset);
 
-      if (!isMarsh(grid.index(column + columnOffset, row + rowOffset))) {
-        return false;
-      }
+    if (neighbor < 0 || !isMarsh(neighbor)) {
+      return false;
     }
   }
 

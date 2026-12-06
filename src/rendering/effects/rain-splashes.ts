@@ -134,6 +134,7 @@ export class RainSplashes {
   readonly #crownColor = uniform(new Color());
   readonly #focus = uniform(new Vector2());
   readonly #geometry = createSplashGeometry();
+  readonly #material: MeshBasicNodeMaterial;
   readonly #opacity = uniform(0);
   readonly #reach = uniform(NEAREST_SPAN / 2);
   readonly #rippleColor = uniform(new Color());
@@ -198,6 +199,7 @@ export class RainSplashes {
       .mul(fade)
       .mul(this.#opacity);
 
+    this.#material = material;
     this.mesh = new Mesh(this.#geometry, material);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 10;
@@ -229,5 +231,6 @@ export class RainSplashes {
 
   dispose(): void {
     this.#geometry.dispose();
+    this.#material.dispose();
   }
 }

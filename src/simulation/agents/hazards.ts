@@ -9,6 +9,12 @@ const CAMP_WATCH_DIRECTIONS = 24;
 const CAMP_WATCH_NEAREST = 60;
 const CAMP_WATCH_SPACING = 90;
 const CAMP_WATCH_RINGS = 3;
+const CAMP_WATCH_OFFSETS: readonly Waypoint[] = Array.from({ length: CAMP_WATCH_DIRECTIONS }, (_, direction) => {
+  const angle = (direction / CAMP_WATCH_DIRECTIONS) * FULL_TURN;
+  const distance = CAMP_WATCH_NEAREST + (direction % CAMP_WATCH_RINGS) * CAMP_WATCH_SPACING;
+
+  return { x: Math.cos(angle) * distance, z: Math.sin(angle) * distance };
+});
 
 export interface DangerZone {
   radius: number;
@@ -44,13 +50,22 @@ export class HazardMap {
   }
 
   update(seconds: number): void {
-    for (const zone of this.#zones) {
-      zone.remainingSeconds -= seconds;
+    if (this.#zones.length === 0) {
+      return;
     }
 
-    this.#zones = this.#zones.filter((zone) => {
-      return zone.remainingSeconds > 0;
-    });
+    let kept = 0;
+
+    for (const zone of this.#zones) {
+      zone.remainingSeconds -= seconds;
+
+      if (zone.remainingSeconds > 0) {
+        this.#zones[kept] = zone;
+        kept += 1;
+      }
+    }
+
+    this.#zones.length = kept;
   }
 
   dangerNear(x: number, z: number, radius: number): Waypoint | null {
@@ -64,11 +79,8 @@ export class HazardMap {
   }
 
   isFireAround(x: number, z: number): boolean {
-    for (let direction = 0; direction < CAMP_WATCH_DIRECTIONS; direction += 1) {
-      const angle = (direction / CAMP_WATCH_DIRECTIONS) * FULL_TURN;
-      const distance = CAMP_WATCH_NEAREST + (direction % CAMP_WATCH_RINGS) * CAMP_WATCH_SPACING;
-
-      if (this.#isBurningAt(x + Math.cos(angle) * distance, z + Math.sin(angle) * distance)) {
+    for (const offset of CAMP_WATCH_OFFSETS) {
+      if (this.#isBurningAt(x + offset.x, z + offset.z)) {
         return true;
       }
     }

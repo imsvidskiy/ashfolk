@@ -1,4 +1,4 @@
-import { type PointerEvent, type RefObject, useEffect, useRef } from "react";
+import { type PointerEvent, type RefObject, useCallback, useEffect, useRef } from "react";
 import { useEngine } from "../../app/use-engine.ts";
 import { cn } from "../../design/cn.ts";
 import { Island } from "../../design/island.tsx";
@@ -22,36 +22,37 @@ function useMinimapPainter(canvasReference: RefObject<HTMLCanvasElement | null>,
   }, [canvasReference, engine]);
 }
 
-function useMinimapNavigation(engine: EngineHandle) {
-  function focusAt(event: PointerEvent<HTMLCanvasElement>): void {
-    const { grid } = engine.session.mirror;
+function focusMinimapAt(engine: EngineHandle, event: PointerEvent<HTMLCanvasElement>): void {
+  const { grid } = engine.session.mirror;
 
-    const bounds = event.currentTarget.getBoundingClientRect();
-    const x = ((event.clientX - bounds.left) / bounds.width) * grid.worldSize - grid.halfSize;
-    const z = ((event.clientY - bounds.top) / bounds.height) * grid.worldSize - grid.halfSize;
+  const bounds = event.currentTarget.getBoundingClientRect();
+  const x = ((event.clientX - bounds.left) / bounds.width) * grid.worldSize - grid.halfSize;
+  const z = ((event.clientY - bounds.top) / bounds.height) * grid.worldSize - grid.halfSize;
 
-    engine.focusOn(x, z);
-  }
-
-  function handlePointerDown(event: PointerEvent<HTMLCanvasElement>): void {
-    event.currentTarget.setPointerCapture(event.pointerId);
-    focusAt(event);
-  }
-
-  function handlePointerMove(event: PointerEvent<HTMLCanvasElement>): void {
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      focusAt(event);
-    }
-  }
-
-  return { handlePointerDown, handlePointerMove };
+  engine.focusOn(x, z);
 }
 
 function MinimapCanvas({ engine, isCompact }: { readonly engine: EngineHandle; readonly isCompact: boolean }) {
   const canvasReference = useRef<HTMLCanvasElement>(null);
-  const { handlePointerDown, handlePointerMove } = useMinimapNavigation(engine);
 
   useMinimapPainter(canvasReference, engine);
+
+  const handlePointerDown = useCallback(
+    (event: PointerEvent<HTMLCanvasElement>) => {
+      event.currentTarget.setPointerCapture(event.pointerId);
+      focusMinimapAt(engine, event);
+    },
+    [engine]
+  );
+
+  const handlePointerMove = useCallback(
+    (event: PointerEvent<HTMLCanvasElement>) => {
+      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+        focusMinimapAt(engine, event);
+      }
+    },
+    [engine]
+  );
 
   return (
     <canvas

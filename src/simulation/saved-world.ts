@@ -273,6 +273,14 @@ function remapPlants<Plant extends { species: number }>(plants: readonly Plant[]
   });
 }
 
+function hadLooseStones(state: SavedWorldState): boolean {
+  return state.plantSpecies.includes("Boulder");
+}
+
+export function needsLegacyFingerprint(state: SavedWorldState): boolean {
+  return state.generationFingerprint !== null && hadLooseStones(state);
+}
+
 export function restoreSavedWorld(simulation: Simulation, state: SavedWorldState): void {
   const currentSpecies = new Int16Array(SPECIES_CODES).fill(MISSING_SPECIES);
 
@@ -287,14 +295,14 @@ export function restoreSavedWorld(simulation: Simulation, state: SavedWorldState
   const { society, vegetationGrowth, world } = state.simulation;
   const species = world.vegetation.species.slice();
   const missing: number[] = [];
-  const hadLooseStones = state.plantSpecies.includes("Boulder");
+  const hasLooseStones = hadLooseStones(state);
 
   for (let plant = 0; plant < world.vegetation.count; plant += 1) {
     const index = currentSpecies[species[plant]];
     const isBrokenPiece =
       (index === PlantSpecies.Cairn || index === PlantSpecies.Menhir) && world.vegetation.bornDay[plant] >= 0;
 
-    if (index === MISSING_SPECIES || (hadLooseStones && isBrokenPiece)) {
+    if (index === MISSING_SPECIES || (hasLooseStones && isBrokenPiece)) {
       missing.push(plant);
       species[plant] = PlantSpecies.Cairn;
     } else {

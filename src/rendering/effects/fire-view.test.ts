@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { isTreeSpecies } from "../../content/plants.ts";
 import type { WorldMirror } from "../../game/world-mirror.ts";
 import type { BuildingView } from "../../simulation/frame.ts";
-import { SURFACE_CHANNELS, SurfaceChannel } from "../../world/agent-buffers.ts";
+import { SURFACE_CHANNELS, SurfaceChannel } from "../../world/terrain-data.ts";
 import { PlantState } from "../../world/vegetation-store.ts";
 import { createVegetatedMirror } from "../testing/vegetated-mirror.ts";
 import { VegetationChunks } from "../vegetation/vegetation-chunks.ts";

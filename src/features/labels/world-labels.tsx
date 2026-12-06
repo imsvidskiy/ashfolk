@@ -1,4 +1,4 @@
-import { useRef, useSyncExternalStore } from "react";
+import { useCallback, useRef, useSyncExternalStore } from "react";
 import { useEngine } from "../../app/use-engine.ts";
 import { cn } from "../../design/cn.ts";
 import { GameIcon } from "../../design/game-icon.tsx";
@@ -7,7 +7,7 @@ import type { EngineHandle } from "../../game/engine-handle.ts";
 import type { Landmark, LandmarkKind } from "../../game/landmarks.ts";
 import type { TribeSummary } from "../../simulation/frame.ts";
 import type { RivalryView } from "../../simulation/society/rivalry/rivalry-system.ts";
-import { useShowTribe } from "../inspector/use-focus-camera.ts";
+import { focusTribe } from "../inspector/use-focus-camera.ts";
 import { useInterfaceStore } from "../interface/interface-store.ts";
 import { isFeuding, raidOf } from "../rivalry/rivalry-queries.ts";
 import { TribeDot } from "../tribes/tribe-dot.tsx";
@@ -46,13 +46,16 @@ function moodOf(rivalry: RivalryView, tribeId: number): TribeMood {
 }
 
 function useLandmarks(engine: EngineHandle): readonly Landmark[] {
-  function subscribe(onChange: () => void): () => void {
-    return engine.session.subscribe(onChange);
-  }
+  const subscribe = useCallback(
+    (onChange: () => void): (() => void) => {
+      return engine.session.subscribe(onChange);
+    },
+    [engine]
+  );
 
-  function landmarksNow(): readonly Landmark[] {
+  const landmarksNow = useCallback((): readonly Landmark[] => {
     return engine.landmarks;
-  }
+  }, [engine]);
 
   return useSyncExternalStore(subscribe, landmarksNow);
 }
@@ -103,7 +106,9 @@ function FeudMark({ mood }: { readonly mood: TribeMood }) {
 }
 
 function TribeLabel({ isSelected, mood, tribe }: TribeLabelProps) {
-  const showTribe = useShowTribe(tribe);
+  const handleClick = useCallback(() => {
+    focusTribe(tribe);
+  }, [tribe]);
 
   return (
     <li
@@ -122,7 +127,7 @@ function TribeLabel({ isSelected, mood, tribe }: TribeLabelProps) {
           "hover:bg-canvas pointer-events-auto flex items-center gap-2 rounded-full py-1 pr-3 pl-1.5 text-xs transition-colors",
           { "ring-dawn ring-2": isSelected, "ring-ember/80 ring-2": mood === "raiding" && !isSelected }
         )}
-        onClick={showTribe}
+        onClick={handleClick}
         type="button"
       >
         <TribeDot color={tribe.color} />

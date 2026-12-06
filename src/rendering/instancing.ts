@@ -1,6 +1,6 @@
 import {
   BufferAttribute,
-  type BufferGeometry,
+  BufferGeometry,
   DynamicDrawUsage,
   InstancedBufferGeometry,
   InstancedInterleavedBuffer,
@@ -31,9 +31,7 @@ export function toInstancedGeometry(source: BufferGeometry): InstancedBufferGeom
   return geometry;
 }
 
-export function geometryFromMeshData(mesh: MeshData, channels: readonly VertexChannel[]): InstancedBufferGeometry {
-  const geometry = new InstancedBufferGeometry();
-
+function fillMeshDataGeometry(geometry: BufferGeometry, mesh: MeshData, channels: readonly VertexChannel[]): void {
   geometry.setAttribute("position", new BufferAttribute(mesh.positions, 3));
   geometry.setAttribute("normal", new BufferAttribute(mesh.normals, 3));
 
@@ -50,6 +48,20 @@ export function geometryFromMeshData(mesh: MeshData, channels: readonly VertexCh
   const radius = center.distanceTo(new Vector3(maximumX, maximumY, maximumZ));
 
   geometry.boundingSphere = new Sphere(center, radius);
+}
+
+export function bufferGeometryFromMeshData(mesh: MeshData, channels: readonly VertexChannel[]): BufferGeometry {
+  const geometry = new BufferGeometry();
+
+  fillMeshDataGeometry(geometry, mesh, channels);
+
+  return geometry;
+}
+
+export function geometryFromMeshData(mesh: MeshData, channels: readonly VertexChannel[]): InstancedBufferGeometry {
+  const geometry = new InstancedBufferGeometry();
+
+  fillMeshDataGeometry(geometry, mesh, channels);
 
   return geometry;
 }

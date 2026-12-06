@@ -65,7 +65,7 @@ function PopulationReading() {
   );
 }
 
-export function CompactClock() {
+function ClockReading({ isCompact = false }: { readonly isCompact?: boolean }) {
   const calendar = useWorldStore((state) => {
     return state.snapshot?.calendar;
   });
@@ -74,21 +74,25 @@ export function CompactClock() {
     return null;
   }
 
-  return <IslandClock calendar={calendar} isCompact />;
+  return <IslandClock calendar={calendar} isCompact={isCompact} />;
+}
+
+export function CompactClock() {
+  return <ClockReading isCompact />;
 }
 
 export function WorldStatus() {
-  const calendar = useWorldStore((state) => {
-    return state.snapshot?.calendar;
+  const hasSnapshot = useWorldStore((state) => {
+    return state.snapshot !== null;
   });
 
-  if (calendar === undefined) {
+  if (!hasSnapshot) {
     return null;
   }
 
   return (
     <div className="flex flex-col gap-3">
-      <IslandClock calendar={calendar} />
+      <ClockReading />
 
       <div className="flex gap-1.5">
         <WeatherReading />

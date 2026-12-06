@@ -1,4 +1,5 @@
 import { lerp } from "../shared/math.ts";
+import type { RandomSource } from "../shared/random.ts";
 import { Biome, type BiomeIndex } from "./biomes.ts";
 import { CULTIVATED_PLANT_SPECIES, CultivatedSpecies } from "./cultivated-plants.ts";
 
@@ -409,6 +410,12 @@ export function woodlandShare(index: number, woodland: number, shrubDensity = 1)
   }
 
   return 1;
+}
+
+export function plantHeight(species: number, random: RandomSource, heightScale: number): number {
+  const [shortest, tallest] = plantSpeciesDefinition(species).heightRange;
+
+  return random.between(shortest, tallest) * heightScale;
 }
 
 export function canGrowAt(rule: PlantingRule, temperature: number): boolean {

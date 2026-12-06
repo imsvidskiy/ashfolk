@@ -9,10 +9,12 @@ import {
   crossingDirection,
   crossingLength,
   crossingMiddle,
+  DECK_SIDES,
+  deckEnd,
   deckHeightAt,
-  FOOTBRIDGE_HALF_WIDTH,
+  deckStart,
   type Point,
-  pointOnCrossing,
+  pointAlong,
 } from "../world/crossings.ts";
 import { fitFootbridge } from "../world/footbridge.ts";
 import { isWalkableGround, slopeAt } from "../world/footing.ts";
@@ -427,8 +429,9 @@ function hasSoundApproaches(
     return true;
   }
 
-  const from = -crossing.startExtension;
-  const to = crossingLength(crossing) + crossing.endExtension;
+  const from = deckStart(crossing);
+  const to = deckEnd(crossing);
+  const direction = crossingDirection(crossing);
   const crown = crossing.spanDeck - (crossing.startDeck + crossing.endDeck) / 2;
   const steepestPitch = (Math.abs(crossing.endDeck - crossing.startDeck) + 4 * Math.abs(crown)) / (to - from);
   const center = crossingMiddle(crossing);
@@ -444,16 +447,16 @@ function hasSoundApproaches(
     [from, from - bankClearance],
     [to, to + bankClearance],
   ]) {
-    for (const across of [-FOOTBRIDGE_HALF_WIDTH, 0, FOOTBRIDGE_HALF_WIDTH]) {
-      const corner = pointOnCrossing(crossing, landing, across);
+    for (const across of DECK_SIDES) {
+      const corner = pointAlong(crossing, direction, landing, across);
 
       if (sampleRiverShore(shore, grid, corner.x, corner.z) >= 0) {
         return false;
       }
     }
 
-    const bank = pointOnCrossing(crossing, landing, 0);
-    const beyond = pointOnCrossing(crossing, inland, 0);
+    const bank = pointAlong(crossing, direction, landing, 0);
+    const beyond = pointAlong(crossing, direction, inland, 0);
     const cell = grid.cellAt(beyond.x, beyond.z);
 
     if (!regions.hasWideBank(cell) || touchesWaterCell(terrain, grid, cell)) {
@@ -470,7 +473,7 @@ function hasSoundApproaches(
   }
 
   for (let along = from; along <= to; along += MARCH_STEP) {
-    const { x, z } = pointOnCrossing(crossing, along, 0);
+    const { x, z } = pointAlong(crossing, direction, along, 0);
 
     if (deckHeightAt(crossing, along) < sampleHeight(terrain.height, grid, x, z)) {
       return false;
@@ -510,9 +513,10 @@ function channelUnder(survey: CrossingSurvey, crossing: Crossing): ChannelSectio
   let lowest = Number.POSITIVE_INFINITY;
 
   const length = crossingLength(crossing);
+  const direction = crossingDirection(crossing);
 
   for (let along = 0; along <= length; along += MARCH_STEP) {
-    const point = pointOnCrossing(crossing, along, 0);
+    const point = pointAlong(crossing, direction, along, 0);
     const cell = grid.cellAt(point.x, point.z);
 
     if (!isOnIsland(terrain.coastDistance, cell) || isBlocked(cell)) {
@@ -814,9 +818,11 @@ export function planCrossings(survey: CrossingSurvey, existing: readonly Crossin
     shapedDepths,
     size: survey.grid.cellsPerSide,
   };
-  const passages = Array.from({ length: survey.grid.cellCount }, (_, cell) => {
-    return passageIn(survey, cell);
-  });
+  const passages = new Uint8Array(survey.grid.cellCount);
+
+  for (let cell = 0; cell < survey.grid.cellCount; cell += 1) {
+    passages[cell] = passageIn(survey, cell);
+  }
   const regions = new BankRegions(survey.grid, passages);
   const kept = existing.flatMap((crossing) => {
     const fitted = stillStands(survey, crossing)

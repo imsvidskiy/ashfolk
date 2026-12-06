@@ -101,16 +101,9 @@ export function hopTargets(grid: WorldGrid, cell: number, passageOf: (cell: numb
   const targets: number[] = [];
 
   for (const offset of HOP_OFFSETS) {
-    const targetColumn = column + offset.column;
-    const targetRow = row + offset.row;
+    const target = grid.neighborIndex(column, row, offset);
 
-    if (!grid.contains(targetColumn, targetRow)) {
-      continue;
-    }
-
-    const target = grid.index(targetColumn, targetRow);
-
-    if (passageOf(target) !== Passage.Ground) {
+    if (target < 0 || passageOf(target) !== Passage.Ground) {
       continue;
     }
 

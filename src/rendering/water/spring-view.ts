@@ -1,12 +1,5 @@
 import { attribute, float, int, varying } from "three/tsl";
-import {
-  BufferGeometry,
-  Float32BufferAttribute,
-  Matrix4,
-  Mesh,
-  MeshStandardNodeMaterial,
-  Uint32BufferAttribute,
-} from "three/webgpu";
+import { BufferGeometry, Matrix4, Mesh, MeshStandardNodeMaterial } from "three/webgpu";
 import { Biome } from "../../content/biomes.ts";
 import type { WorldMirror } from "../../game/world-mirror.ts";
 import { MaterialSlot } from "../../models/materials.ts";
@@ -16,8 +9,11 @@ import { type CaveLook, meshCaveMouth } from "../../models/structures/cave-mouth
 import { clamp, FULL_TURN, lerp } from "../../shared/math.ts";
 import { type CellRegion, regionsOverlap } from "../../world/change-tracking.ts";
 import type { Spring } from "../../world/water.ts";
+import { bufferGeometryFromMeshData } from "../instancing.ts";
 import { slotColorTable } from "../node-helpers.ts";
 import { caveMouthWidth } from "./cave-outlets.ts";
+
+const SPRING_CHANNELS = ["slot", "shade"] as const;
 
 const FOOTPRINT_SAMPLES = 5;
 const FOOTPRINT_SHOULDER = 1.9;
@@ -190,13 +186,7 @@ export class SpringView {
     this.#models.keepUsed();
 
     const data = builder.build();
-    const geometry = new BufferGeometry();
-
-    geometry.setAttribute("position", new Float32BufferAttribute(data.positions, 3));
-    geometry.setAttribute("normal", new Float32BufferAttribute(data.normals, 3));
-    geometry.setAttribute("slot", new Float32BufferAttribute(data.channels.slot, 1));
-    geometry.setAttribute("shade", new Float32BufferAttribute(data.channels.shade, 1));
-    geometry.setIndex(new Uint32BufferAttribute(data.indices, 1));
+    const geometry = bufferGeometryFromMeshData(data, SPRING_CHANNELS);
 
     this.mesh.geometry.dispose();
     this.mesh.geometry = geometry;

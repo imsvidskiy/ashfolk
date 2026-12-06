@@ -122,6 +122,10 @@ export class RelationBook {
     return [...this.#relations.values()];
   }
 
+  values(): IterableIterator<Relation> {
+    return this.#relations.values();
+  }
+
   snapshot(): Map<string, Relation> {
     return structuredClone(this.#relations);
   }

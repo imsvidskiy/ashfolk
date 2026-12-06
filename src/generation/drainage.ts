@@ -78,7 +78,7 @@ function toCellThresholds(grid: WorldGrid, options: HydrologyOptions): CellThres
 }
 
 export function isNearLake(grid: WorldGrid, lakeIds: Int32Array, x: number, z: number, radius: number): boolean {
-  return grid.cellsInRadius(x, z, radius).some((cell) => {
+  return grid.someCellInRadius(x, z, radius, (cell) => {
     return lakeIds[cell] !== NO_CELL;
   });
 }

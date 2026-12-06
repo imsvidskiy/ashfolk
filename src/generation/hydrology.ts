@@ -383,10 +383,14 @@ export function computeHydrology(
 
   carveWaterways(targets, rivers, channels, springs);
 
+  const carving = targets.uncarvedHeights;
+
+  for (let cell = 0; cell < carving.length; cell += 1) {
+    carving[cell] -= heights[cell];
+  }
+
   return {
-    carving: targets.uncarvedHeights.map((uncarvedHeight, cell) => {
-      return uncarvedHeight - heights[cell];
-    }),
+    carving,
     features: { lakes, rivers, springs, waterfalls: findWaterfalls(rivers) },
     lakeIds,
     riverStrength,

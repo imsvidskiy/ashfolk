@@ -242,7 +242,7 @@ export class RivalrySystem {
           raiders: raid.warriorIds.length - raid.fallenRaiders.length,
         };
       }),
-      relations: this.relations.all.map((relation) => {
+      relations: Array.from(this.relations.values(), (relation) => {
         return {
           feudDays: relation.feudStartDay === null ? null : day - relation.feudStartDay,
           firstDeaths: relation.first.deaths,
@@ -276,11 +276,11 @@ export class RivalrySystem {
 
     watchTrespass(this.#claims, this.relations, days, context);
 
-    for (const relation of this.relations.all) {
+    for (const relation of this.relations.values()) {
       this.#review(relation, days, context);
     }
 
-    for (const relation of this.relations.all) {
+    for (const relation of this.relations.values()) {
       this.campaigns.consider(relation, days, context);
       this.#considerPeace(relation, days, context);
     }

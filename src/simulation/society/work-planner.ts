@@ -19,7 +19,7 @@ import { amountOf, totalFood } from "./stock.ts";
 import { knows } from "./tribe.ts";
 import { completedBuilding } from "./tribe-places.ts";
 import { hasWeaponsToHunt } from "./weapons.ts";
-import { foodNeed, isWorthIt, type WorkOption } from "./work-needs.ts";
+import { foodNeed, isWorthIt, type WorkOffer, type WorkOption } from "./work-needs.ts";
 
 const BUILD_WEIGHT = 6;
 const LOW_CAMPFIRE_FUEL = 0.45;
@@ -38,143 +38,147 @@ const AUTUMN = 2;
 const WORK_OPTIONS: readonly WorkOption[] = [
   {
     kind: "build",
-    start: (tick) => {
+    offer: (tick) => {
       const site = constructionSite(tick);
 
       if (site === null) {
         return null;
       }
 
-      return new BuildJob(tick, site);
-    },
-    weight: (tick) => {
-      const site = constructionSite(tick);
+      if (isFarSite(tick.tribe, site)) {
+        const isUnprovisioned = totalFood(tick.tribe.stock) < tick.tribe.memberCount * EXPEDITION_MEALS_PER_PERSON;
 
-      if (site === null) {
-        return 0;
+        if (
+          !isExpeditionSeason(tick.context.environment.season) ||
+          expeditionBuilders(tick) >= LARGEST_BUILDING_PARTY ||
+          isUnprovisioned
+        ) {
+          return null;
+        }
       }
 
-      if (!isFarSite(tick.tribe, site)) {
-        return BUILD_WEIGHT;
-      }
-
-      const isUnprovisioned = totalFood(tick.tribe.stock) < tick.tribe.memberCount * EXPEDITION_MEALS_PER_PERSON;
-
-      if (
-        !isExpeditionSeason(tick.context.environment.season) ||
-        expeditionBuilders(tick) >= LARGEST_BUILDING_PARTY ||
-        isUnprovisioned
-      ) {
-        return 0;
-      }
-
-      return BUILD_WEIGHT;
+      return {
+        start: () => {
+          return new BuildJob(tick, site);
+        },
+        weight: BUILD_WEIGHT,
+      };
     },
   },
   {
     kind: "tend",
-    start: (tick) => {
-      const campfire = completedBuilding(tick.context.buildings, tick.tribe.buildings.campfireId);
-
-      if (campfire === null) {
-        return null;
-      }
-
-      return new TendJob(tick, campfire);
-    },
-    weight: (tick) => {
+    offer: (tick) => {
       const campfire = completedBuilding(tick.context.buildings, tick.tribe.buildings.campfireId);
 
       if (campfire === null || campfire.fuel >= LOW_CAMPFIRE_FUEL || tick.tribe.stock.wood < 1) {
-        return 0;
+        return null;
       }
 
-      return 9;
+      return {
+        start: () => {
+          return new TendJob(tick, campfire);
+        },
+        weight: 9,
+      };
     },
   },
   {
     kind: "gather",
-    start: findBerries,
-    weight: (tick) => {
+    offer: (tick) => {
       if (isWinter(tick.context.environment.season) || !isWorthIt(tick, "berries")) {
-        return 0;
+        return null;
       }
 
-      return 4 * foodNeed(tick);
+      return {
+        start: () => {
+          return findBerries(tick);
+        },
+        weight: 4 * foodNeed(tick),
+      };
     },
   },
   {
     kind: "hunt",
-    start: findGame,
-    weight: (tick) => {
+    offer: (tick) => {
       const isArmed = tick.person.weapon !== null || hasWeaponsToHunt(tick.tribe);
 
       if (!(knows(tick.tribe, "spear") && isArmed && isWorthIt(tick, "game"))) {
-        return 0;
+        return null;
       }
 
-      return 3.2 * foodNeed(tick) + (isWinter(tick.context.environment.season) ? 1.5 : 0);
+      return {
+        start: () => {
+          return findGame(tick);
+        },
+        weight: 3.2 * foodNeed(tick) + (isWinter(tick.context.environment.season) ? 1.5 : 0),
+      };
     },
   },
   {
     kind: "fish",
-    start: findFishingSpot,
-    weight: (tick) => {
+    offer: (tick) => {
       if (!(knows(tick.tribe, "fishing") && isWorthIt(tick, "fish"))) {
-        return 0;
+        return null;
       }
 
-      return 2.6 * foodNeed(tick);
+      return {
+        start: () => {
+          return findFishingSpot(tick);
+        },
+        weight: 2.6 * foodNeed(tick),
+      };
     },
   },
   {
     kind: "farm",
-    start: (tick) => {
-      const field = neediestField(tick.tribe, tick.context.environment.season);
-
-      if (field === null) {
-        return null;
-      }
-
-      return new FarmJob(tick, field);
-    },
-    weight: (tick) => {
+    offer: (tick) => {
       const { season } = tick.context.environment;
 
       const field = neediestField(tick.tribe, season);
       const task = field === null ? null : fieldTask(tick.tribe, field, season);
 
-      return task === null ? 0 : FIELD_TASK_WEIGHTS[task];
+      if (field === null || task === null) {
+        return null;
+      }
+
+      return {
+        start: () => {
+          return new FarmJob(tick, field);
+        },
+        weight: FIELD_TASK_WEIGHTS[task],
+      };
     },
   },
   {
     kind: "chop",
-    start: findTree,
-    weight: (tick, construction) => {
+    offer: (tick, construction) => {
       if (!isWorthIt(tick, "wood")) {
-        return 0;
+        return null;
       }
 
-      return 3.4 * woodNeed(tick, construction);
+      return {
+        start: () => {
+          return findTree(tick);
+        },
+        weight: 3.4 * woodNeed(tick, construction),
+      };
     },
   },
   {
     kind: "pray",
-    start: (tick) => {
+    offer: (tick) => {
       const totem = completedBuilding(tick.context.buildings, tick.tribe.buildings.totemId);
 
       if (totem === null) {
         return null;
       }
 
-      return new PrayJob(tick, totem);
-    },
-    weight: (tick) => {
-      if (completedBuilding(tick.context.buildings, tick.tribe.buildings.totemId) === null) {
-        return 0;
-      }
-
-      return isElder(tick.person) ? 2 : 0.4;
+      return {
+        start: () => {
+          return new PrayJob(tick, totem);
+        },
+        weight: isElder(tick.person) ? 2 : 0.4,
+      };
     },
   },
   ...ERA_WORK_OPTIONS,
@@ -209,28 +213,24 @@ function woodNeed(tick: PersonTick, construction: ResourceAmounts): number {
   return Math.max(SMALLEST_WOOD_NEED, 1 - tribe.stock.wood / wanted);
 }
 
-function adjustedWeight(option: WorkOption, tick: PersonTick, construction: ResourceAmounts): number {
-  const weight = option.weight(tick, construction);
-
-  if (isElder(tick.person) && HEAVY_WORK.has(option.kind)) {
-    return weight * ELDER_HEAVY_WORK;
-  }
-
-  return weight;
-}
-
 export function chooseWork(tick: PersonTick): Job | null {
   const construction = constructionNeeds(tick.tribe, tick.context);
 
-  const candidates = WORK_OPTIONS.map((option) => {
-    return { option, weight: adjustedWeight(option, tick, construction) };
-  });
-  const weighted = candidates.filter((candidate) => {
-    return candidate.weight > 0;
-  });
-  const totalWeight = weighted.reduce((total, candidate) => {
-    return total + candidate.weight;
-  }, 0);
+  const weighted: WorkOffer[] = [];
+  let totalWeight = 0;
+
+  for (const option of WORK_OPTIONS) {
+    const offer = option.offer(tick, construction);
+
+    if (offer === null || offer.weight <= 0) {
+      continue;
+    }
+
+    const weight = isElder(tick.person) && HEAVY_WORK.has(option.kind) ? offer.weight * ELDER_HEAVY_WORK : offer.weight;
+
+    weighted.push({ start: offer.start, weight });
+    totalWeight += weight;
+  }
 
   if (totalWeight <= 0) {
     return null;
@@ -242,7 +242,7 @@ export function chooseWork(tick: PersonTick): Job | null {
     remaining -= candidate.weight;
 
     if (remaining <= 0) {
-      return candidate.option.start(tick, construction);
+      return candidate.start();
     }
   }
 

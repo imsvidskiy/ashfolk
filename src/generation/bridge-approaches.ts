@@ -1,5 +1,6 @@
 import { smoothstep } from "../shared/math.ts";
-import { type Crossing, crossingLength, crossingPointOf, pointOnCrossing } from "../world/crossings.ts";
+import { isOnIsland } from "../world/coast.ts";
+import { type Crossing, crossingDirection, deckEnd, deckStart, pointAlong } from "../world/crossings.ts";
 import type { TerrainData } from "../world/terrain-data.ts";
 import { touchesWaterCell } from "../world/terrain-sampling.ts";
 import type { WorldGrid } from "../world/world-grid.ts";
@@ -17,7 +18,7 @@ function dryGroundAverage(grid: WorldGrid, terrain: ApproachTerrain, cell: numbe
   let totalWeight = 0;
 
   for (const other of grid.cellsInRadius(x, z, grid.cellSize * SMOOTHING_CELLS)) {
-    if (terrain.coastDistance[other] <= 0 || touchesWaterCell(terrain, grid, other)) {
+    if (!isOnIsland(terrain.coastDistance, other) || touchesWaterCell(terrain, grid, other)) {
       continue;
     }
 
@@ -45,8 +46,9 @@ export function gradeBridgeApproaches(
   const footprint = Math.SQRT2 * grid.cellSize;
 
   function gradeApproach(crossing: Crossing, side: number): void {
-    const landing = side < 0 ? -crossing.startExtension : crossingLength(crossing) + crossing.endExtension;
-    const center = pointOnCrossing(crossing, landing + side * shoulder, 0);
+    const direction = crossingDirection(crossing);
+    const landing = side < 0 ? deckStart(crossing) : deckEnd(crossing);
+    const center = pointAlong(crossing, direction, landing + side * shoulder, 0);
 
     for (const cell of grid.cellsInRadius(center.x, center.z, shoulder)) {
       if (terrain.coastDistance[cell] <= footprint || isReserved(cell) || touchesWaterCell(terrain, grid, cell)) {
@@ -56,7 +58,8 @@ export function gradeBridgeApproaches(
       const x = grid.cellCenterX(cell);
       const z = grid.cellCenterZ(cell);
       const distance = Math.hypot(x - center.x, z - center.z);
-      const pastDeck = side * (crossingPointOf(crossing, x, z).along - landing);
+      const along = (x - crossing.startX) * direction.x + (z - crossing.startZ) * direction.z;
+      const pastDeck = side * (along - landing);
       const weight =
         (1 - smoothstep(0, shoulder, distance)) * smoothstep(footprint, footprint + grid.cellSize, pastDeck);
 

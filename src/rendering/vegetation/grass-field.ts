@@ -270,6 +270,7 @@ export class GrassField {
   readonly #center = uniform(new Vector2());
   readonly #clumpsPerSide: number;
   readonly #forward = new Vector3();
+  readonly #material: MeshStandardNodeMaterial;
   readonly #presence = uniform(1);
   readonly #spacing = uniform(NEAREST_SPACING);
 
@@ -279,7 +280,8 @@ export class GrassField {
     const geometry = createClumpGeometry(options.clumpsPerSide * options.clumpsPerSide);
     const uniforms = { center: this.#center, presence: this.#presence, spacing: this.#spacing };
 
-    this.mesh = new Mesh(geometry, createGrassMaterial(options, uniforms));
+    this.#material = createGrassMaterial(options, uniforms);
+    this.mesh = new Mesh(geometry, this.#material);
     this.mesh.frustumCulled = false;
     this.mesh.receiveShadow = true;
   }
@@ -307,5 +309,6 @@ export class GrassField {
 
   dispose(): void {
     this.mesh.geometry.dispose();
+    this.#material.dispose();
   }
 }

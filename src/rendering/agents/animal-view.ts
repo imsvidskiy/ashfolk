@@ -15,23 +15,20 @@ import { MaterialSlot } from "../../models/materials.ts";
 import { Pose } from "../../models/rig/pose.ts";
 import { SkeletonPoser } from "../../models/rig/skeleton-poser.ts";
 import { measureStride } from "../../models/rig/stride.ts";
-import { smoothstep } from "../../shared/math.ts";
 import { isTarget } from "../../simulation/hand/grab-target.ts";
 import { ANIMAL_STRIDE, AnimalField, restPositionOf } from "../../world/agent-buffers.ts";
 import { ANIMAL_POSES, type AnimalPose } from "../../world/agent-poses.ts";
-import { HIDDEN_LEVEL } from "../view-input.ts";
+import { HIDDEN_LEVEL, levelWithin } from "../view-input.ts";
 import { AgentMotion } from "./agent-motion.ts";
 import { AgentPalette, NO_ROW } from "./agent-palette.ts";
 import {
   type AgentViewInput,
   ANIMAL_WADING_DEPTH,
-  detailLevel,
-  farthestFigure,
   forgetUnseen,
   holdFigure,
-  type LevelDistances,
   liftOf,
   NO_SELECTION,
+  PoseBlender,
   selectedAgentId,
   slopeLean,
   standingHeight,
@@ -49,7 +46,8 @@ const ANIMAL_LAYOUT: PaletteLayout = {
   colorSlots: [MaterialSlot.Coat, MaterialSlot.CoatLight],
 };
 
-const LEVEL_DISTANCES: LevelDistances = { far: 650, high: 90, low: 160 };
+const FARTHEST_FIGURE = 650;
+const LEVEL_DISTANCES: readonly number[] = [90, 160, FARTHEST_FIGURE];
 const LEAN_REACH = 1.5;
 const SHORTEST_STRIDE = 0.5;
 const REFERENCE_SEED = 0.5;
@@ -139,27 +137,26 @@ function animateAnimal(input: AgentViewInput, visual: AnimalVisual, kindView: An
 
 export class AnimalView {
   readonly group = new Group();
-  readonly #blendedPose = new Pose(ANIMAL_BONE_COUNT);
   readonly #bounds = new Sphere(new Vector3(), ANIMAL_BOUNDING_RADIUS);
   readonly #kinds: Readonly<Record<AnimalKind, AnimalKindView>>;
   readonly #markerAnchor = new Vector3();
+  readonly #material: MeshStandardNodeMaterial;
   readonly #palette = new AgentPalette(ANIMAL_LAYOUT);
-  readonly #pose = new Pose(ANIMAL_BONE_COUNT);
-  readonly #previousPose = new Pose(ANIMAL_BONE_COUNT);
+  readonly #poses = new PoseBlender(ANIMAL_BONE_COUNT);
   readonly #seen = new Set<number>();
   readonly #visuals = new Map<number, AnimalVisual>();
   #hoveredSpot: GroundPoint | null = null;
   #selectedId = NO_SELECTION;
 
   constructor() {
-    const material = createSkinnedMaterial(this.#palette, ANIMAL_LAYOUT);
+    this.#material = createSkinnedMaterial(this.#palette, ANIMAL_LAYOUT);
 
     this.#kinds = {
-      deer: this.#createKindView("deer", material),
-      hare: this.#createKindView("hare", material),
-      ibex: this.#createKindView("ibex", material),
-      mammoth: this.#createKindView("mammoth", material),
-      wolf: this.#createKindView("wolf", material),
+      deer: this.#createKindView("deer", this.#material),
+      hare: this.#createKindView("hare", this.#material),
+      ibex: this.#createKindView("ibex", this.#material),
+      mammoth: this.#createKindView("mammoth", this.#material),
+      wolf: this.#createKindView("wolf", this.#material),
     };
   }
 
@@ -211,6 +208,7 @@ export class AnimalView {
       this.#kinds[kind].batches.dispose();
     }
 
+    this.#material.dispose();
     this.#palette.dispose();
   }
 
@@ -250,7 +248,7 @@ export class AnimalView {
     this.#bounds.center.set(x, y + ANIMAL_BOUNDING_LIFT, z);
 
     const distance = input.camera.position.distanceTo(this.#bounds.center);
-    const level = detailLevel(distance, LEVEL_DISTANCES, input.detail);
+    const level = levelWithin(distance, LEVEL_DISTANCES, input.detail);
 
     this.#mark(input, offset, this.#markerAnchor.set(x, y + MARKER_LIFT, z));
 
@@ -288,37 +286,24 @@ export class AnimalView {
 
     const style = ANIMAL_MARKERS[ANIMAL_KINDS[animals[offset + AnimalField.Kind]]];
     const isSelected = animals[offset + AnimalField.Id] === this.#selectedId;
-    const handover = farthestFigure(LEVEL_DISTANCES, input.detail);
+    const handover = FARTHEST_FIGURE * input.detail;
 
     input.markers.add(anchor, style, handover, isSelected, animals[offset + AnimalField.HerdId]);
   }
 
   #writePose(visual: AnimalVisual, kindView: AnimalKindView, row: number): void {
-    const { motion } = visual;
-
     const context = { variation: visual.variation };
 
-    poseAnimal(visual.kind, this.#pose, ANIMAL_POSES[motion.clip], motion.phase, context);
-
-    const pose = this.#blendIfNeeded(visual, context);
-
-    kindView.poser.pose(pose, visual.scales);
-    kindView.poser.writePalette(this.#palette.data, this.#palette.rowOffset(row));
-  }
-
-  #blendIfNeeded(visual: AnimalVisual, context: { readonly variation: number }): Pose {
-    const { motion } = visual;
-
-    if (motion.blend >= 1) {
-      return this.#pose;
-    }
-
-    const eased = smoothstep(0, 1, motion.blend);
-
-    poseAnimal(visual.kind, this.#previousPose, ANIMAL_POSES[motion.previousClip], motion.previousPhase, context);
-    this.#blendedPose.blendBetween(this.#previousPose, this.#pose, eased);
-
-    return this.#blendedPose;
+    this.#poses.write(
+      visual.motion,
+      (pose, clip, phase) => {
+        poseAnimal(visual.kind, pose, ANIMAL_POSES[clip], phase, context);
+      },
+      kindView.poser,
+      visual.scales,
+      this.#palette,
+      row
+    );
   }
 
   #visualFor(animals: Float32Array, offset: number): AnimalVisual {

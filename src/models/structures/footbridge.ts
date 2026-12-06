@@ -2,8 +2,9 @@ import { lerp } from "../../shared/math.ts";
 import { createRandom } from "../../shared/random.ts";
 import {
   type Crossing,
-  crossingLength,
+  deckEnd,
   deckHeightAt,
+  deckStart,
   FOOTBRIDGE_HALF_WIDTH,
   pointOnCrossing,
 } from "../../world/crossings.ts";
@@ -81,8 +82,8 @@ export function buildFootbridge(bridge: Crossing, heightAt: GroundHeight, level:
     level,
     random: createRandom(Math.floor(bridge.seed * 0x7f_ff_ff_ff)),
   };
-  const start = -bridge.startExtension;
-  const end = crossingLength(bridge) + bridge.endExtension;
+  const start = deckStart(bridge);
+  const end = deckEnd(bridge);
   const bays = Math.max(1, Math.ceil((end - start) / PIER_SPACING));
 
   for (let index = 0; index < bays; index += 1) {

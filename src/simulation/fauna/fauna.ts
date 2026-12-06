@@ -24,6 +24,7 @@ import {
   type InstinctsSnapshot,
   isHurt,
   type Pack,
+  type PackHunt,
   type PeopleSense,
 } from "./beast-instincts.ts";
 import { CALM_FEAR, startleAnimal } from "./fear.ts";
@@ -284,7 +285,14 @@ export class FaunaSystem {
 
   livingWithin(x: number, z: number, radius: number): Animal[] {
     return this.#animals.filter((animal) => {
-      return animal.isAlive && Math.hypot(animal.mover.x - x, animal.mover.z - z) < radius && !this.isHeld(animal);
+      if (!animal.isAlive || this.isHeld(animal)) {
+        return false;
+      }
+
+      const offsetX = animal.mover.x - x;
+      const offsetZ = animal.mover.z - z;
+
+      return Math.abs(offsetX) < radius && Math.abs(offsetZ) < radius && Math.hypot(offsetX, offsetZ) < radius;
     });
   }
 
@@ -295,8 +303,23 @@ export class FaunaSystem {
   }
 
   damageArea(x: number, z: number, radius: number, damage: number, cause: AnimalDeathCause): void {
-    for (const animal of this.livingWithin(x, z, radius)) {
-      const distance = Math.hypot(animal.mover.x - x, animal.mover.z - z);
+    for (const animal of this.#animals) {
+      if (!animal.isAlive || this.isHeld(animal)) {
+        continue;
+      }
+
+      const offsetX = animal.mover.x - x;
+      const offsetZ = animal.mover.z - z;
+
+      if (Math.abs(offsetX) >= radius || Math.abs(offsetZ) >= radius) {
+        continue;
+      }
+
+      const distance = Math.hypot(offsetX, offsetZ);
+
+      if (distance >= radius) {
+        continue;
+      }
 
       animal.health -= damage * (1 - distance / radius);
 
@@ -387,9 +410,13 @@ export class FaunaSystem {
   }
 
   update(tick: FaunaTick): void {
-    this.#predators = this.#animals.filter((animal) => {
-      return animal.isAlive && animal.kind === "wolf";
-    });
+    this.#predators.length = 0;
+
+    for (const animal of this.#animals) {
+      if (animal.isAlive && animal.kind === "wolf") {
+        this.#predators.push(animal);
+      }
+    }
 
     for (const herd of this.#herds) {
       this.#steerHerd(herd, tick);
@@ -576,7 +603,7 @@ export class FaunaSystem {
 
     const packHunt = this.#instincts.huntOf(animal.herdId);
 
-    this.#lookForThreats(animal, this.#instincts.isEngaged(animal, packHunt), tick);
+    this.#lookForThreats(animal, packHunt, tick);
     this.#instincts.watchCornered(animal, tick);
 
     const { hop } = animal.mover;
@@ -623,7 +650,7 @@ export class FaunaSystem {
     }
   }
 
-  #lookForThreats(animal: Animal, isEngaged: boolean, tick: FaunaTick): void {
+  #lookForThreats(animal: Animal, packHunt: PackHunt | null, tick: FaunaTick): void {
     animal.threatCheckSeconds -= tick.seconds;
 
     if (animal.threatCheckSeconds > 0) {
@@ -638,14 +665,17 @@ export class FaunaSystem {
     animal.threatCheckSeconds = between(this.#randomFor(animal.kind, tick), alertSeconds);
 
     const fire = tick.threats.dangerNear(x, z, FIRE_AWARENESS);
-    const hunter = tick.threats.hunterNear(x, z, fleeDistance);
 
     if (fire !== null) {
       startleAnimal(animal, fire.x, fire.z, 1);
     }
 
-    if (hunter !== null && !isEngaged) {
-      startleAnimal(animal, hunter.x, hunter.z, HUNTER_FEAR);
+    if (!this.#instincts.isEngaged(animal, packHunt)) {
+      const hunter = tick.threats.hunterNear(x, z, fleeDistance);
+
+      if (hunter !== null) {
+        startleAnimal(animal, hunter.x, hunter.z, HUNTER_FEAR);
+      }
     }
 
     const predator = isSmallGame ? this.#nearestPredator(x, z, fleeDistance) : null;
@@ -793,16 +823,26 @@ export class FaunaSystem {
 
   #disperse(days: number): void {
     const random = this.#smallGameRandom;
-    const groups = this.#herds.filter((herd) => {
-      return ANIMALS[herd.kind].isSmallGame;
-    });
+    const existingCount = this.#herds.length;
     const limit = Math.round(MOST_SMALL_GAME_GROUPS_PER_SQUARE_KILOMETER * this.#world.grid.squareKilometers);
 
-    let groupCount = groups.length;
+    let groupCount = 0;
 
-    for (const herd of groups) {
+    for (let index = 0; index < existingCount; index += 1) {
+      if (ANIMALS[this.#herds[index].kind].isSmallGame) {
+        groupCount += 1;
+      }
+    }
+
+    for (let index = 0; index < existingCount; index += 1) {
       if (groupCount >= limit) {
         return;
+      }
+
+      const herd = this.#herds[index];
+
+      if (!ANIMALS[herd.kind].isSmallGame) {
+        continue;
       }
 
       const isFull = herd.memberIds.length >= ANIMALS[herd.kind].maximumHerdSize;

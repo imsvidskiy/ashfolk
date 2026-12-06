@@ -331,12 +331,14 @@ export class VegetationStore implements VegetationChannels {
   }
 
   clearCell(cell: number): void {
-    for (const index of this.plantsInCell(cell)) {
-      const { form } = plantSpeciesDefinition(this.species[index]);
+    for (let index = this.#firstInCell[cell]; index !== NO_PLANT; ) {
+      const next = this.#nextInCell[index];
 
-      if (form !== "monument") {
+      if (plantSpeciesDefinition(this.species[index]).form !== "monument") {
         this.remove(index);
       }
+
+      index = next;
     }
   }
 

@@ -8,6 +8,10 @@ const STANDING_OFFSET = 0.9;
 const KNOWLEDGE_PER_PLANTING = 0.4;
 
 export function freeSpot(tick: PersonTick): PlotSpot | null {
+  if (tick.tribe.plots.length === 0) {
+    return null;
+  }
+
   const taken = new Set<PlotSpot>();
 
   for (const person of tick.context.people.membersOf(tick.tribe)) {
@@ -29,7 +33,7 @@ export function findPlanting(tick: PersonTick): PlantJob | null {
   return new PlantJob(tick, spot);
 }
 
-class PlantJob implements Job {
+export class PlantJob implements Job {
   readonly kind = "plant";
   readonly spot: PlotSpot;
   readonly #errand: Errand;

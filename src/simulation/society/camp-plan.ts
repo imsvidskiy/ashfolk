@@ -7,7 +7,7 @@ import { type Building, isComplete, NO_DEPOSIT } from "./buildings.ts";
 import { completedShelters, housingCapacity } from "./housing.ts";
 import type { SocietyContext } from "./society-context.ts";
 import { knows, type Tribe } from "./tribe.ts";
-import { campPoint, tribeBuildings } from "./tribe-places.ts";
+import { campPoint, findTribeBuilding, tribeBuildings } from "./tribe-places.ts";
 
 const DWELLING_LADDER: readonly BuildingKind[] = ["tent", "hut", "longhouse", "stoneHouse"];
 const MAXIMUM_SHELTERS = 12;
@@ -141,19 +141,25 @@ export function nearestDeposit(world: WorldState, kind: DepositKind, origin: Way
   return nearest;
 }
 
+function isMineOf(building: Building, world: WorldState, kind: DepositKind): boolean {
+  if (building.kind !== "mine") {
+    return false;
+  }
+
+  const deposit = world.depositById(building.depositId);
+
+  return deposit !== null && deposit.kind === kind;
+}
+
 export function mineFor(tribe: Tribe, context: SocietyContext, kind: DepositKind): Building | null {
-  return mineAmong(tribeBuildings(tribe, context.buildings), context.world, kind);
+  return findTribeBuilding(tribe, context.buildings, (building) => {
+    return isMineOf(building, context.world, kind);
+  });
 }
 
 function mineAmong(owned: readonly Building[], world: WorldState, kind: DepositKind): Building | null {
   const mine = owned.find((building) => {
-    if (building.kind !== "mine") {
-      return false;
-    }
-
-    const deposit = world.depositById(building.depositId);
-
-    return deposit !== null && deposit.kind === kind;
+    return isMineOf(building, world, kind);
   });
 
   if (mine === undefined) {
