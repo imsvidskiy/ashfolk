@@ -151,7 +151,7 @@ export function IslandClock({ calendar, isCompact = false }: IslandClockProps) {
 
           <input
             aria-describedby={dateId}
-            aria-label="Island clock"
+            aria-label="Island Clock"
             aria-valuetext={clock}
             className="pointer-events-none absolute inset-0 m-0 size-full opacity-0"
             max={MINUTES_PER_DAY - 1}

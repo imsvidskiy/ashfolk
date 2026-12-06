@@ -58,7 +58,7 @@ describe("island section", () => {
 
     await expect.element(create).toBeDisabled();
 
-    await screen.getByRole("button", { name: "Random seed" }).click();
+    await screen.getByRole("button", { name: "Random Seed" }).click();
 
     await expect.element(seed).toHaveValue(expect.stringMatching(WHOLE_NUMBER));
     await expect.element(create).toBeEnabled();

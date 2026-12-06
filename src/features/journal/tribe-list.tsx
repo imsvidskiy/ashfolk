@@ -46,7 +46,7 @@ function MigrationMark({ tribe }: { readonly tribe: TribeSummary }) {
   return (
     <span className="text-ink-muted flex items-center gap-1 text-xs">
       <GameIcon name="migration" size={18} />
-      On the move
+      On the Move
     </span>
   );
 }

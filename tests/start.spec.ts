@@ -20,7 +20,7 @@ test.describe("the start screen", () => {
 
     const film = page.locator("video");
 
-    await expect(page.getByRole("button", { name: "Grow the island" })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Grow the Island" })).toBeEnabled();
     await expect(film).toHaveCount(0);
     expect(videoRequests).toBe(0);
 
@@ -43,16 +43,16 @@ test.describe("the start screen", () => {
 
     await expect(film).toHaveCount(0);
     await expect(page.locator(`img[src="${poster}"][alt=""]`)).toBeVisible();
-    await expect(page.getByRole("button", { name: "Grow the island" })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Grow the Island" })).toBeEnabled();
   });
 
   it("names a square world and grows it", async ({ page }) => {
     await page.goto("/");
 
     await page.getByRole("textbox", { name: "Name" }).fill("Old Ford");
-    await page.getByText("Island options", { exact: true }).click();
+    await page.getByText("Island Options", { exact: true }).click();
     await page.getByRole("button", { exact: true, name: "Square" }).click();
-    await page.getByRole("button", { name: "Grow the island" }).click();
+    await page.getByRole("button", { name: "Grow the Island" }).click();
 
     await expect(page).toHaveURL((address) => {
       return address.searchParams.get("name") === "Old Ford" && address.searchParams.get("shape") === "square";
@@ -67,6 +67,6 @@ test.describe("the start screen", () => {
     });
     await page.goto("/?seed=7&quality=low&paused=1");
 
-    await expect(page.getByRole("alert")).toContainText("The island could not rise");
+    await expect(page.getByRole("alert")).toContainText("The Island Could Not Rise");
   });
 });

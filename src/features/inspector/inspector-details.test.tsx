@@ -53,7 +53,7 @@ describe("building details", () => {
 
     const screen = await render(<BuildingDetails building={building} />);
 
-    await expect.element(screen.getByText("On fire")).toBeVisible();
+    await expect.element(screen.getByText("On Fire")).toBeVisible();
   });
 
   it("shows how far the construction has come", async () => {
@@ -61,7 +61,7 @@ describe("building details", () => {
 
     const screen = await render(<BuildingDetails building={building} />);
 
-    await expect.element(screen.getByText("Being built · 40%")).toBeVisible();
+    await expect.element(screen.getByText("Being Built · 40%")).toBeVisible();
   });
 
   it("marks a finished building as standing with its condition", async () => {
@@ -87,7 +87,7 @@ describe("building details", () => {
 
     const screen = await render(<BuildingDetails building={campfire} />);
 
-    await expect.element(screen.getByRole("meter", { name: "Gone out" })).toBeVisible();
+    await expect.element(screen.getByRole("meter", { name: "Gone Out" })).toBeVisible();
     await expect.element(screen.getByRole("meter", { name: "Firewood" })).not.toBeInTheDocument();
   });
 
@@ -96,7 +96,7 @@ describe("building details", () => {
 
     const screen = await render(<BuildingDetails building={campfire} />);
 
-    await expect.element(screen.getByText("Being built · 50%")).toBeVisible();
+    await expect.element(screen.getByText("Being Built · 50%")).toBeVisible();
     await expect.element(screen.getByRole("meter", { name: "Firewood" })).not.toBeInTheDocument();
   });
 
@@ -228,8 +228,8 @@ describe("tribe details", () => {
     await expect.element(screen.getByText("Longhouse ×2", { exact: true })).toBeVisible();
     await expect.element(screen.getByText("Smelter", { exact: true })).toBeVisible();
     await expect.element(screen.getByText("4 (Wheat 3)", { exact: true })).toBeVisible();
-    await expect.element(screen.getByText("Orchard trees", { exact: true })).toBeVisible();
-    await expect.element(screen.getByText("Woodlot trees", { exact: true })).not.toBeInTheDocument();
+    await expect.element(screen.getByText("Orchard Trees", { exact: true })).toBeVisible();
+    await expect.element(screen.getByText("Woodlot Trees", { exact: true })).not.toBeInTheDocument();
   });
 
   it("shows the faith and the progress towards the next discovery", async () => {

@@ -17,14 +17,14 @@ describe("install guide dialog", () => {
     );
 
     await screen.getByRole("button", { name: "Menu" }).click();
-    await screen.getByRole("menuitem", { name: "Install the app" }).click();
+    await screen.getByRole("menuitem", { name: "Install the App" }).click();
 
     const guide = screen.getByRole("dialog", { name: "Install Ashfolk" });
 
     await expect.element(guide).toBeVisible();
     await expect.element(guide.getByText("then Add to Home Screen", { exact: false })).toBeVisible();
 
-    await screen.getByRole("button", { name: "Got it" }).click();
+    await screen.getByRole("button", { name: "Got It" }).click();
 
     await expect.element(guide).not.toBeInTheDocument();
   });

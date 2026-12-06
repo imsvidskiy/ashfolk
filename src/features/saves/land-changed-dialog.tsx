@@ -74,7 +74,7 @@ export function LandChangedDialog() {
             <Island className="flex flex-col gap-5 p-5 sm:p-6">
               <div className="flex flex-col gap-2">
                 <AlertDialog.Title className="text-ink text-lg leading-tight font-semibold">
-                  The land has changed
+                  The Land Has Changed
                 </AlertDialog.Title>
 
                 <AlertDialog.Description className="text-ink-soft text-sm">
@@ -89,16 +89,16 @@ export function LandChangedDialog() {
 
               <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
                 <TextButton onClick={handleAllWorlds} tone="quiet">
-                  All worlds
+                  All Worlds
                 </TextButton>
 
                 <TextButton onClick={handlePlayOn} tone="outline">
-                  Play on
+                  Play On
                 </TextButton>
 
                 <TextButton onClick={handleGrowAnew} tone="accent">
                   <Sprout aria-hidden="true" size={16} />
-                  Grow anew
+                  Grow Anew
                 </TextButton>
               </div>
             </Island>

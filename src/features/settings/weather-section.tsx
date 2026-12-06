@@ -17,7 +17,7 @@ import { FIELD_GRID, SettingsGroup } from "./settings-group.tsx";
 const AUTOMATIC = "automatic";
 
 const WEATHER_OPTIONS = [
-  { label: "Changes by itself", value: AUTOMATIC },
+  { label: "Changes by Itself", value: AUTOMATIC },
   ...WEATHER_KINDS.map((kind) => {
     return { label: WEATHER[kind].name, value: kind };
   }),
@@ -108,7 +108,7 @@ function WeatherSettings({ weather }: { readonly weather: WeatherView }) {
           <RangeField
             description="Where the wind blows from."
             format={formatWindDirection}
-            label="Wind from"
+            label="Wind From"
             maximum={359}
             minimum={0}
             onChange={handleDirectionChange}
@@ -119,7 +119,7 @@ function WeatherSettings({ weather }: { readonly weather: WeatherView }) {
           <RangeField
             description="Base wind speed before gusts."
             format="kilometersPerHour"
-            label="Wind speed"
+            label="Wind Speed"
             maximum={MAXIMUM_WIND_SPEED}
             minimum={0}
             onChange={handleSpeedChange}

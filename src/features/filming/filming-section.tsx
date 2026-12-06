@@ -15,12 +15,12 @@ const SHADOW_TOGGLES: readonly FilmingToggle[] = [
   {
     description: "Shadows reach across the whole island, and plants cast them at every distance.",
     key: "hasFarShadows",
-    label: "Shadows at any distance",
+    label: "Shadows at Any Distance",
   },
   {
     description: "The shadow map grows to 8192 pixels, or the largest the graphics card holds.",
     key: "hasSharpestShadows",
-    label: "Max shadow resolution",
+    label: "Max Shadow Resolution",
   },
 ];
 
@@ -28,17 +28,17 @@ const DETAIL_TOGGLES: readonly FilmingToggle[] = [
   {
     description: "Trees never drop out in the distance, and their detailed models reach farther.",
     key: "hasFarPlants",
-    label: "Vegetation at any distance",
+    label: "Vegetation at Any Distance",
   },
   {
     description: "Terrain and water keep their finest level of detail everywhere.",
     key: "hasFinestGround",
-    label: "Max terrain and water detail",
+    label: "Max Terrain and Water Detail",
   },
   {
     description: "The resolution stays sharp instead of dropping when frames run slow.",
     key: "isResolutionHeld",
-    label: "Hold full resolution",
+    label: "Hold Full Resolution",
   },
 ];
 
@@ -46,12 +46,12 @@ const FRAME_TOGGLES: readonly FilmingToggle[] = [
   {
     description: "Markers over people and animals, tribe banners and place names.",
     key: "areMarkersHidden",
-    label: "Hide markers",
+    label: "Hide Markers",
   },
   {
     description: "The panels, dock and minimap. Bring them back with H, or tap the screen and press Show.",
     key: "isInterfaceHidden",
-    label: "Hide interface",
+    label: "Hide Interface",
   },
 ];
 
@@ -120,7 +120,7 @@ function FilmingControls({ filming }: { readonly filming: Filming }) {
         </p>
 
         <TextButton className="-mr-3 h-8 px-3" onClick={handleToggleAll} tone="quiet">
-          {isAllOn ? "All off" : "All on"}
+          {isAllOn ? "All Off" : "All On"}
         </TextButton>
       </div>
 

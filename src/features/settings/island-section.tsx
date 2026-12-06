@@ -27,10 +27,10 @@ function NewWorld() {
   const draft = useWorldDraft(launch, createWorld);
 
   return (
-    <form aria-label="New world" className={GROUP_CLASS} onSubmit={draft.handleSubmit}>
+    <form aria-label="New World" className={GROUP_CLASS} onSubmit={draft.handleSubmit}>
       <GroupHeading
         description="Every seed grows a different island. The current one stays in your worlds."
-        title="New world"
+        title="New World"
       />
 
       <NameField onChange={draft.handleNameChange} onRoll={draft.handleNameRoll} value={draft.nameText} />

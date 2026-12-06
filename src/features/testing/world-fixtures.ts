@@ -150,7 +150,7 @@ export function createBuildingInspection(overrides: Partial<BuildingInspection> 
 
 export function createCellInspection(overrides: Partial<CellInspection> = {}): CellInspection {
   return {
-    biomeName: "Broadleaf forest",
+    biomeName: "Broadleaf Forest",
     fire: 0,
     groundName: "Grass",
     height: 212.4,

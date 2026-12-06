@@ -24,17 +24,17 @@ import { WorldRulesSection } from "./world-rules-section.tsx";
 
 const SECTIONS = {
   general: { Content: GeneralSection, Icon: SlidersHorizontal, label: "General" },
-  island: { Content: IslandSection, Icon: FolderOpen, label: "Island & saves" },
-  photo: { Content: FilmingSection, Icon: Camera, label: "Photo mode" },
+  island: { Content: IslandSection, Icon: FolderOpen, label: "Island & Saves" },
+  photo: { Content: FilmingSection, Icon: Camera, label: "Photo Mode" },
   sound: { Content: SoundSection, Icon: Volume2, label: "Sound" },
-  time: { Content: TimeSection, Icon: Clock3, label: "Time & seasons" },
+  time: { Content: TimeSection, Icon: Clock3, label: "Time & Seasons" },
   weather: { Content: WeatherSection, Icon: CloudSun, label: "Weather" },
-  world: { Content: WorldRulesSection, Icon: ListChecks, label: "World rules" },
+  world: { Content: WorldRulesSection, Icon: ListChecks, label: "World Rules" },
 };
 
 const GROUPS: readonly { readonly label: string; readonly tabs: readonly SettingsTab[] }[] = [
   { label: "Preferences", tabs: ["general", "sound", "photo"] },
-  { label: "This island", tabs: ["island", "time", "weather", "world"] },
+  { label: "This Island", tabs: ["island", "time", "weather", "world"] },
 ];
 
 function isSettingsTab(value: unknown): value is SettingsTab {
@@ -54,7 +54,7 @@ function handleSectionChange(event: ChangeEvent<HTMLSelectElement>): void {
 function SectionTabs() {
   return (
     <Tabs.List
-      aria-label="Settings sections"
+      aria-label="Settings Sections"
       className="border-line bg-canvas/60 flex w-48 shrink-0 flex-col gap-5 overflow-y-auto border-r p-3"
     >
       {GROUPS.map((group) => {
@@ -99,7 +99,7 @@ function SectionSelect({ tab }: { readonly tab: SettingsTab }) {
       />
 
       <select
-        aria-label="Settings section"
+        aria-label="Settings Section"
         className={cn(
           FOCUS_RING,
           "h-11 w-full appearance-none rounded-xl bg-transparent pr-10 pl-10 text-sm font-semibold"

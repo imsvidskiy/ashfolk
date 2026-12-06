@@ -34,8 +34,8 @@ describe("journal sheet", () => {
     const sheet = page.getByRole("dialog", { name: "Deer" });
 
     await expect.element(sheet).toBeVisible();
-    await expect.element(sheet.getByRole("region", { name: "Selection details" })).toBeVisible();
-    await expect.element(sheet.getByRole("button", { name: "Back to the journal" })).not.toBeInTheDocument();
+    await expect.element(sheet.getByRole("region", { name: "Selection Details" })).toBeVisible();
+    await expect.element(sheet.getByRole("button", { name: "Back to the Journal" })).not.toBeInTheDocument();
   });
 
   it("shows the way back to the journal over a card opened from it", async () => {
@@ -46,7 +46,7 @@ describe("journal sheet", () => {
 
     const sheet = page.getByRole("dialog", { name: "Deer" });
 
-    await expect.element(sheet.getByRole("button", { name: "Back to the journal" })).toBeVisible();
+    await expect.element(sheet.getByRole("button", { name: "Back to the Journal" })).toBeVisible();
     await expect.element(sheet.getByRole("region", { name: "Journal" })).not.toBeInTheDocument();
   });
 });

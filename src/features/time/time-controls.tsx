@@ -75,7 +75,7 @@ export function TimeControls() {
       <span aria-hidden="true" className="bg-line mx-1 h-5 w-px shrink-0" />
 
       <ToggleGroup
-        aria-label="Game speed"
+        aria-label="Game Speed"
         className="flex flex-1 justify-between gap-0.5 max-[23rem]:hidden"
         onValueChange={handleSpeedChange}
         value={pressedSpeeds}
@@ -86,7 +86,7 @@ export function TimeControls() {
       </ToggleGroup>
 
       <select
-        aria-label="Game speed"
+        aria-label="Game Speed"
         className={cn(FOCUS_RING, "text-ink hidden h-9 rounded-full px-2 text-sm font-semibold max-[23rem]:block")}
         onChange={handleSelectChange}
         value={isPaused || speed === undefined ? "" : speed}

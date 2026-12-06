@@ -86,7 +86,7 @@ function RecoveryMessage({ message, onRetry, title }: FailureMessageProps & { re
       <div className="flex gap-2">
         <TextButton onClick={onRetry} tone="accent">
           <RotateCcw aria-hidden="true" size={16} />
-          Start again
+          Start Again
         </TextButton>
 
         <TextButton onClick={chooseWorld} tone="outline">
@@ -104,7 +104,7 @@ function GraphicsLostMessage({ saved }: { readonly saved: Promise<unknown> }) {
     <Island className={RECOVERY_PANEL}>
       <FailureMessage
         message="Your browser's graphics stopped working. Reload to carry on from your last save, or try Chrome."
-        title="The island went dark"
+        title="The Island Went Dark"
       />
 
       <TextButton disabled={isReloading} onClick={handleReload} tone="accent">
@@ -118,13 +118,13 @@ function GraphicsLostMessage({ saved }: { readonly saved: Promise<unknown> }) {
 function StatusMessage({ status }: { readonly status: Exclude<EngineStatus, { kind: "ready" }> }) {
   switch (status.kind) {
     case "failed":
-      return <RecoveryMessage message={status.message} onRetry={retryLaunch} title="The island could not rise" />;
+      return <RecoveryMessage message={status.message} onRetry={retryLaunch} title="The Island Could Not Rise" />;
     case "graphicsLost":
       return <GraphicsLostMessage saved={status.saved} />;
     case "loading":
       return <LoadingScene island={status.island} stage={status.stage} />;
     case "stopped":
-      return <RecoveryMessage message={status.message} onRetry={startAgain} title="The simulation stopped" />;
+      return <RecoveryMessage message={status.message} onRetry={startAgain} title="The Simulation Stopped" />;
     default:
       return status satisfies never;
   }

@@ -55,8 +55,8 @@ describe("panel bar", () => {
     const screen = await render(<PanelBar />);
 
     const panels = screen.getByRole("navigation", { name: "Panels" });
-    const views = panels.getByRole("group", { name: "World views" });
-    const more = panels.getByRole("button", { name: "More options" });
+    const views = panels.getByRole("group", { name: "World Views" });
+    const more = panels.getByRole("button", { name: "More Options" });
 
     await expect.element(views.getByRole("button", { name: "Journal" })).toBeVisible();
     await expect.element(views.getByRole("button", { name: "Map" })).toBeVisible();
@@ -78,7 +78,7 @@ describe("panel bar", () => {
 
     const screen = await render(<PanelBar />);
 
-    await screen.getByRole("button", { name: "More options" }).click();
+    await screen.getByRole("button", { name: "More Options" }).click();
     await screen.getByRole("menuitem", { name: "Settings" }).click();
 
     const state = useInterfaceStore.getState();

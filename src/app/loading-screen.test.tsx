@@ -43,9 +43,9 @@ describe("loading screen", () => {
 
     const screen = await render(<LoadingScreen />);
 
-    await expect.element(screen.getByRole("alert").getByText("The island could not rise")).toBeVisible();
+    await expect.element(screen.getByRole("alert").getByText("The Island Could Not Rise")).toBeVisible();
     await expect.element(screen.getByText("WebGPU is not available")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Start again" }).element().closest(".island")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Start Again" }).element().closest(".island")).not.toBeNull();
   });
 
   it("retries a failed fresh launch without opening browser storage", async () => {
@@ -62,7 +62,7 @@ describe("loading screen", () => {
     });
     const screen = await render(<LoadingScreen />);
 
-    await screen.getByRole("button", { name: "Start again" }).click();
+    await screen.getByRole("button", { name: "Start Again" }).click();
 
     const after = useLaunchStore.getState();
     const source = await worldSourceFor(after.request.options, after.request.savedWorldId);
@@ -94,7 +94,7 @@ describe("loading screen", () => {
 
     const screen = await render(<LoadingScreen />);
 
-    await expect.element(screen.getByRole("alert").getByText("The island went dark")).toBeVisible();
+    await expect.element(screen.getByRole("alert").getByText("The Island Went Dark")).toBeVisible();
 
     const button = screen.getByRole("button", { name: "Reload" });
 
@@ -123,10 +123,10 @@ describe("loading screen", () => {
 
     const screen = await render(<LoadingScreen />);
 
-    await expect.element(screen.getByRole("alert").getByText("The simulation stopped")).toBeVisible();
+    await expect.element(screen.getByRole("alert").getByText("The Simulation Stopped")).toBeVisible();
     await expect.element(screen.getByText("The worker crashed")).toBeVisible();
 
-    await screen.getByRole("button", { name: "Start again" }).click();
+    await screen.getByRole("button", { name: "Start Again" }).click();
 
     expect(useLaunchStore.getState().launch).not.toBe(launch);
     expect(useLaunchStore.getState().launch.seed).toBe(launch.seed);

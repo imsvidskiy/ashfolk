@@ -33,7 +33,7 @@ export function StartScreen() {
           </header>
 
           <section
-            aria-label="World selection"
+            aria-label="World Selection"
             className="min-h-0 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6"
           >
             <WorldMenu />

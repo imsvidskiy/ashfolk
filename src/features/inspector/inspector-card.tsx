@@ -21,7 +21,7 @@ const KIND_ICONS: Readonly<Record<Inspection["kind"], GameIconName>> = {
 const PERSON_NOUNS: Readonly<Record<AgeGroup, { readonly female: string; readonly male: string }>> = {
   adult: { female: "Woman", male: "Man" },
   child: { female: "Girl", male: "Boy" },
-  elder: { female: "Elder woman", male: "Elder man" },
+  elder: { female: "Elder Woman", male: "Elder Man" },
 };
 
 interface InspectorCardProps {
@@ -50,7 +50,7 @@ export function titleOf(inspection: Inspection): string {
 function subtitleOf(inspection: Inspection): string {
   switch (inspection.kind) {
     case "animal":
-      return inspection.isYoung ? "Young animal" : "Wild animal";
+      return inspection.isYoung ? "Young Animal" : "Wild Animal";
     case "building":
       return inspection.tribeName;
     case "cell":
@@ -58,7 +58,7 @@ function subtitleOf(inspection: Inspection): string {
     case "person":
       return `${personNoun(inspection)}, ${inspection.age} · ${inspection.tribeName}`;
     case "tribe":
-      return inspection.summary.isMigrating ? "On the move" : "Settled";
+      return inspection.summary.isMigrating ? "On the Move" : "Settled";
     default:
       return inspection satisfies never;
   }
@@ -134,21 +134,21 @@ function FollowButton({ inspection }: { readonly inspection: Inspection }) {
     <IconButton
       icon={<Crosshair aria-hidden="true" size={17} />}
       isPressed={isFollowing}
-      label="Follow with the camera"
+      label="Follow with the Camera"
       onClick={handleFollow}
     />
   );
 }
 
 function CloseButton({ onClose }: { readonly onClose: () => void }) {
-  return <IconButton icon={<X aria-hidden="true" size={18} />} label="Close the card" onClick={onClose} />;
+  return <IconButton icon={<X aria-hidden="true" size={18} />} label="Close the Card" onClick={onClose} />;
 }
 
 function BackRow({ onBack, onClose }: { readonly onBack: () => void; readonly onClose: () => void }) {
   return (
     <div className="flex items-center justify-between">
       <TextButton
-        aria-label="Back to the journal"
+        aria-label="Back to the Journal"
         className="-ml-1 h-8 gap-1 pr-3 pl-1.5 pointer-coarse:h-10"
         onClick={onBack}
         tone="quiet"
@@ -164,7 +164,7 @@ function BackRow({ onBack, onClose }: { readonly onBack: () => void; readonly on
 
 export function InspectorCard({ inspection, onBack, onClose }: InspectorCardProps) {
   return (
-    <section aria-label="Selection details" className="flex min-h-0 flex-col gap-3">
+    <section aria-label="Selection Details" className="flex min-h-0 flex-col gap-3">
       {onBack === undefined ? null : <BackRow onBack={onBack} onClose={onClose} />}
 
       <header className="flex items-center gap-3">

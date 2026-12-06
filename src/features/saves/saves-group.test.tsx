@@ -31,7 +31,7 @@ describe("saves group", () => {
     const worldId = await connectWorld();
     const screen = await render(<SavesGroup />);
 
-    await screen.getByRole("button", { name: "Save now" }).click();
+    await screen.getByRole("button", { name: "Save Now" }).click();
 
     await expect.element(screen.getByText("Saved just now. The world saves itself every minute.")).toBeVisible();
     expect(await listSavedWorlds()).toMatchObject([{ id: worldId }]);
@@ -45,7 +45,7 @@ describe("saves group", () => {
 
     const screen = await render(<SavesGroup />);
 
-    await screen.getByRole("button", { name: "All worlds" }).click();
+    await screen.getByRole("button", { name: "All Worlds" }).click();
 
     await expect
       .poll(() => {

@@ -11,7 +11,7 @@ test("the phone layout opens the journal sheet and the settings from the menu", 
 
   await expect(sheet.getByRole("tab", { name: "Chronicle" })).toBeVisible();
 
-  await sheet.getByRole("button", { name: "Close the journal" }).click();
+  await sheet.getByRole("button", { name: "Close the Journal" }).click();
 
   await expect(sheet).toBeHidden();
 

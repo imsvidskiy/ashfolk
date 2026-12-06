@@ -44,7 +44,7 @@ function WorldViews() {
   return (
     <>
       <Menu.Group>
-        <Menu.GroupLabel className={GROUP_LABEL}>World views</Menu.GroupLabel>
+        <Menu.GroupLabel className={GROUP_LABEL}>World Views</Menu.GroupLabel>
 
         <MenuEntry icon={<BookOpen aria-hidden="true" size={17} />} onClick={handleJournal}>
           Journal
@@ -89,9 +89,9 @@ function InstallEntry() {
     <>
       <Menu.Separator className={SEPARATOR} />
 
-      <Menu.Group aria-label="App installation">
+      <Menu.Group aria-label="App Installation">
         <MenuEntry icon={<Download aria-hidden="true" size={17} />} onClick={install}>
-          Install the app
+          Install the App
         </MenuEntry>
       </Menu.Group>
     </>
@@ -103,7 +103,7 @@ export function GameMenu({ isCompact = false }: { readonly isCompact?: boolean }
     return state.openSettings;
   });
   const Icon = isCompact ? MenuIcon : Ellipsis;
-  const label = isCompact ? "Menu" : "More options";
+  const label = isCompact ? "Menu" : "More Options";
 
   return (
     <Menu.Root>
@@ -125,8 +125,8 @@ export function GameMenu({ isCompact = false }: { readonly isCompact?: boolean }
           >
             {isCompact ? <WorldViews /> : null}
 
-            <Menu.Group aria-label="Game controls">
-              {isCompact ? <Menu.GroupLabel className={GROUP_LABEL}>Game controls</Menu.GroupLabel> : null}
+            <Menu.Group aria-label="Game Controls">
+              {isCompact ? <Menu.GroupLabel className={GROUP_LABEL}>Game Controls</Menu.GroupLabel> : null}
 
               <MenuEntry icon={<Settings aria-hidden="true" size={17} />} onClick={openSettings}>
                 Settings

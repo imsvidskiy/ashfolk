@@ -57,7 +57,7 @@ export function NameField({ onChange, onRoll, value }: RolledFieldProps) {
         />
       </label>
 
-      <IconButton icon={<Dices aria-hidden="true" size={18} />} label="Random name" onClick={onRoll} />
+      <IconButton icon={<Dices aria-hidden="true" size={18} />} label="Random Name" onClick={onRoll} />
     </div>
   );
 }
@@ -76,7 +76,7 @@ export function SeedField({ className, onChange, onRoll, value }: SeedFieldProps
         />
       </label>
 
-      <IconButton icon={<Dices aria-hidden="true" size={18} />} label="Random seed" onClick={onRoll} />
+      <IconButton icon={<Dices aria-hidden="true" size={18} />} label="Random Seed" onClick={onRoll} />
     </div>
   );
 }

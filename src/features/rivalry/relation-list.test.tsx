@@ -71,7 +71,7 @@ describe("relation list", () => {
 
     const screen = await render(<RelationList />);
 
-    const raids = screen.getByRole("region", { name: "Raids under way" });
+    const raids = screen.getByRole("region", { name: "Raids Under Way" });
 
     await expect.element(raids.getByText("Fighting at the camp")).toBeVisible();
     await expect.element(raids.getByText("5", { exact: true })).toBeVisible();
@@ -98,7 +98,7 @@ describe("relation list", () => {
 
     const screen = await render(<RelationList />);
 
-    await screen.getByRole("region", { name: "Raids under way" }).getByRole("button").click();
+    await screen.getByRole("region", { name: "Raids Under Way" }).getByRole("button").click();
 
     expect(focusOn).toHaveBeenCalledWith(-400, 0, expect.any(Number));
     expect(useInterfaceStore.getState().isJournalOpen).toBe(false);

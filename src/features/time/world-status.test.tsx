@@ -35,7 +35,7 @@ describe("world status", () => {
     showWorld({ calendar: createCalendar({ hours: 0.25 }), isPaused: true });
 
     const screen = await render(<WorldStatus />);
-    const clock = screen.getByRole("slider", { name: "Island clock" });
+    const clock = screen.getByRole("slider", { name: "Island Clock" });
     const { left, top, height } = screen.getByText("00:15").element().getBoundingClientRect();
     const x = Math.ceil(left) + 1;
     const y = Math.round(top + height / 2);
@@ -92,7 +92,7 @@ describe("world status", () => {
     showWorld({ calendar: createCalendar({ hours: 10 }) });
 
     const screen = await render(<WorldStatus />);
-    const clock = screen.getByRole("slider", { name: "Island clock" });
+    const clock = screen.getByRole("slider", { name: "Island Clock" });
     const { left, top, width, height } = screen.getByText("10:00").element().getBoundingClientRect();
     const x = Math.round(left + width / 2);
     const y = Math.round(top + height / 2);
@@ -124,7 +124,7 @@ describe("compact clock", () => {
     showWorld({ calendar: createCalendar({ hours: 6.25 }) });
 
     const screen = await render(<CompactClock />);
-    const clock = screen.getByRole("slider", { name: "Island clock" });
+    const clock = screen.getByRole("slider", { name: "Island Clock" });
 
     clock.element().focus();
     await userEvent.keyboard("{ArrowRight}");

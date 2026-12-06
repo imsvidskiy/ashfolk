@@ -39,7 +39,7 @@ describe("general settings", () => {
   it("turns the map labels off and on", async () => {
     const screen = await render(<GeneralSection />);
 
-    const labels = screen.getByRole("switch", { name: "Map labels" });
+    const labels = screen.getByRole("switch", { name: "Map Labels" });
 
     await expect.element(labels).toBeChecked();
 
@@ -94,7 +94,7 @@ describe("general settings", () => {
 
     const screen = await render(<GeneralSection />);
 
-    await screen.getByRole("button", { name: "Restart guide" }).click();
+    await screen.getByRole("button", { name: "Restart Guide" }).click();
 
     expect(useGuideStore.getState().progress.isOff).toBe(false);
     expect(useGuideStore.getState().progress.done).toEqual([]);

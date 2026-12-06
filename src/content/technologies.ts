@@ -132,7 +132,7 @@ export const TECHNOLOGIES: readonly TechnologyDefinition[] = [
   {
     cost: 510,
     id: "copper",
-    name: "Copper smelting",
+    name: "Copper Smelting",
     needs: { amount: 6, resource: "copperOre" },
     requires: ["mining"],
   },

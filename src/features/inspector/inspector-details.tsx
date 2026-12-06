@@ -32,8 +32,8 @@ function landFacts({ farmland }: TribeSummary) {
   const fields = farmland.crops.length > 0 ? `${farmland.fields} (${crops})` : farmland.fields;
   const facts = [
     { label: "Fields", value: fields },
-    { label: "Orchard trees", value: farmland.orchardTrees },
-    { label: "Woodlot trees", value: farmland.woodlotTrees },
+    { label: "Orchard Trees", value: farmland.orchardTrees },
+    { label: "Woodlot Trees", value: farmland.woodlotTrees },
   ];
 
   return facts.filter((fact) => {
@@ -71,11 +71,11 @@ export function AnimalDetails({ animal }: { readonly animal: AnimalInspection })
 
 function BuildingState({ building }: { readonly building: BuildingInspection }) {
   if (building.isBurning) {
-    return <Badge tone="ember">On fire</Badge>;
+    return <Badge tone="ember">On Fire</Badge>;
   }
 
   if (building.progress < 1) {
-    return <Badge tone="muted">{`Being built · ${formatPercent(building.progress)}`}</Badge>;
+    return <Badge tone="muted">{`Being Built · ${formatPercent(building.progress)}`}</Badge>;
   }
 
   return <Badge tone="meadow">Standing</Badge>;
@@ -86,7 +86,7 @@ function CampfireFuel({ building }: { readonly building: BuildingInspection }) {
     return null;
   }
 
-  const label = building.fuel > LIT_CAMPFIRE_FUEL ? "Firewood" : "Gone out";
+  const label = building.fuel > LIT_CAMPFIRE_FUEL ? "Firewood" : "Gone Out";
 
   return <MeterBar label={label} tone="dawn" value={building.fuel} />;
 }
@@ -145,7 +145,7 @@ export function CellDetails({ cell }: { readonly cell: CellInspection }) {
     { label: "Ground", value: cell.groundName },
     { label: "Height", value: `${Math.round(cell.height)} m` },
     { label: "Temperature", value: `${Math.round(cell.temperature)} °C` },
-    { label: "Water depth", value: cell.waterDepth > 0 ? `${cell.waterDepth.toFixed(1)} m` : "Dry" },
+    { label: "Water Depth", value: cell.waterDepth > 0 ? `${cell.waterDepth.toFixed(1)} m` : "Dry" },
     { label: "Snow", value: formatPercent(cell.snow) },
     { label: "Wetness", value: formatPercent(cell.wetness) },
     { label: "Scorched", value: formatPercent(cell.scorch) },
@@ -192,7 +192,7 @@ function EraSteps({ era }: { readonly era: EraView }) {
         })}
       </ol>
 
-      <span className="text-ink-muted text-xs">{era.nextName === null ? "Last era" : `Next: ${era.nextName}`}</span>
+      <span className="text-ink-muted text-xs">{era.nextName === null ? "Last Era" : `Next: ${era.nextName}`}</span>
     </div>
   );
 }
@@ -213,7 +213,7 @@ export function TribeDetails({ tribe }: { readonly tribe: TribeInspection }) {
   const facts = [
     { label: "Era", value: summary.eraName },
     { label: "People", value: `${summary.population} (${summary.children} children)` },
-    { label: "Births · deaths", value: `${summary.births} · ${summary.deaths}` },
+    { label: "Births · Deaths", value: `${summary.births} · ${summary.deaths}` },
     { label: "Tools", value: TOOL_MATERIAL_DEFINITIONS[summary.tools].name },
   ];
   const land = landFacts(summary);

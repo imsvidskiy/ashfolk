@@ -186,7 +186,7 @@ describe("findLandmarks", () => {
     const landmarks = findLandmarks(sourceWith([], 7, [circle]));
 
     expect(landmarks).toContainEqual(
-      expect.objectContaining({ detail: "Stone circle", id: "monument-4", kind: "monument", name: "Whispering Ring" })
+      expect.objectContaining({ detail: "Stone Circle", id: "monument-4", kind: "monument", name: "Whispering Ring" })
     );
   });
 });

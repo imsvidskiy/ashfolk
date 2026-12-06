@@ -19,7 +19,7 @@ describe("time section", () => {
     showWorld({ calendar: createCalendar({ hours: 14.5 }) });
 
     const screen = await render(<TimeSection />);
-    const time = screen.getByRole("slider", { name: "Time of day" });
+    const time = screen.getByRole("slider", { name: "Time of Day" });
 
     await expect.element(time).toHaveValue("870");
     await expect.element(screen.getByText("14:30")).toBeVisible();
@@ -63,8 +63,8 @@ describe("time section", () => {
     showWorld({ calendar: createCalendar({ daySeconds: 300, daysPerSeason: 1 }) });
 
     const screen = await render(<TimeSection />);
-    const day = screen.getByRole("slider", { name: "Day length" });
-    const season = screen.getByRole("slider", { name: "Season length" });
+    const day = screen.getByRole("slider", { name: "Day Length" });
+    const season = screen.getByRole("slider", { name: "Season Length" });
 
     await expect.element(day).toHaveValue("300");
     await expect.element(screen.getByText("300 s")).toBeVisible();
@@ -88,7 +88,7 @@ describe("time section", () => {
     showWorld({ calendar: createCalendar({ isTimeFrozen: true }) });
 
     const screen = await render(<TimeSection />);
-    const clock = screen.getByRole("switch", { name: "Stop the clock" });
+    const clock = screen.getByRole("switch", { name: "Stop the Clock" });
 
     await expect.element(clock).toBeChecked();
     await clock.click();

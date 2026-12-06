@@ -69,7 +69,7 @@ export function SettingsDialog() {
                 </Dialog.Description>
 
                 <Dialog.Close
-                  render={<IconButton icon={<X aria-hidden="true" size={18} />} label="Close the settings" />}
+                  render={<IconButton icon={<X aria-hidden="true" size={18} />} label="Close the Settings" />}
                 />
               </header>
 

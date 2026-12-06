@@ -105,7 +105,7 @@ function tribeName(tribeId: number, sources: InspectionSources): string {
   const tribe = sources.society.findTribe(tribeId);
 
   if (tribe === null) {
-    return "No tribe";
+    return "No Tribe";
   }
 
   return tribe.name;

@@ -63,7 +63,7 @@ describe("tribe list", () => {
     showWorld({
       tribes: [
         createTribe({
-          goal: { isBlocked: true, need: "6 copper ore", progress: 1, technologyName: "Copper smelting" },
+          goal: { isBlocked: true, need: "6 copper ore", progress: 1, technologyName: "Copper Smelting" },
           id: 1,
           name: "Bear Clan",
         }),
@@ -88,8 +88,8 @@ describe("tribe list", () => {
     const bearClan = screen.getByRole("button", { exact: false, name: "Bear Clan" });
     const wolfClan = screen.getByRole("button", { exact: false, name: "Wolf Clan" });
 
-    await expect.element(bearClan.getByText("On the move", { exact: true })).toBeVisible();
-    await expect.element(wolfClan.getByText("On the move", { exact: true })).not.toBeInTheDocument();
+    await expect.element(bearClan.getByText("On the Move", { exact: true })).toBeVisible();
+    await expect.element(wolfClan.getByText("On the Move", { exact: true })).not.toBeInTheDocument();
   });
 
   it("ignores a click on a tribe while no game is running", async () => {
