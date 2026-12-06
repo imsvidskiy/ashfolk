@@ -2,6 +2,9 @@ import { lerp } from "../shared/math.ts";
 import type { RiverPoint } from "../world/water.ts";
 
 const SMOOTHING_PASSES = 2;
+const CURVE_RELAX_PASSES = 6;
+const CURVE_RELAX_WEIGHT = 0.5;
+const MAX_PATH_SHIFT = 3.5;
 const SURFACE_SMOOTHING_PASSES = 2;
 const SURFACE_SMOOTHING_WEIGHT = 0.35;
 
@@ -68,6 +71,57 @@ function chaikinPass(points: readonly RiverPoint[]): RiverPoint[] {
   return smoothed;
 }
 
+function clampPointShift(origin: RiverPoint, x: number, z: number): readonly [number, number] {
+  const shiftX = x - origin.x;
+  const shiftZ = z - origin.z;
+  const shift = Math.hypot(shiftX, shiftZ);
+
+  if (shift <= MAX_PATH_SHIFT) {
+    return [x, z];
+  }
+
+  const scale = MAX_PATH_SHIFT / shift;
+
+  return [origin.x + shiftX * scale, origin.z + shiftZ * scale];
+}
+
+function relaxCurve(points: readonly RiverPoint[]): RiverPoint[] {
+  const count = points.length;
+  const relaxed = points.map((point) => {
+    return { ...point };
+  });
+
+  if (count < 3) {
+    return relaxed;
+  }
+
+  const nextX = new Float64Array(count);
+  const nextZ = new Float64Array(count);
+
+  for (let pass = 0; pass < CURVE_RELAX_PASSES; pass += 1) {
+    for (let index = 1; index < count - 1; index += 1) {
+      const previous = relaxed[index - 1];
+      const current = relaxed[index];
+      const following = relaxed[index + 1];
+      const [x, z] = clampPointShift(
+        points[index],
+        lerp(current.x, (previous.x + following.x) * 0.5, CURVE_RELAX_WEIGHT),
+        lerp(current.z, (previous.z + following.z) * 0.5, CURVE_RELAX_WEIGHT)
+      );
+
+      nextX[index] = x;
+      nextZ[index] = z;
+    }
+
+    for (let index = 1; index < count - 1; index += 1) {
+      relaxed[index].x = nextX[index];
+      relaxed[index].z = nextZ[index];
+    }
+  }
+
+  return relaxed;
+}
+
 export function smoothRiverPath(points: readonly RiverPoint[]): RiverPoint[] {
   let current = [...points];
 
@@ -75,7 +129,7 @@ export function smoothRiverPath(points: readonly RiverPoint[]): RiverPoint[] {
     current = chaikinPass(current);
   }
 
-  return current;
+  return relaxCurve(current);
 }
 
 function makeSurfaceDescend(points: RiverPoint[], minimumDrop: number): void {

@@ -237,4 +237,48 @@ describe("WaterContours", () => {
 
     contours.dispose();
   });
+
+  it("anchors stale river point surfaces to live water levels and keeps dry banks from floating or climbing", () => {
+    const { contours, mirror } = createContours();
+    const { grid, terrain } = mirror;
+    const river = makeRiver([
+      { depth: 1.2, flow: 100, surface: 30, width: 8, x: -40, z: 0 },
+      { depth: 1.2, flow: 100, surface: 30, width: 8, x: 40, z: 0 },
+    ]);
+
+    for (let x = -40; x <= 40; x += 10) {
+      const channelCell = grid.cellAt(x, 0);
+      const lowBankCell = grid.cellAt(x, 10);
+      const highBankCell = grid.cellAt(x, -10);
+
+      terrain.waterSurface[channelCell] = 24;
+      terrain.height[channelCell] = 22.8;
+      terrain.riverStrength[channelCell] = 100;
+      terrain.height[lowBankCell] = 18;
+      terrain.height[highBankCell] = 29;
+    }
+
+    contours.rebuildFrom({
+      crossings: [],
+      heights: terrain.height,
+      levels: terrain.waterSurface,
+      riverStrength: terrain.riverStrength,
+      rivers: [river],
+      springs: [],
+    });
+
+    const surfaceData = contours.surface.image.data;
+
+    if (!(surfaceData instanceof Float32Array)) {
+      throw new Error("Expected Float32Array surface texture data");
+    }
+
+    const lowBankSurface = surfaceData[grid.cellAt(0, 10)];
+    const highBankSurface = surfaceData[grid.cellAt(0, -10)];
+
+    expect(lowBankSurface).toBeLessThanOrEqual(18.16);
+    expect(highBankSurface).toBeLessThanOrEqual(24.56);
+
+    contours.dispose();
+  });
 });
