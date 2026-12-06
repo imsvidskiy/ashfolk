@@ -140,7 +140,7 @@ export function SavedWorldList() {
   }
 
   return (
-    <ul aria-label="Your worlds" className="flex max-h-80 flex-col gap-0.5 overflow-y-auto">
+    <ul aria-label="Your Worlds" className="flex max-h-80 flex-col gap-0.5 overflow-y-auto">
       {worlds.map((world) => {
         return (
           <li key={world.id}>

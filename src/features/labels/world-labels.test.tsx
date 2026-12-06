@@ -11,7 +11,7 @@ const PEAK: Landmark = { detail: "1460 m", id: "peak", kind: "peak", lift: 30, n
 const LAKE: Landmark = { detail: null, id: "lake-3", kind: "lake", lift: 4, name: "Mirror Lake", x: -300, z: 90 };
 const POND: Landmark = { detail: null, id: "pond-5", kind: "pond", lift: 4, name: "Frog Pool", x: -280, z: 95 };
 const RING: Landmark = {
-  detail: "Stone circle",
+  detail: "Stone Circle",
   id: "monument-2",
   kind: "monument",
   lift: 9,
@@ -69,10 +69,10 @@ describe("world labels", () => {
     renderFrame();
 
     await expect
-      .element(screen.getByRole("button", { exact: false, name: "Bear Clan" }).getByRole("img", { name: "In a feud" }))
+      .element(screen.getByRole("button", { exact: false, name: "Bear Clan" }).getByRole("img", { name: "In a Feud" }))
       .toBeVisible();
     await expect
-      .element(screen.getByRole("button", { exact: false, name: "Elk Clan" }).getByRole("img", { name: "In a feud" }))
+      .element(screen.getByRole("button", { exact: false, name: "Elk Clan" }).getByRole("img", { name: "In a Feud" }))
       .not.toBeInTheDocument();
   });
 
@@ -93,12 +93,12 @@ describe("world labels", () => {
 
     await expect
       .element(
-        screen.getByRole("button", { exact: false, name: "Bear Clan" }).getByRole("img", { name: "Raid under way" })
+        screen.getByRole("button", { exact: false, name: "Bear Clan" }).getByRole("img", { name: "Raid Under Way" })
       )
       .toBeVisible();
     await expect
       .element(
-        screen.getByRole("button", { exact: false, name: "Wolf Clan" }).getByRole("img", { name: "Raid under way" })
+        screen.getByRole("button", { exact: false, name: "Wolf Clan" }).getByRole("img", { name: "Raid Under Way" })
       )
       .toBeVisible();
   });
@@ -222,7 +222,7 @@ describe("world labels", () => {
     const places = screen.getByRole("list", { name: "Places" });
 
     await expect.element(places.getByText("Whispering Ring", { exact: true })).toBeVisible();
-    await expect.element(places.getByText("Stone circle", { exact: true })).toBeVisible();
+    await expect.element(places.getByText("Stone Circle", { exact: true })).toBeVisible();
     expect(placeLabel).toHaveBeenCalledWith(210, 65, 9);
   });
 

@@ -39,7 +39,7 @@ describe("side panel", () => {
 
     const screen = await render(<SidePanel />);
 
-    await screen.getByRole("button", { exact: true, name: "Close the journal" }).click();
+    await screen.getByRole("button", { exact: true, name: "Close the Journal" }).click();
 
     expect(useInterfaceStore.getState().isJournalOpen).toBe(false);
     await expect.element(screen.getByRole("heading", { level: 2, name: "Journal" })).not.toBeInTheDocument();
@@ -50,9 +50,9 @@ describe("side panel", () => {
 
     const screen = await render(<SidePanel />);
 
-    await expect.element(screen.getByRole("region", { name: "Selection details" })).toBeVisible();
+    await expect.element(screen.getByRole("region", { name: "Selection Details" })).toBeVisible();
     await expect.element(screen.getByRole("heading", { level: 2, name: "Deer" })).toBeVisible();
-    await expect.element(screen.getByRole("button", { name: "Back to the journal" })).not.toBeInTheDocument();
+    await expect.element(screen.getByRole("button", { name: "Back to the Journal" })).not.toBeInTheDocument();
     await expect.element(screen.getByRole("region", { name: "Journal" })).not.toBeInTheDocument();
   });
 
@@ -110,13 +110,13 @@ describe("side panel in a running game", () => {
 
     showWorld({ inspection: BEAR_CLAN });
 
-    const card = screen.getByRole("region", { name: "Selection details" });
+    const card = screen.getByRole("region", { name: "Selection Details" });
 
     await expect.element(card).toBeVisible();
     await expect.element(card.getByRole("heading", { level: 2, name: "Bear Clan" })).toHaveFocus();
     await expect.element(screen.getByRole("region", { name: "Journal" })).not.toBeInTheDocument();
 
-    await screen.getByRole("button", { exact: true, name: "Back to the journal" }).click();
+    await screen.getByRole("button", { exact: true, name: "Back to the Journal" }).click();
 
     expect(clearSelection).toHaveBeenCalledOnce();
     expect(useInterfaceStore.getState().isJournalOpen).toBe(true);
@@ -136,7 +136,7 @@ describe("side panel in a running game", () => {
 
     const screen = await render(<SidePanel />);
 
-    await screen.getByRole("button", { exact: true, name: "Close the card" }).click();
+    await screen.getByRole("button", { exact: true, name: "Close the Card" }).click();
 
     expect(clearSelection).toHaveBeenCalledOnce();
     expect(useInterfaceStore.getState().isJournalOpen).toBe(false);

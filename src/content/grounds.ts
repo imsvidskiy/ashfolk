@@ -67,7 +67,7 @@ export const GROUNDS: readonly GroundDefinition[] = [
     grass: 0.85,
     holdsTrees: true,
     index: Ground.Steppe,
-    name: "Dry grass",
+    name: "Dry Grass",
     regrowth: 1,
     seasonalColors: [
       [0.56, 0.55, 0.36],
@@ -84,7 +84,7 @@ export const GROUNDS: readonly GroundDefinition[] = [
     grass: 0.35,
     holdsTrees: true,
     index: Ground.Forest,
-    name: "Forest floor",
+    name: "Forest Floor",
     regrowth: 1,
     seasonalColors: [
       [0.31, 0.32, 0.21],
@@ -152,7 +152,7 @@ export const GROUNDS: readonly GroundDefinition[] = [
     grass: 0,
     holdsTrees: true,
     index: Ground.Snow,
-    name: "Eternal snow",
+    name: "Eternal Snow",
     regrowth: 1,
     seasonalColors: [
       [0.86, 0.88, 0.92],
@@ -203,7 +203,7 @@ export const GROUNDS: readonly GroundDefinition[] = [
     grass: 0.08,
     holdsTrees: true,
     index: Ground.Dirt,
-    name: "Trodden earth",
+    name: "Trodden Earth",
     regrowth: 1,
     seasonalColors: [
       [0.45, 0.38, 0.29],
@@ -237,7 +237,7 @@ export const GROUNDS: readonly GroundDefinition[] = [
     grass: 0,
     holdsTrees: true,
     index: Ground.RedRock,
-    name: "Red stone",
+    name: "Red Stone",
     regrowth: 1,
     seasonalColors: [
       [0.61, 0.38, 0.27],
@@ -254,7 +254,7 @@ export const GROUNDS: readonly GroundDefinition[] = [
     grass: 0,
     holdsTrees: false,
     index: Ground.CopperOre,
-    name: "Copper vein",
+    name: "Copper Vein",
     regrowth: 1,
     seasonalColors: [
       [0.33, 0.5, 0.44],
@@ -271,7 +271,7 @@ export const GROUNDS: readonly GroundDefinition[] = [
     grass: 0,
     holdsTrees: false,
     index: Ground.TinOre,
-    name: "Tin vein",
+    name: "Tin Vein",
     regrowth: 1,
     seasonalColors: [
       [0.3, 0.29, 0.33],
@@ -288,7 +288,7 @@ export const GROUNDS: readonly GroundDefinition[] = [
     grass: 0,
     holdsTrees: false,
     index: Ground.IronOre,
-    name: "Iron vein",
+    name: "Iron Vein",
     regrowth: 1,
     seasonalColors: [
       [0.55, 0.27, 0.16],
@@ -305,7 +305,7 @@ export const GROUNDS: readonly GroundDefinition[] = [
     grass: 0.1,
     holdsTrees: false,
     index: Ground.Clay,
-    name: "Clay bank",
+    name: "Clay Bank",
     regrowth: 1,
     seasonalColors: [
       [0.6, 0.53, 0.43],
@@ -322,7 +322,7 @@ export const GROUNDS: readonly GroundDefinition[] = [
     grass: 0,
     holdsTrees: false,
     index: Ground.Bog,
-    name: "Bog pool",
+    name: "Bog Pool",
     regrowth: 1,
     seasonalColors: [
       [0.17, 0.17, 0.11],
@@ -339,7 +339,7 @@ export const GROUNDS: readonly GroundDefinition[] = [
     grass: 0.9,
     holdsTrees: true,
     index: Ground.Ash,
-    name: "Ash soil",
+    name: "Ash Soil",
     regrowth: 3,
     seasonalColors: [
       [0.3, 0.33, 0.21],
@@ -356,7 +356,7 @@ export const GROUNDS: readonly GroundDefinition[] = [
     grass: 0,
     holdsTrees: false,
     index: Ground.Basalt,
-    name: "Lava rock",
+    name: "Lava Rock",
     regrowth: 1,
     seasonalColors: [
       [0.14, 0.13, 0.13],

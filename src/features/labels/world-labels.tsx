@@ -93,7 +93,7 @@ function FeudMark({ mood }: { readonly mood: TribeMood }) {
     return null;
   }
 
-  const label = mood === "raiding" ? "Raid under way" : "In a feud";
+  const label = mood === "raiding" ? "Raid Under Way" : "In a Feud";
 
   return (
     <span className="flex" title={label}>

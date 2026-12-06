@@ -38,10 +38,10 @@ describe("the land changed dialog", () => {
   it("pauses a world whose land changed and plays on when asked", async () => {
     const { send, session } = await showLoadedWorld(CHANGED_HEIGHT);
 
-    await expect.element(page.getByRole("alertdialog", { name: "The land has changed" })).toBeVisible();
+    await expect.element(page.getByRole("alertdialog", { name: "The Land Has Changed" })).toBeVisible();
     expect(send).toHaveBeenCalledWith({ isPaused: true, type: "setPaused" });
 
-    await page.getByRole("button", { name: "Play on" }).click();
+    await page.getByRole("button", { name: "Play On" }).click();
 
     await expect.element(page.getByRole("alertdialog")).not.toBeInTheDocument();
     expect(send).toHaveBeenLastCalledWith({ isPaused: false, type: "setPaused" });
@@ -53,7 +53,7 @@ describe("the land changed dialog", () => {
 
     expect(session.frame.isPaused).toBe(true);
 
-    await page.getByRole("button", { name: "Play on" }).click();
+    await page.getByRole("button", { name: "Play On" }).click();
 
     await expect.element(page.getByRole("alertdialog")).not.toBeInTheDocument();
     expect(send).not.toHaveBeenCalledWith({ isPaused: false, type: "setPaused" });
@@ -66,7 +66,7 @@ describe("the land changed dialog", () => {
 
     expect(session.frame.isPaused).toBe(false);
 
-    await page.getByRole("button", { name: "Play on" }).click();
+    await page.getByRole("button", { name: "Play On" }).click();
 
     await expect.element(page.getByRole("alertdialog")).not.toBeInTheDocument();
     expect(send).not.toHaveBeenCalledWith({ isPaused: false, type: "setPaused" });
@@ -90,7 +90,7 @@ describe("the land changed dialog", () => {
     const { launch, worldId } = useLaunchStore.getState();
 
     await showLoadedWorld(CHANGED_HEIGHT);
-    await page.getByRole("button", { name: "Grow anew" }).click();
+    await page.getByRole("button", { name: "Grow Anew" }).click();
 
     expect(useLaunchStore.getState().worldId).not.toBe(worldId);
     expect(useLaunchStore.getState().launch).toMatchObject({

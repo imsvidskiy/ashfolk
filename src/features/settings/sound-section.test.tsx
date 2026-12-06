@@ -18,7 +18,7 @@ describe("sound section", () => {
   it("turns the sound off and remembers it", async () => {
     const screen = await render(<SoundSection />);
 
-    const sound = screen.getByRole("switch", { name: "Play sound" });
+    const sound = screen.getByRole("switch", { name: "Play Sound" });
 
     await expect.element(sound).toBeChecked();
     await sound.click();

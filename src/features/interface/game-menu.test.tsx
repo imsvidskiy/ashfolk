@@ -25,8 +25,8 @@ describe("compact menu", () => {
 
     await trigger.click();
 
-    const views = screen.getByRole("group", { name: "World views" });
-    const controls = screen.getByRole("group", { name: "Game controls" });
+    const views = screen.getByRole("group", { name: "World Views" });
+    const controls = screen.getByRole("group", { name: "Game Controls" });
 
     await expect.element(views.getByRole("menuitem", { name: "Journal" })).toBeVisible();
     await expect.element(controls.getByRole("menuitem", { name: "Settings" })).toBeVisible();
@@ -46,12 +46,12 @@ describe("compact menu", () => {
     await userEvent.keyboard("{ArrowDown}");
     await expect.element(screen.getByRole("menuitem", { name: "Journal" })).toHaveFocus();
 
-    const installer = screen.getByRole("group", { name: "App installation" });
+    const installer = screen.getByRole("group", { name: "App Installation" });
 
     await expect.element(installer).not.toBeInTheDocument();
 
     const { prompt } = offerInstall();
-    const entry = installer.getByRole("menuitem", { name: "Install the app" });
+    const entry = installer.getByRole("menuitem", { name: "Install the App" });
 
     await expect.element(entry).toBeVisible();
 
@@ -113,7 +113,7 @@ describe("compact menu", () => {
 
     await screen.getByRole("button", { name: "Menu" }).click();
 
-    await expect.element(screen.getByRole("menuitem", { name: "Full screen" })).toBeVisible();
+    await expect.element(screen.getByRole("menuitem", { name: "Full Screen" })).toBeVisible();
   });
 
   it("offers to leave full screen while the page is in full screen", async () => {
@@ -123,6 +123,6 @@ describe("compact menu", () => {
 
     await screen.getByRole("button", { name: "Menu" }).click();
 
-    await expect.element(screen.getByRole("menuitem", { name: "Leave full screen" })).toBeVisible();
+    await expect.element(screen.getByRole("menuitem", { name: "Leave Full Screen" })).toBeVisible();
   });
 });

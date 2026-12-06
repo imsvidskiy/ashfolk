@@ -57,7 +57,7 @@ describe("inspection", () => {
     });
     expect(inspectIn(harness, { id: stray.id, kind: "building" })).toMatchObject({
       isBurning: false,
-      tribeName: "No tribe",
+      tribeName: "No Tribe",
     });
   });
 

@@ -16,10 +16,10 @@ describe("filming section", () => {
 
     const screen = await render(<FilmingSection />);
 
-    await screen.getByRole("switch", { name: "Shadows at any distance" }).click();
+    await screen.getByRole("switch", { name: "Shadows at Any Distance" }).click();
 
     expect(engine.filming.settings).toEqual({ ...FILMING_OFF, hasFarShadows: true });
-    await expect.element(screen.getByRole("switch", { name: "Shadows at any distance" })).toBeChecked();
+    await expect.element(screen.getByRole("switch", { name: "Shadows at Any Distance" })).toBeChecked();
   });
 
   it("shows settings a recording script changed", async () => {
@@ -29,7 +29,7 @@ describe("filming section", () => {
 
     engine.filming.set({ isInterfaceHidden: true });
 
-    await expect.element(screen.getByRole("switch", { name: "Hide interface" })).toBeChecked();
+    await expect.element(screen.getByRole("switch", { name: "Hide Interface" })).toBeChecked();
   });
 
   it("turns everything on and off at once", async () => {
@@ -37,11 +37,11 @@ describe("filming section", () => {
 
     const screen = await render(<FilmingSection />);
 
-    await screen.getByRole("button", { name: "All on" }).click();
+    await screen.getByRole("button", { name: "All On" }).click();
 
     expect(engine.filming.settings).toEqual(FILMING_ON);
 
-    await screen.getByRole("button", { name: "All off" }).click();
+    await screen.getByRole("button", { name: "All Off" }).click();
 
     expect(engine.filming.settings).toEqual(FILMING_OFF);
   });

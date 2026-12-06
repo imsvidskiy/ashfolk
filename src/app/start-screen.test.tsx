@@ -14,13 +14,13 @@ describe("start screen", () => {
     const screen = await render(<StartScreen />);
 
     await expect.element(screen.getByRole("textbox", { name: "Name" })).toHaveValue(initialLaunch.launch.name);
-    const options = screen.getByText("Island options", { exact: true });
+    const options = screen.getByText("Island Options", { exact: true });
 
     await expect.element(screen.getByRole("button", { name: "Round" })).not.toBeInTheDocument();
     await options.click();
     await expect.element(screen.getByRole("button", { name: "Round", pressed: true })).toBeVisible();
     await expect.element(screen.getByRole("button", { name: "Normal", pressed: true })).toBeVisible();
-    await expect.element(screen.getByRole("button", { name: "Grow the island" })).toBeEnabled();
+    await expect.element(screen.getByRole("button", { name: "Grow the Island" })).toBeEnabled();
   });
 
   it("needs a name before the island can grow", async () => {
@@ -28,16 +28,16 @@ describe("start screen", () => {
 
     await screen.getByRole("textbox", { name: "Name" }).fill("  ");
 
-    await expect.element(screen.getByRole("button", { name: "Grow the island" })).toBeDisabled();
+    await expect.element(screen.getByRole("button", { name: "Grow the Island" })).toBeDisabled();
 
-    await screen.getByRole("button", { name: "Random name" }).click();
+    await screen.getByRole("button", { name: "Random Name" }).click();
 
-    await expect.element(screen.getByRole("button", { name: "Grow the island" })).toBeEnabled();
+    await expect.element(screen.getByRole("button", { name: "Grow the Island" })).toBeEnabled();
   });
 
   it("explains an invalid seed even after closing the island options", async () => {
     const screen = await render(<StartScreen />);
-    const options = screen.getByText("Island options", { exact: true });
+    const options = screen.getByText("Island Options", { exact: true });
 
     await options.click();
     await screen.getByRole("textbox", { name: "Seed" }).fill("0");
@@ -45,13 +45,13 @@ describe("start screen", () => {
 
     await expect
       .element(screen.getByRole("status"))
-      .toHaveTextContent("Use a seed from 1 to 999,999 in Island options.");
-    await expect.element(screen.getByRole("button", { name: "Grow the island" })).toBeDisabled();
+      .toHaveTextContent("Use a seed from 1 to 999,999 in Island Options.");
+    await expect.element(screen.getByRole("button", { name: "Grow the Island" })).toBeDisabled();
 
     await options.click();
     await screen.getByRole("textbox", { name: "Seed" }).fill("7");
 
-    await expect.element(screen.getByRole("button", { name: "Grow the island" })).toBeEnabled();
+    await expect.element(screen.getByRole("button", { name: "Grow the Island" })).toBeEnabled();
   });
 
   it("grows the named world with the chosen seed, shape and size", async () => {
@@ -60,11 +60,11 @@ describe("start screen", () => {
     const screen = await render(<StartScreen />);
 
     await screen.getByRole("textbox", { name: "Name" }).fill("Old Ford");
-    await screen.getByText("Island options", { exact: true }).click();
+    await screen.getByText("Island Options", { exact: true }).click();
     await screen.getByRole("button", { name: "Square" }).click();
     await screen.getByRole("button", { name: "Large" }).click();
     await screen.getByRole("textbox", { name: "Seed" }).fill("42");
-    await screen.getByRole("button", { name: "Grow the island" }).click();
+    await screen.getByRole("button", { name: "Grow the Island" }).click();
 
     const { isChoosingWorld, launch } = useLaunchStore.getState();
 
@@ -79,7 +79,7 @@ describe("start screen", () => {
 
     const screen = await render(<StartScreen />);
 
-    expect(screen.getByRole("button", { name: "Grow the island" }).query()).toBeNull();
+    expect(screen.getByRole("button", { name: "Grow the Island" }).query()).toBeNull();
     await expect.element(screen.getByRole("button", { name: "Continue Old Ford" })).toBeVisible();
   });
 
@@ -113,10 +113,10 @@ describe("start screen", () => {
 
     await expect.element(screen.getByRole("heading", { name: "Ashfolk" })).toBeVisible();
     await expect.element(screen.getByRole("status")).toHaveTextContent("Finding your worlds…");
-    expect(screen.getByRole("form", { name: "New world" }).query()).toBeNull();
+    expect(screen.getByRole("form", { name: "New World" }).query()).toBeNull();
 
     listWorlds();
-    await expect.element(screen.getByRole("form", { name: "New world" })).toBeVisible();
+    await expect.element(screen.getByRole("form", { name: "New World" })).toBeVisible();
   });
 
   it("returns keyboard focus to the world menu and continues the chosen save", async () => {
@@ -124,18 +124,18 @@ describe("start screen", () => {
     await saveWorld("old-ford", "Old Ford");
 
     const screen = await render(<StartScreen />);
-    const allWorlds = screen.getByRole("button", { name: "All worlds" });
+    const allWorlds = screen.getByRole("button", { name: "All Worlds" });
 
     await allWorlds.click();
-    await expect.element(screen.getByRole("heading", { name: "Your worlds" })).toHaveFocus();
-    await expect.element(screen.getByRole("list", { name: "Your worlds" })).toBeVisible();
+    await expect.element(screen.getByRole("heading", { name: "Your Worlds" })).toHaveFocus();
+    await expect.element(screen.getByRole("list", { name: "Your Worlds" })).toBeVisible();
     await screen.getByRole("button", { name: "Back" }).click();
     await expect.element(allWorlds).toHaveFocus();
 
-    await screen.getByRole("button", { name: "New world" }).click();
-    await expect.element(screen.getByRole("heading", { name: "New world" })).toHaveFocus();
+    await screen.getByRole("button", { name: "New World" }).click();
+    await expect.element(screen.getByRole("heading", { name: "New World" })).toHaveFocus();
     await screen.getByRole("button", { name: "Back" }).click();
-    await expect.element(screen.getByRole("button", { name: "New world" })).toHaveFocus();
+    await expect.element(screen.getByRole("button", { name: "New World" })).toHaveFocus();
 
     await screen.getByRole("button", { name: "Continue Old Ford" }).click();
     expect(useLaunchStore.getState().request.savedWorldId).toBe("old-ford");
@@ -155,13 +155,13 @@ describe("start screen", () => {
     await expect.element(screen.getByText("These saved worlds can’t be opened in this version.")).toBeVisible();
     expect(screen.getByRole("button", { name: "Continue Old Ford" }).query()).toBeNull();
 
-    await screen.getByRole("button", { name: "All worlds" }).click();
+    await screen.getByRole("button", { name: "All Worlds" }).click();
     await expect
       .element(screen.getByRole("button", { name: "Old Ford Saved by another version of Ashfolk · just now" }))
       .toBeDisabled();
     await screen.getByRole("button", { name: "Back" }).click();
-    await screen.getByRole("button", { name: "New world" }).click();
-    await expect.element(screen.getByRole("button", { name: "Grow the island" })).toBeEnabled();
+    await screen.getByRole("button", { name: "New World" }).click();
+    await expect.element(screen.getByRole("button", { name: "Grow the Island" })).toBeEnabled();
   });
 
   it("fits a long saved name on a narrow phone and expands the island options from the keyboard", async () => {
@@ -175,15 +175,15 @@ describe("start screen", () => {
 
     await expect.element(heading).toBeVisible();
     expect(heading.element().scrollWidth).toBeLessThanOrEqual(heading.element().clientWidth);
-    await screen.getByRole("button", { name: "New world" }).click();
+    await screen.getByRole("button", { name: "New World" }).click();
 
-    const options = screen.getByText("Island options", { exact: true });
+    const options = screen.getByText("Island Options", { exact: true });
 
     options.element().closest("summary")?.focus();
     await userEvent.keyboard("{Enter}");
 
     await expect.element(screen.getByRole("textbox", { name: "Seed" })).toBeVisible();
-    const grow = screen.getByRole("button", { name: "Grow the island" }).element();
+    const grow = screen.getByRole("button", { name: "Grow the Island" }).element();
 
     grow.scrollIntoView({ block: "end" });
     expect(grow.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
@@ -196,6 +196,6 @@ describe("start screen", () => {
     const screen = await render(<StartScreen />);
 
     await expect.element(screen.getByText("Saved worlds are unavailable in this browser.")).toBeVisible();
-    await expect.element(screen.getByRole("button", { name: "Grow the island" })).toBeEnabled();
+    await expect.element(screen.getByRole("button", { name: "Grow the Island" })).toBeEnabled();
   });
 });

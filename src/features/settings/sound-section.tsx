@@ -62,7 +62,7 @@ export function SoundSection() {
         <ToggleField
           description="Music, nature and the sounds of the world."
           isChecked={!isMuted}
-          label="Play sound"
+          label="Play Sound"
           onChange={handleSoundChange}
         />
 

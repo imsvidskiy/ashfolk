@@ -141,7 +141,7 @@ export function WorldRulesSection() {
 
       <div className="flex justify-end pt-3">
         <TextButton onClick={handleReset} tone="quiet">
-          Reset all rules
+          Reset All Rules
         </TextButton>
       </div>
     </>

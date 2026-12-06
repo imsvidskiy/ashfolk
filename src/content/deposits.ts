@@ -23,7 +23,7 @@ interface DepositDefinition {
 export const DEPOSITS: Readonly<Record<DepositKind, DepositDefinition>> = {
   clay: {
     ground: Ground.Clay,
-    name: "Clay bank",
+    name: "Clay Bank",
     perSquareKilometer: 1.15,
     radius: 28,
     reach: 900,
@@ -32,7 +32,7 @@ export const DEPOSITS: Readonly<Record<DepositKind, DepositDefinition>> = {
   },
   copper: {
     ground: Ground.CopperOre,
-    name: "Copper vein",
+    name: "Copper Vein",
     perSquareKilometer: 1.15,
     radius: 30,
     reach: 1500,
@@ -41,7 +41,7 @@ export const DEPOSITS: Readonly<Record<DepositKind, DepositDefinition>> = {
   },
   iron: {
     ground: Ground.IronOre,
-    name: "Iron vein",
+    name: "Iron Vein",
     perSquareKilometer: 1.15,
     radius: 34,
     reach: 1500,
@@ -50,7 +50,7 @@ export const DEPOSITS: Readonly<Record<DepositKind, DepositDefinition>> = {
   },
   tin: {
     ground: Ground.TinOre,
-    name: "Tin vein",
+    name: "Tin Vein",
     perSquareKilometer: 0.92,
     radius: 26,
     reach: 1500,

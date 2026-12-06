@@ -100,17 +100,17 @@ function useLesson(tip: GuideTipId): Lesson {
       ...(selectedPower === "tribe" ? {} : { action: equip("tribe") }),
       description: "Choose Tribe from Life, then tap flat, dry land to settle a camp.",
       icon: "tent",
-      title: "Settle your first camp",
+      title: "Settle Your First Camp",
     };
   }
 
   switch (tip) {
     case "follow":
       return {
-        action: { label: "Visit camp", onClick: handleVisitCamp },
+        action: { label: "Visit Camp", onClick: handleVisitCamp },
         description: `Visit ${tribeName} to check their food stores. Drag to explore and ${isTouch ? "pinch" : "scroll"} to zoom.`,
         icon: "tent",
-        title: "Meet your first tribe",
+        title: "Meet Your First Tribe",
       };
     case "use":
       return {
@@ -120,50 +120,50 @@ function useLesson(tip: GuideTipId): Lesson {
             ? "Tap the ground beside a camp. The nearest tribe receives berries and nearby bushes ripen."
             : "Choose Abundance from Life to fill berry bushes and give a nearby tribe food.",
         icon: "grain",
-        title: "Give the tribe a gift",
+        title: "Give the Tribe a Gift",
       };
     case "speed":
       return {
         action: { label: "Run at 2×", onClick: handleWatch },
         description: "Speed up the island and watch people gather and build. Use the clock to slow down or pause.",
         icon: "sunrise",
-        title: "Watch a day unfold",
+        title: "Watch a Day Unfold",
       };
     case "chronicle":
       return {
-        action: { label: "Open chronicle", onClick: handleChronicle },
+        action: { label: "Open Chronicle", onClick: handleChronicle },
         description:
           "The journal remembers gifts, births and discoveries. Choose an entry to visit the place it happened.",
         icon: "gift",
-        title: "Follow the island’s story",
+        title: "Follow the Island’s Story",
       };
     case "fire":
       return {
         action: equip("rain"),
         description: "Brush Rain over the flames to keep the fire from spreading.",
         icon: "fire",
-        title: "A fire has broken out",
+        title: "A Fire Has Broken Out",
       };
     case "winter":
       return {
         action: equip("healing"),
         description: "Cast Healing over a camp to feed and warm the people in its circle.",
         icon: "snow",
-        title: "Help the tribe through winter",
+        title: "Help the Tribe Through Winter",
       };
     case "era":
       return {
         action: equip("inspiration"),
         description: "Cast Inspiration beside a camp to bring its next discovery closer.",
         icon: "inspiration",
-        title: "A new era has begun",
+        title: "A New Era Has Begun",
       };
     case "feud":
       return {
-        action: { label: "Open relations", onClick: handleRelations },
+        action: { label: "Open Relations", onClick: handleRelations },
         description: "See which tribes are feuding and where their camps lie.",
         icon: "raid",
-        title: "Two tribes are feuding",
+        title: "Two Tribes Are Feuding",
       };
     default:
       return tip satisfies never;
@@ -198,7 +198,7 @@ function LessonCard({ className, tip }: { readonly className?: string | undefine
 
   return (
     <Island className={cn("motion-safe:animate-notice-in shrink-0", className)}>
-      <section aria-label="Island guide">
+      <section aria-label="Island Guide">
         <button
           aria-controls={contentId}
           aria-expanded={isExpanded}
@@ -215,7 +215,7 @@ function LessonCard({ className, tip }: { readonly className?: string | undefine
 
           <span aria-live="polite" className="flex min-w-0 flex-1 flex-col">
             <span className="text-ink-muted text-2xs font-bold tracking-wider uppercase">
-              {isIntro ? `First island · ${index + 1} of ${INTRO_TIPS.length}` : "Island guide"}
+              {isIntro ? `First Island · ${index + 1} of ${INTRO_TIPS.length}` : "Island Guide"}
             </span>
 
             <span className="text-base leading-tight font-bold">{lesson.title}</span>
@@ -241,7 +241,7 @@ function LessonCard({ className, tip }: { readonly className?: string | undefine
             )}
 
             <TextButton className="px-3" onClick={handleDismiss} tone="quiet">
-              {isIntro ? "Skip guide" : "Dismiss"}
+              {isIntro ? "Skip Guide" : "Dismiss"}
             </TextButton>
           </div>
         </div>

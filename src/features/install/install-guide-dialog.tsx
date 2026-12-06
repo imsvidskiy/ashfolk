@@ -38,7 +38,7 @@ export function InstallGuideDialog() {
               </div>
 
               <div className="flex justify-end">
-                <Dialog.Close render={<TextButton tone="accent">Got it</TextButton>} />
+                <Dialog.Close render={<TextButton tone="accent">Got It</TextButton>} />
               </div>
             </Island>
           </Dialog.Popup>

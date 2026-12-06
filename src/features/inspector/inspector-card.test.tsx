@@ -11,7 +11,7 @@ import {
 } from "../testing/world-fixtures.ts";
 import { InspectorCard } from "./inspector-card.tsx";
 
-const FOLLOW_LABEL = "Follow with the camera";
+const FOLLOW_LABEL = "Follow with the Camera";
 
 function createTribeInspection(isMigrating: boolean): TribeInspection {
   return { kind: "tribe", summary: createTribe({ isMigrating }) };
@@ -27,15 +27,15 @@ describe("inspector card", () => {
 
     await expect.element(screen.getByRole("heading", { level: 2, name: "Esk" })).toBeVisible();
     await expect.element(screen.getByText("Man, 26 · Bear Clan")).toBeVisible();
-    await expect.element(screen.getByRole("region", { name: "Selection details" })).toBeVisible();
+    await expect.element(screen.getByRole("region", { name: "Selection Details" })).toBeVisible();
   });
 
   it.each([
     { age: 7, isFemale: true, subtitle: "Girl, 7 · Bear Clan" },
     { age: 9, isFemale: false, subtitle: "Boy, 9 · Bear Clan" },
     { age: 34, isFemale: true, subtitle: "Woman, 34 · Bear Clan" },
-    { age: 63, isFemale: true, subtitle: "Elder woman, 63 · Bear Clan" },
-    { age: 70, isFemale: false, subtitle: "Elder man, 70 · Bear Clan" },
+    { age: 63, isFemale: true, subtitle: "Elder Woman, 63 · Bear Clan" },
+    { age: 70, isFemale: false, subtitle: "Elder Man, 70 · Bear Clan" },
   ])("describes a person aged $age as “$subtitle”", async ({ age, isFemale, subtitle }) => {
     const screen = await renderInspection(createPersonInspection({ age, isFemale }));
 
@@ -43,12 +43,12 @@ describe("inspector card", () => {
   });
 
   it.each([
-    { inspection: createAnimalInspection(), subtitle: "Wild animal", title: "Deer" },
-    { inspection: createAnimalInspection({ isYoung: true }), subtitle: "Young animal", title: "Deer" },
+    { inspection: createAnimalInspection(), subtitle: "Wild Animal", title: "Deer" },
+    { inspection: createAnimalInspection({ isYoung: true }), subtitle: "Young Animal", title: "Deer" },
     { inspection: createBuildingInspection(), subtitle: "Bear Clan", title: "Campfire" },
-    { inspection: createCellInspection(), subtitle: "-120, 341", title: "Broadleaf forest" },
+    { inspection: createCellInspection(), subtitle: "-120, 341", title: "Broadleaf Forest" },
     { inspection: createTribeInspection(false), subtitle: "Settled", title: "Bear Clan" },
-    { inspection: createTribeInspection(true), subtitle: "On the move", title: "Bear Clan" },
+    { inspection: createTribeInspection(true), subtitle: "On the Move", title: "Bear Clan" },
   ])("titles a $inspection.kind as “$title” with “$subtitle”", async ({ inspection, subtitle, title }) => {
     const screen = await renderInspection(inspection);
 
@@ -74,7 +74,7 @@ describe("inspector card", () => {
   ])("has nothing to follow for a $inspection.kind", async ({ inspection }) => {
     const screen = await renderInspection(inspection);
 
-    await expect.element(screen.getByRole("button", { exact: true, name: "Close the card" })).toBeVisible();
+    await expect.element(screen.getByRole("button", { exact: true, name: "Close the Card" })).toBeVisible();
     await expect.element(screen.getByRole("button", { exact: true, name: FOLLOW_LABEL })).not.toBeInTheDocument();
   });
 
@@ -93,7 +93,7 @@ describe("inspector card", () => {
 
     const screen = await render(<InspectorCard inspection={createPersonInspection()} onClose={close} />);
 
-    await screen.getByRole("button", { exact: true, name: "Close the card" }).click();
+    await screen.getByRole("button", { exact: true, name: "Close the Card" }).click();
 
     expect(close).toHaveBeenCalledOnce();
   });
@@ -103,7 +103,7 @@ describe("inspector card", () => {
 
     const screen = await renderInspection(createPersonInspection(), back);
 
-    await screen.getByRole("button", { exact: true, name: "Back to the journal" }).click();
+    await screen.getByRole("button", { exact: true, name: "Back to the Journal" }).click();
 
     expect(back).toHaveBeenCalledOnce();
   });
@@ -111,7 +111,7 @@ describe("inspector card", () => {
   it("offers no way back when it was opened from the island", async () => {
     const screen = await renderInspection(createPersonInspection());
 
-    await expect.element(screen.getByRole("button", { name: "Back to the journal" })).not.toBeInTheDocument();
+    await expect.element(screen.getByRole("button", { name: "Back to the Journal" })).not.toBeInTheDocument();
   });
 });
 

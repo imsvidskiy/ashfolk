@@ -87,11 +87,11 @@ describe("wide hud", () => {
   it("keeps the panel buttons whole with a long journal and the power settings open", async () => {
     const screen = await openJournalWithMeteor(1024, 640);
 
-    await expect.element(screen.getByRole("region", { name: "Meteor settings" })).toBeVisible();
+    await expect.element(screen.getByRole("region", { name: "Meteor Settings" })).toBeVisible();
 
     const panels = screen.getByRole("navigation", { name: "Panels" });
-    const views = panels.getByRole("group", { name: "World views" }).element();
-    const more = panels.getByRole("button", { name: "More options" }).element();
+    const views = panels.getByRole("group", { name: "World Views" }).element();
+    const more = panels.getByRole("button", { name: "More Options" }).element();
 
     expect(islandAround(views)).toBe(islandAround(more));
     expect(views.getBoundingClientRect().right).toBeLessThanOrEqual(more.getBoundingClientRect().left);
@@ -101,9 +101,9 @@ describe("wide hud", () => {
   it("scrolls the journal inside its list and keeps the power settings whole at a tall size", async () => {
     const screen = await openJournalWithMeteor(1440, 900);
 
-    await expect.element(screen.getByRole("region", { name: "Meteor settings" })).toBeVisible();
+    await expect.element(screen.getByRole("region", { name: "Meteor Settings" })).toBeVisible();
 
-    const settings = islandAround(screen.getByRole("region", { name: "Meteor settings" }).element());
+    const settings = islandAround(screen.getByRole("region", { name: "Meteor Settings" }).element());
     const crater = screen.getByRole("slider", { name: "Crater" }).element().getBoundingClientRect();
     const list = screen.getByRole("tabpanel").element().querySelector(".scroll-fade");
 
@@ -126,7 +126,7 @@ describe("short hud", () => {
 
     await expect.element(screen.getByRole("button", { name: "Resume" })).toBeVisible();
 
-    const speed = screen.getByRole("combobox", { name: "Game speed" });
+    const speed = screen.getByRole("combobox", { name: "Game Speed" });
     const pause = screen.getByRole("button", { name: "Resume" }).element().getBoundingClientRect();
     const clock = screen.getByText("10:00").element().getBoundingClientRect();
 
@@ -155,14 +155,14 @@ describe("short hud", () => {
     const screen = await render(<Hud />);
     const dock = screen.getByRole("toolbar", { name: "Powers" });
     const map = screen.getByRole("img", { name: "Map of the island. Click to move the camera." });
-    const guide = screen.getByRole("region", { name: "Island guide" });
+    const guide = screen.getByRole("region", { name: "Island Guide" });
 
     await dock.getByRole("button", { exact: true, name: "Meteor" }).click();
-    await screen.getByRole("button", { exact: true, name: "Meteor shower" }).click();
+    await screen.getByRole("button", { exact: true, name: "Meteor Shower" }).click();
 
-    const settings = screen.getByRole("region", { name: "Meteor shower settings" });
+    const settings = screen.getByRole("region", { name: "Meteor Shower Settings" });
 
-    await settings.getByRole("button", { name: "Adjust settings" }).click();
+    await settings.getByRole("button", { name: "Adjust Settings" }).click();
 
     await expect.element(map).toBeVisible();
     await expect.element(guide).toBeVisible();
@@ -177,13 +177,13 @@ describe("short hud", () => {
     expect(sliderBounds.top).toBeGreaterThanOrEqual(settingsBounds.top);
     expect(sliderBounds.bottom).toBeLessThanOrEqual(settingsBounds.bottom);
 
-    const lesson = guide.getByRole("button", { exact: false, name: "First island" });
+    const lesson = guide.getByRole("button", { exact: false, name: "First Island" });
 
     if (lesson.element().getAttribute("aria-expanded") === "false") {
       await lesson.click();
     }
 
-    await guide.getByRole("button", { name: "Skip guide" }).click();
+    await guide.getByRole("button", { name: "Skip Guide" }).click();
     await expect.element(guide).not.toBeInTheDocument();
   });
 

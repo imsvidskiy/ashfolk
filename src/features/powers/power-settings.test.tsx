@@ -26,7 +26,7 @@ describe("power settings", () => {
   it("describes the selected power and how to use it", async () => {
     const screen = await renderSettingsOf("fire");
 
-    await expect.element(screen.getByRole("region", { name: "Fire settings" })).toBeVisible();
+    await expect.element(screen.getByRole("region", { name: "Fire Settings" })).toBeVisible();
     await expect.element(screen.getByRole("heading", { level: 2, name: "Fire" })).toBeVisible();
     await expect.element(screen.getByTitle(POWERS.fire.description)).toBeVisible();
     await expect.element(screen.getByText("Hold and drag over the land.")).toBeVisible();
@@ -50,13 +50,13 @@ describe("power settings", () => {
   it("shows a switch for every on and off setting", async () => {
     const screen = await renderSettingsOf("explosion");
 
-    await expect.element(screen.getByRole("switch", { name: "Burning debris" })).toBeChecked();
+    await expect.element(screen.getByRole("switch", { name: "Burning Debris" })).toBeChecked();
   });
 
   it("shows a list to pick from for settings with many choices", async () => {
     const screen = await renderSettingsOf("forest");
 
-    await expect.element(screen.getByRole("combobox", { name: "Species" })).toHaveTextContent("Suits the climate");
+    await expect.element(screen.getByRole("combobox", { name: "Species" })).toHaveTextContent("Suits the Climate");
   });
 
   it("changes a range with the keyboard and keeps the value in the store", async () => {
@@ -75,7 +75,7 @@ describe("power settings", () => {
   it("turns a setting off with the keyboard and keeps it in the store", async () => {
     const screen = await renderSettingsOf("explosion");
 
-    const burningDebris = screen.getByRole("switch", { name: "Burning debris" });
+    const burningDebris = screen.getByRole("switch", { name: "Burning Debris" });
 
     burningDebris.element().focus();
     await userEvent.keyboard(" ");
@@ -124,7 +124,7 @@ describe("power settings", () => {
 
     await expect.element(screen.getByText("90%", { exact: true })).toBeVisible();
 
-    await screen.getByRole("button", { exact: true, name: "Reset to defaults" }).click();
+    await screen.getByRole("button", { exact: true, name: "Reset to Defaults" }).click();
 
     expect(usePowerStore.getState().parameters.fire).toEqual(defaultPowerParameters("fire"));
     await expect.element(screen.getByText("60%", { exact: true })).toBeVisible();
@@ -149,16 +149,16 @@ describe("power settings on a phone", () => {
     const meteor = dock.getByRole("button", { exact: true, name: "Meteor" });
 
     await meteor.click();
-    await screen.getByRole("button", { exact: true, name: "Meteor shower" }).click();
+    await screen.getByRole("button", { exact: true, name: "Meteor Shower" }).click();
 
     expect(usePowerStore.getState().selectedPowerId).toBe("meteor-shower");
-    await expect.element(screen.getByRole("region", { name: "Meteor shower settings" })).toBeVisible();
+    await expect.element(screen.getByRole("region", { name: "Meteor Shower Settings" })).toBeVisible();
     await expect.element(meteor).toHaveAttribute("aria-pressed", "true");
 
-    const reset = screen.getByRole("button", { name: "Reset to defaults" });
+    const reset = screen.getByRole("button", { name: "Reset to Defaults" });
 
     await expect.element(reset).not.toBeInTheDocument();
-    await screen.getByRole("button", { name: "Adjust settings" }).click();
+    await screen.getByRole("button", { name: "Adjust Settings" }).click();
     await expect.element(reset).toBeVisible();
     await expect.element(screen.getByRole("slider", { name: "Meteors" })).toBeVisible();
 
@@ -172,24 +172,24 @@ describe("power settings on a phone", () => {
     usePowerStore.getState().selectPower("lightning");
 
     const screen = await render(<PowerSettings />);
-    const mode = screen.getByRole("group", { name: "Cast mode" });
-    const adjust = screen.getByRole("button", { name: "Adjust settings" });
+    const mode = screen.getByRole("group", { name: "Cast Mode" });
+    const adjust = screen.getByRole("button", { name: "Adjust Settings" });
 
     await expect.element(adjust).toHaveAttribute("aria-expanded", "false");
-    await mode.getByRole("button", { name: "Lightning storm" }).click();
+    await mode.getByRole("button", { name: "Lightning Storm" }).click();
 
     expect(usePowerStore.getState().selectedPowerId).toBe("lightning-storm");
 
     await adjust.click();
 
     expect(mode.elements()).toHaveLength(1);
-    await expect.element(mode.getByRole("button", { name: "Lightning storm" })).toHaveAttribute("aria-pressed", "true");
+    await expect.element(mode.getByRole("button", { name: "Lightning Storm" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("keeps to one line until the settings are asked for", async () => {
     const screen = await renderSettingsOf("fire");
 
-    const adjust = screen.getByRole("button", { name: "Adjust settings" });
+    const adjust = screen.getByRole("button", { name: "Adjust Settings" });
 
     await expect.element(screen.getByText("Hold and drag over the land.")).toBeVisible();
     await expect.element(adjust).toHaveAttribute("aria-expanded", "false");

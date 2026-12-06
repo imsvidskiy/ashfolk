@@ -33,7 +33,7 @@ export function useFullscreen() {
   return {
     canGoFullscreen: document.fullscreenEnabled,
     icon: isFullscreen ? Minimize2 : Maximize2,
-    label: isFullscreen ? "Leave full screen" : "Full screen",
+    label: isFullscreen ? "Leave Full Screen" : "Full Screen",
     toggleFullscreen,
   };
 }

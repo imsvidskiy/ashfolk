@@ -6,7 +6,7 @@ import { startTestEngine } from "../testing/engine-fixtures.ts";
 import { showWorld } from "../testing/world-fixtures.ts";
 import { WorldRulesSection } from "./world-rules-section.tsx";
 
-const RULE_GROUP_NAMES = ["Fire", "People", "Nature", "Storms", "Rain and snow"];
+const RULE_GROUP_NAMES = ["Fire", "People", "Nature", "Storms", "Rain and Snow"];
 
 describe("world rules section", () => {
   it("stays empty until the first frame arrives", async () => {
@@ -38,13 +38,13 @@ describe("world rules section", () => {
     await fire.getByText("Fire", { exact: true }).click();
 
     await expect.element(fire).toHaveAttribute("open");
-    await expect.element(fire.getByRole("slider", { name: "Spread speed" })).toBeInTheDocument();
+    await expect.element(fire.getByRole("slider", { name: "Spread Speed" })).toBeInTheDocument();
     await expect.element(fire.getByRole("slider", { name: "Embers" })).toBeInTheDocument();
     await storms.getByText("Storms", { exact: true }).click();
 
     await expect.element(fire).not.toHaveAttribute("open");
     await expect.element(storms).toHaveAttribute("open");
-    await expect.element(storms.getByRole("slider", { name: "Strike fires" })).toBeInTheDocument();
+    await expect.element(storms.getByRole("slider", { name: "Strike Fires" })).toBeInTheDocument();
   });
 
   it("shows the current value of each rule", async () => {
@@ -56,7 +56,7 @@ describe("world rules section", () => {
 
     await fire.getByText("Fire", { exact: true }).click();
 
-    await expect.element(fire.getByRole("slider", { name: "Spread speed" })).toHaveValue("2.5");
+    await expect.element(fire.getByRole("slider", { name: "Spread Speed" })).toHaveValue("2.5");
     await expect.element(fire.getByText("×2.5")).toBeVisible();
     await screen.getByText("Storms", { exact: true }).click();
 
@@ -76,7 +76,7 @@ describe("world rules section in a running game", () => {
 
     await fire.getByText("Fire", { exact: true }).click();
 
-    fire.getByRole("slider", { name: "Spread speed" }).element().focus();
+    fire.getByRole("slider", { name: "Spread Speed" }).element().focus();
     await userEvent.keyboard("{ArrowRight}");
     fire.getByRole("slider", { name: "Embers" }).element().focus();
     await userEvent.keyboard("{ArrowRight}");
@@ -95,9 +95,9 @@ describe("world rules section in a running game", () => {
     const screen = await render(<WorldRulesSection />);
 
     await screen.getByText("Fire", { exact: true }).click();
-    await screen.getByRole("button", { name: "Reset all rules" }).click();
+    await screen.getByRole("button", { name: "Reset All Rules" }).click();
 
     expect(send).toHaveBeenLastCalledWith({ rules: DEFAULT_WORLD_RULES, type: "setWorldRules" });
-    await expect.element(screen.getByRole("slider", { name: "Spread speed" })).toHaveValue("1");
+    await expect.element(screen.getByRole("slider", { name: "Spread Speed" })).toHaveValue("1");
   });
 });

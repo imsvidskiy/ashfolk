@@ -20,7 +20,7 @@ describe("island guide", () => {
     const screen = await render(<GuideCard />);
 
     await expect.element(screen.getByText(`Visit ${tribe.name}`, { exact: false })).toBeVisible();
-    await screen.getByRole("button", { name: "Visit camp" }).click();
+    await screen.getByRole("button", { name: "Visit Camp" }).click();
 
     expect(focusOn).toHaveBeenCalledWith(tribe.campX, tribe.campZ, 260);
     expect(send).toHaveBeenCalledWith({ selection: { id: tribe.id, kind: "tribe" }, type: "setSelection" });
@@ -32,10 +32,10 @@ describe("island guide", () => {
 
     useGuideStore.getState().record({ kind: "step", step: "use" });
     await screen.getByRole("button", { name: "Run at 2×" }).click();
-    await screen.getByRole("button", { name: "Open chronicle" }).click();
+    await screen.getByRole("button", { name: "Open Chronicle" }).click();
 
     expect(useInterfaceStore.getState()).toMatchObject({ isJournalOpen: true, journalTab: "chronicle" });
-    await expect.element(screen.getByRole("region", { name: "Island guide" })).not.toBeInTheDocument();
+    await expect.element(screen.getByRole("region", { name: "Island Guide" })).not.toBeInTheDocument();
   });
 
   it("offers settlement on an empty island", async () => {
@@ -52,21 +52,21 @@ describe("island guide", () => {
     showWorld({ tribes: [createTribe()] });
 
     const screen = await render(<GuideCard />);
-    const toggle = screen.getByRole("button", { exact: false, name: "Meet your first tribe" });
+    const toggle = screen.getByRole("button", { exact: false, name: "Meet Your First Tribe" });
 
     await toggle.click();
 
     await expect.element(toggle).toHaveAttribute("aria-expanded", "false");
-    await expect.element(screen.getByRole("button", { name: "Visit camp" })).not.toBeInTheDocument();
+    await expect.element(screen.getByRole("button", { name: "Visit Camp" })).not.toBeInTheDocument();
 
     await toggle.click();
-    await screen.getByRole("button", { name: "Skip guide" }).click();
+    await screen.getByRole("button", { name: "Skip Guide" }).click();
 
     expect(localStorage.getItem("ashfolk.guide")).toContain('"isOff":true');
 
     useGuideStore.getState().setTipsShown(true);
 
-    await expect.element(screen.getByRole("button", { name: "Visit camp" })).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Visit Camp" })).toBeVisible();
   });
 
   it("renders nothing once the intro is done and nothing has happened", async () => {
@@ -74,6 +74,6 @@ describe("island guide", () => {
 
     const screen = await render(<GuideCard />);
 
-    await expect.element(screen.getByRole("region", { name: "Island guide" })).not.toBeInTheDocument();
+    await expect.element(screen.getByRole("region", { name: "Island Guide" })).not.toBeInTheDocument();
   });
 });

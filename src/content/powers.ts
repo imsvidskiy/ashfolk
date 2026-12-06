@@ -39,14 +39,14 @@ export const POWERS = {
     category: "elements",
     description:
       "Draws people and wildlife into its core. Forests and settlements fall inward as the land breaks into deep, uneven terraces.",
-    name: "Black hole",
+    name: "Black Hole",
     parameters: z.object({
       duration: lifetime(10, 20),
       radius: rangeParameter(
         {
           defaultValue: 750,
           description: "How far gravity draws in people and wildlife and tears up the land.",
-          label: "Gravity radius",
+          label: "Gravity Radius",
           maximum: 1400,
           minimum: 240,
           step: 10,
@@ -65,7 +65,7 @@ export const POWERS = {
       herdSize: rangeParameter({
         defaultValue: 5,
         description: "How many animals come.",
-        label: "Herd size",
+        label: "Herd Size",
         maximum: 12,
         minimum: 2,
         step: 1,
@@ -92,7 +92,7 @@ export const POWERS = {
       burningDebris: toggleParameter({
         defaultValue: true,
         description: "Debris sets the surroundings on fire.",
-        label: "Burning debris",
+        label: "Burning Debris",
       }),
       power: strength(80, "How deep the crater is and how far the blast reaches."),
       radius: brushRadius(45, 160),
@@ -131,7 +131,7 @@ export const POWERS = {
         description: "Which trees to plant.",
         label: "Species",
         options: [
-          { label: "Suits the climate", value: "climate" },
+          { label: "Suits the Climate", value: "climate" },
           { label: "Spruce", value: "spruce" },
           { label: "Pine", value: "pine" },
           { label: "Oak", value: "oak" },
@@ -142,7 +142,7 @@ export const POWERS = {
           { label: "Poplar", value: "poplar" },
           { label: "Acacia", value: "acacia" },
           { label: "Palm", value: "palm" },
-          { label: "Berry bushes", value: "bush" },
+          { label: "Berry Bushes", value: "bush" },
         ],
       }),
     }),
@@ -156,7 +156,7 @@ export const POWERS = {
       herdSize: rangeParameter({
         defaultValue: 3,
         description: "How many hares come.",
-        label: "Group size",
+        label: "Group Size",
         maximum: 7,
         minimum: 1,
         step: 1,
@@ -182,7 +182,7 @@ export const POWERS = {
       herdSize: rangeParameter({
         defaultValue: 5,
         description: "How many animals come.",
-        label: "Herd size",
+        label: "Herd Size",
         maximum: 9,
         minimum: 2,
         step: 1,
@@ -230,7 +230,7 @@ export const POWERS = {
   "lightning-storm": {
     category: "elements",
     description: "Calls down a rolling series of bolts across the selected area.",
-    name: "Lightning storm",
+    name: "Lightning Storm",
     parameters: z.object({
       count: groupCount("Bolts", 5, 8),
       radius: brushRadius(140, 400),
@@ -240,7 +240,7 @@ export const POWERS = {
   lower: {
     category: "land",
     description: "Digs the land down. Rain fills a basin dug in a valley.",
-    name: "Lower land",
+    name: "Lower Land",
     parameters: z.object({
       radius: brushRadius(70, 300),
       strength: strength(60, "How fast the ground sinks."),
@@ -255,7 +255,7 @@ export const POWERS = {
       herdSize: rangeParameter({
         defaultValue: 3,
         description: "How many animals come.",
-        label: "Herd size",
+        label: "Herd Size",
         maximum: 7,
         minimum: 2,
         step: 1,
@@ -281,20 +281,20 @@ export const POWERS = {
       fallTime: rangeParameter({
         defaultValue: 1,
         description: "How long the meteor falls.",
-        label: "Fall time",
+        label: "Fall Time",
         maximum: 6,
         minimum: 0.5,
         step: 0.5,
         unit: "seconds",
       }),
-      ignites: toggleParameter({ defaultValue: true, description: "The impact starts fires.", label: "Starts fires" }),
+      ignites: toggleParameter({ defaultValue: true, description: "The impact starts fires.", label: "Starts Fires" }),
     }),
     usage: "point",
   },
   "meteor-shower": {
     category: "elements",
     description: "Drops a train of smaller meteors, each leaving a burning crater.",
-    name: "Meteor shower",
+    name: "Meteor Shower",
     parameters: z.object({
       count: groupCount("Meteors", 5, 8),
       radius: brushRadius(220, 480),
@@ -305,7 +305,7 @@ export const POWERS = {
     category: "elements",
     description:
       "Drops a bomb on the chosen spot. On impact, a shockwave spreads from the crater and a mushroom cloud rises.",
-    name: "Nuclear bomb",
+    name: "Nuclear Bomb",
     parameters: z.object({
       radius: brushRadius(160, 300),
     }),
@@ -314,7 +314,7 @@ export const POWERS = {
   paint: {
     category: "land",
     description: "Changes the ground: meadow, dry grass, forest floor, sand, rock, snow, swamp or bare earth.",
-    name: "Paint ground",
+    name: "Paint Ground",
     parameters: z.object({
       material: choiceParameter({
         defaultValue: "meadow",
@@ -322,13 +322,13 @@ export const POWERS = {
         label: "Ground",
         options: [
           { label: "Meadow", value: "meadow" },
-          { label: "Dry grass", value: "steppe" },
-          { label: "Forest floor", value: "forest" },
+          { label: "Dry Grass", value: "steppe" },
+          { label: "Forest Floor", value: "forest" },
           { label: "Sand", value: "sand" },
           { label: "Rock", value: "rock" },
           { label: "Snow", value: "snow" },
           { label: "Swamp", value: "swamp" },
-          { label: "Bare earth", value: "dirt" },
+          { label: "Bare Earth", value: "dirt" },
         ],
       }),
       radius: brushRadius(50, 250),
@@ -348,7 +348,7 @@ export const POWERS = {
   raise: {
     category: "land",
     description: "Lifts the land. Rivers and lakes find a new way.",
-    name: "Raise land",
+    name: "Raise Land",
     parameters: z.object({
       radius: brushRadius(70, 300),
       strength: strength(60, "How fast the ground rises."),
@@ -397,7 +397,7 @@ export const POWERS = {
   "tornado-swarm": {
     category: "elements",
     description: "Sets several funnels down across the island. Each follows its own path in the wind.",
-    name: "Tornado swarm",
+    name: "Tornado Swarm",
     parameters: z.object({
       count: groupCount("Funnels", 3, 5),
       duration: lifetime(15, 40),
@@ -448,7 +448,7 @@ export const POWERS = {
       herdSize: rangeParameter({
         defaultValue: 4,
         description: "How many wolves come.",
-        label: "Pack size",
+        label: "Pack Size",
         maximum: 8,
         minimum: 2,
         step: 1,

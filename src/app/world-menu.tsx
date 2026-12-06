@@ -69,7 +69,7 @@ function NewWorldForm() {
   const draft = useWorldDraft(launch, createWorld);
 
   return (
-    <form aria-label="New world" className="flex flex-col gap-3" onSubmit={draft.handleSubmit}>
+    <form aria-label="New World" className="flex flex-col gap-3" onSubmit={draft.handleSubmit}>
       <NameField onChange={draft.handleNameChange} onRoll={draft.handleNameRoll} value={draft.nameText} />
 
       <details className="group/options">
@@ -79,7 +79,7 @@ function NewWorldForm() {
             "text-ink-soft hover:bg-paper-hover flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-xl px-2 text-sm font-semibold [&::-webkit-details-marker]:hidden"
           )}
         >
-          <span>Island options</span>
+          <span>Island Options</span>
 
           <span className="text-ink-muted ml-auto text-xs font-medium capitalize">
             {draft.shape} · {draft.size}
@@ -99,12 +99,12 @@ function NewWorldForm() {
 
       {readSeed(draft.seedText) === null ? (
         <p className="text-ember text-sm" role="status">
-          Use a seed from 1 to {LARGEST_SEED.toLocaleString("en")} in Island options.
+          Use a seed from 1 to {LARGEST_SEED.toLocaleString("en")} in Island Options.
         </p>
       ) : null}
 
       <TextButton className={ACTION} disabled={draft.choice === null} tone="accent" type="submit">
-        Grow the island
+        Grow the Island
         <ArrowRight aria-hidden="true" size={19} />
       </TextButton>
     </form>
@@ -119,7 +119,7 @@ function LatestWorld({ onContinue, world }: { readonly onContinue: () => void; r
 
   return (
     <div className="flex min-w-0 flex-col items-center text-center">
-      <p className="text-ink-muted text-xs font-semibold">Last played</p>
+      <p className="text-ink-muted text-xs font-semibold">Last Played</p>
 
       <h2 className="text-ink mt-1 max-w-full text-3xl leading-tight font-bold tracking-tight wrap-anywhere">
         {world.name}
@@ -166,7 +166,7 @@ export function WorldMenu() {
 
   if (!hasWorlds || view === "new") {
     return (
-      <Subview onBack={hasWorlds ? handleBack : null} title={hasWorlds ? "New world" : "Your first island"}>
+      <Subview onBack={hasWorlds ? handleBack : null} title={hasWorlds ? "New World" : "Your First Island"}>
         {hasWorlds ? null : (
           <p className="text-ink-soft -mt-2 text-sm">Give your island a name and guide its first tribe.</p>
         )}
@@ -180,7 +180,7 @@ export function WorldMenu() {
 
   if (view === "worlds") {
     return (
-      <Subview onBack={handleBack} title="Your worlds">
+      <Subview onBack={handleBack} title="Your Worlds">
         <SavedWorldList />
       </Subview>
     );
@@ -190,7 +190,7 @@ export function WorldMenu() {
     <div className="flex flex-col gap-2">
       {latest === undefined ? (
         <div>
-          <h2 className="text-ink text-xl font-bold tracking-tight">Your worlds</h2>
+          <h2 className="text-ink text-xl font-bold tracking-tight">Your Worlds</h2>
 
           <p className="text-ink-soft mt-1 text-sm">These saved worlds can’t be opened in this version.</p>
         </div>
@@ -206,12 +206,12 @@ export function WorldMenu() {
           tone={latest === undefined ? "accent" : "quiet"}
         >
           <Plus aria-hidden="true" size={17} />
-          New world
+          New World
         </TextButton>
 
         <TextButton className={cn(ACTION, "px-3")} onClick={handleAllWorlds} ref={worldsButton} tone="quiet">
           <Layers3 aria-hidden="true" size={17} />
-          All worlds
+          All Worlds
         </TextButton>
       </div>
     </div>

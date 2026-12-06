@@ -15,10 +15,10 @@ const ELEMENT_POWERS = [
   "Earthquake",
   "Volcano",
   "Tornado",
-  "Nuclear bomb",
-  "Black hole",
+  "Nuclear Bomb",
+  "Black Hole",
 ] as const;
-const LAND_POWERS = ["Raise land", "Lower land", "Flatten", "Smooth", "Forest", "Paint ground"] as const;
+const LAND_POWERS = ["Raise Land", "Lower Land", "Flatten", "Smooth", "Forest", "Paint Ground"] as const;
 const LIFE_POWERS = powersInCategory("life").map((powerId) => {
   return POWERS[powerId].name;
 });

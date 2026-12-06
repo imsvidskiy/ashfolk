@@ -48,7 +48,7 @@ describe("settings dialog", () => {
 
     await expect.element(screen.getByRole("dialog", { name: "Settings" })).toBeVisible();
     await expect.element(screen.getByRole("tab", { name: "Weather", selected: true })).toBeVisible();
-    await expect.element(screen.getByRole("slider", { name: "Wind from" })).toBeInTheDocument();
+    await expect.element(screen.getByRole("slider", { name: "Wind From" })).toBeInTheDocument();
   });
 
   it("offers a tab for each section", async () => {
@@ -57,15 +57,15 @@ describe("settings dialog", () => {
 
     const screen = await render(<SettingsDialog />);
 
-    const sections = screen.getByRole("tablist", { name: "Settings sections" });
+    const sections = screen.getByRole("tablist", { name: "Settings Sections" });
 
     await expect.element(sections.getByRole("tab", { name: "General", selected: true })).toBeVisible();
-    await expect.element(sections.getByRole("tab", { name: "World rules" })).toBeVisible();
+    await expect.element(sections.getByRole("tab", { name: "World Rules" })).toBeVisible();
     await expect.element(sections.getByRole("tab", { name: "Weather" })).toBeVisible();
-    await expect.element(sections.getByRole("tab", { name: "Time & seasons" })).toBeVisible();
-    await expect.element(sections.getByRole("tab", { name: "Island & saves" })).toBeVisible();
+    await expect.element(sections.getByRole("tab", { name: "Time & Seasons" })).toBeVisible();
+    await expect.element(sections.getByRole("tab", { name: "Island & Saves" })).toBeVisible();
     await expect.element(sections.getByRole("tab", { name: "Sound" })).toBeVisible();
-    await expect.element(sections.getByRole("tab", { name: "Photo mode" })).toBeVisible();
+    await expect.element(sections.getByRole("tab", { name: "Photo Mode" })).toBeVisible();
   });
 
   it("switches sections from its tabs and remembers the choice", async () => {
@@ -74,11 +74,11 @@ describe("settings dialog", () => {
 
     const screen = await render(<SettingsDialog />);
 
-    expect(screen.getByRole("slider", { name: "Time of day" }).elements()).toHaveLength(0);
+    expect(screen.getByRole("slider", { name: "Time of Day" }).elements()).toHaveLength(0);
 
-    await screen.getByRole("tab", { name: "Time & seasons" }).click();
+    await screen.getByRole("tab", { name: "Time & Seasons" }).click();
 
-    await expect.element(screen.getByRole("slider", { name: "Time of day" })).toBeInTheDocument();
+    await expect.element(screen.getByRole("slider", { name: "Time of Day" })).toBeInTheDocument();
     expect(useInterfaceStore.getState().settingsTab).toBe("time");
   });
 
@@ -88,11 +88,11 @@ describe("settings dialog", () => {
     useInterfaceStore.getState().openSettings();
 
     const screen = await render(<SettingsDialog />);
-    const sections = screen.getByRole("combobox", { name: "Settings section" });
+    const sections = screen.getByRole("combobox", { name: "Settings Section" });
 
     await sections.selectOptions("weather");
 
-    await expect.element(screen.getByRole("slider", { name: "Wind from" })).toBeInTheDocument();
+    await expect.element(screen.getByRole("slider", { name: "Wind From" })).toBeInTheDocument();
     expect(useInterfaceStore.getState().settingsTab).toBe("weather");
   });
 
@@ -132,7 +132,7 @@ describe("settings dialog", () => {
     useInterfaceStore.setState({ isSettingsOpen: true, settingsTab: "world" });
 
     const screen = await render(<SettingsDialog />);
-    const section = screen.getByRole("region", { name: "World rules" }).element();
+    const section = screen.getByRole("region", { name: "World Rules" }).element();
     const people = screen.getByRole("group", { name: "People" });
     const heading = people.getByText("People", { exact: true });
 
@@ -153,7 +153,7 @@ describe("settings dialog", () => {
 
     const screen = await render(<SettingsDialog />);
 
-    await screen.getByRole("button", { name: "Close the settings" }).click();
+    await screen.getByRole("button", { name: "Close the Settings" }).click();
 
     await expect.element(screen.getByRole("dialog")).not.toBeInTheDocument();
     expect(useInterfaceStore.getState().isSettingsOpen).toBe(false);

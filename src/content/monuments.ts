@@ -51,7 +51,7 @@ export const MONUMENTS: Readonly<Record<MonumentKind, MonumentDefinition>> = {
   },
   colonnade: {
     biomes: DRY_LAND,
-    name: "Fallen colonnade",
+    name: "Fallen Colonnade",
     names: ["Broken Gate", "Hall of Pillars", "The Last Arch", "Sky Gate", "Empty Hall", "Pillars of Dusk"],
     setting: "plain",
   },
@@ -63,19 +63,19 @@ export const MONUMENTS: Readonly<Record<MonumentKind, MonumentDefinition>> = {
   },
   idol: {
     biomes: [...DRY_LAND, Biome.Meadow],
-    name: "Stone head",
+    name: "Stone Head",
     names: ["The Sleeping Giant", "Forgotten King", "Old Face", "The Dreamer", "Silent Watcher", "The Listener"],
     setting: "plain",
   },
   menhirRow: {
     biomes: [...OPEN_LAND, Biome.Desert],
-    name: "Stone row",
+    name: "Stone Row",
     names: ["The Long Watch", "Giants' March", "Grey Wethers", "Pilgrim Stones", "The Procession", "Dawn Row"],
     setting: "plain",
   },
   stoneCircle: {
     biomes: [...OPEN_LAND, ...WOODS],
-    name: "Stone circle",
+    name: "Stone Circle",
     names: ["The Nine Maidens", "Whispering Ring", "Sun Ring", "The Grey Dancers", "Moonstones", "Ring of Elders"],
     setting: "heights",
   },

@@ -59,7 +59,7 @@ function TimeSettings({ calendar }: { readonly calendar: CalendarView }) {
       <SettingsGroup description="Move the sun and pick the season." title="Today">
         <RangeField
           format={formatClockMinutes}
-          label="Time of day"
+          label="Time of Day"
           maximum={MINUTES_PER_DAY - 1}
           minimum={0}
           onChange={handleTimeChange}
@@ -77,7 +77,7 @@ function TimeSettings({ calendar }: { readonly calendar: CalendarView }) {
         <ToggleField
           description="Keep the sun where it is while life goes on."
           isChecked={calendar.isTimeFrozen}
-          label="Stop the clock"
+          label="Stop the Clock"
           onChange={handleFrozenChange}
         />
       </SettingsGroup>
@@ -87,7 +87,7 @@ function TimeSettings({ calendar }: { readonly calendar: CalendarView }) {
           <RangeField
             description="Real seconds in one day at normal speed."
             format="seconds"
-            label="Day length"
+            label="Day Length"
             maximum={MAXIMUM_DAY_SECONDS}
             minimum={MINIMUM_DAY_SECONDS}
             onChange={handleDayLengthChange}
@@ -97,7 +97,7 @@ function TimeSettings({ calendar }: { readonly calendar: CalendarView }) {
 
           <RangeField
             format="days"
-            label="Season length"
+            label="Season Length"
             maximum={MAXIMUM_DAYS_PER_SEASON}
             minimum={MINIMUM_DAYS_PER_SEASON}
             onChange={handleSeasonLengthChange}

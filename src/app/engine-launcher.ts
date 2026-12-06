@@ -100,7 +100,7 @@ function createCanvas(container: HTMLElement): HTMLCanvasElement {
 
   canvas.className = "block size-full touch-none select-none outline-none";
   canvas.tabIndex = 0;
-  canvas.setAttribute("aria-label", "The island");
+  canvas.setAttribute("aria-label", "The Island");
   container.append(canvas);
 
   return canvas;

@@ -23,7 +23,7 @@ describe("status card and top bar", () => {
     await expect.element(card.getByText("Clear")).toBeVisible();
     await expect.element(card.getByText("14", { exact: true })).toBeVisible();
     await expect.element(card.getByRole("button", { exact: true, name: "Resume" })).toBeVisible();
-    await expect.element(card.getByRole("group", { name: "Game speed" })).toBeVisible();
+    await expect.element(card.getByRole("group", { name: "Game Speed" })).toBeVisible();
   });
 
   it("keeps only the clock, the time controls and the menu on a phone", async () => {

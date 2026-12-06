@@ -18,7 +18,7 @@ describe("weather section", () => {
 
     const screen = await render(<WeatherSection />);
 
-    await expect.element(screen.getByRole("combobox", { name: "Weather" })).toHaveTextContent("Changes by itself");
+    await expect.element(screen.getByRole("combobox", { name: "Weather" })).toHaveTextContent("Changes by Itself");
   });
 
   it("shows the weather that was chosen by hand", async () => {
@@ -36,7 +36,7 @@ describe("weather section", () => {
 
     await screen.getByRole("combobox", { name: "Weather" }).click();
 
-    await expect.element(screen.getByRole("option", { name: "Changes by itself" })).toBeVisible();
+    await expect.element(screen.getByRole("option", { name: "Changes by Itself" })).toBeVisible();
 
     await Promise.all(
       WEATHER_KINDS.map((kind) => {
@@ -50,7 +50,7 @@ describe("weather section", () => {
 
     const screen = await render(<WeatherSection />);
 
-    await expect.element(screen.getByRole("slider", { name: "Wind from" })).toHaveValue("225");
+    await expect.element(screen.getByRole("slider", { name: "Wind From" })).toHaveValue("225");
     await expect.element(screen.getByText("SW · 225°")).toBeVisible();
   });
 
@@ -58,7 +58,7 @@ describe("weather section", () => {
     showWorld({ weather: createWeather({ windDirection: -10.2 }) });
 
     const screen = await render(<WeatherSection />);
-    const direction = screen.getByRole("slider", { name: "Wind from" });
+    const direction = screen.getByRole("slider", { name: "Wind From" });
 
     await expect.element(screen.getByText("N · 350°")).toBeVisible();
     await expect.element(direction).toHaveValue("350");
@@ -70,7 +70,7 @@ describe("weather section", () => {
 
     const screen = await render(<WeatherSection />);
 
-    await expect.element(screen.getByRole("slider", { name: "Wind speed" })).toHaveValue("20");
+    await expect.element(screen.getByRole("slider", { name: "Wind Speed" })).toHaveValue("20");
     await expect.element(screen.getByText("20 km/h")).toBeVisible();
     await expect.element(screen.getByRole("slider", { name: "Temperature" })).toHaveValue("-5");
     await expect.element(screen.getByText("-5 °C")).toBeVisible();
@@ -93,9 +93,9 @@ describe("weather section in a running game", () => {
 
     const screen = await render(<WeatherSection />);
 
-    screen.getByRole("slider", { name: "Wind from" }).element().focus();
+    screen.getByRole("slider", { name: "Wind From" }).element().focus();
     await userEvent.keyboard("{ArrowRight}");
-    screen.getByRole("slider", { name: "Wind speed" }).element().focus();
+    screen.getByRole("slider", { name: "Wind Speed" }).element().focus();
     await userEvent.keyboard("{ArrowRight}");
 
     expect(send).toHaveBeenLastCalledWith({ direction: 91, speed: 21, type: "setWind" });

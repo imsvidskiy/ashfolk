@@ -74,7 +74,7 @@ function PowerVariants({ powerId }: { readonly powerId: PowerId }) {
 
   return (
     <div className="order-last basis-full whitespace-nowrap @xl:order-none @xl:basis-auto">
-      <SegmentedChoice label="Cast mode" onChange={handleVariantChange} options={options} value={powerId} />
+      <SegmentedChoice label="Cast Mode" onChange={handleVariantChange} options={options} value={powerId} />
     </div>
   );
 }
@@ -87,7 +87,7 @@ function PowerSettingsContent({ powerId }: { readonly powerId: PowerId }) {
   const fields = describeParameters(power.parameters);
 
   return (
-    <section aria-label={`${power.name} settings`} className="@container flex min-h-0 flex-1 flex-col gap-3 p-3">
+    <section aria-label={`${power.name} Settings`} className="@container flex min-h-0 flex-1 flex-col gap-3 p-3">
       <header className="flex flex-wrap items-center gap-2.5">
         <span className="bg-ink/6 grid size-9 shrink-0 place-items-center rounded-xl">
           <GameIcon name={POWER_ICONS[powerId]} size={28} />
@@ -107,7 +107,7 @@ function PowerSettingsContent({ powerId }: { readonly powerId: PowerId }) {
           <IconButton
             aria-expanded={areFieldsShown}
             icon={<SlidersHorizontal aria-hidden="true" size={16} />}
-            label="Adjust settings"
+            label="Adjust Settings"
             onClick={handleFieldsToggle}
           />
         ) : null}
@@ -115,7 +115,7 @@ function PowerSettingsContent({ powerId }: { readonly powerId: PowerId }) {
         {areFieldsShown ? (
           <IconButton
             icon={<RotateCcw aria-hidden="true" size={16} />}
-            label="Reset to defaults"
+            label="Reset to Defaults"
             onClick={handleReset}
           />
         ) : null}

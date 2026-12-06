@@ -89,11 +89,11 @@ export function SavesGroup() {
       <div className="grid grid-cols-2 gap-2">
         <TextButton onClick={handleAllWorlds} tone="outline">
           <LayoutGrid aria-hidden="true" size={16} />
-          All worlds
+          All Worlds
         </TextButton>
 
         <TextButton disabled={isSaving} onClick={handleSave} tone="accent">
-          Save now
+          Save Now
         </TextButton>
       </div>
     </SettingsGroup>

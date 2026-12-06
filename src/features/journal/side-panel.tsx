@@ -57,7 +57,7 @@ function JournalSection({ isHidden, onClose }: JournalSectionProps) {
           Journal
         </h2>
 
-        <IconButton icon={<X aria-hidden="true" size={18} />} label="Close the journal" onClick={onClose} />
+        <IconButton icon={<X aria-hidden="true" size={18} />} label="Close the Journal" onClick={onClose} />
       </header>
 
       <JournalPanel />

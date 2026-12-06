@@ -23,15 +23,15 @@ test("the island rises with its tribes, runs time and shows the settings of a po
 
   await page.getByRole("button", { exact: true, name: "Fire" }).click();
 
-  await expect(page.getByRole("region", { name: "Fire settings" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Fire Settings" })).toBeVisible();
 
   if (testInfo.project.name === "phone") {
-    await page.getByRole("button", { name: "Adjust settings" }).click();
+    await page.getByRole("button", { name: "Adjust Settings" }).click();
   }
 
   await expect(page.getByRole("slider", { name: "Strength" })).toBeVisible();
 
   await page.getByRole("button", { exact: true, name: "Select" }).click();
 
-  await expect(page.getByRole("region", { name: "Fire settings" })).toBeHidden();
+  await expect(page.getByRole("region", { name: "Fire Settings" })).toBeHidden();
 });

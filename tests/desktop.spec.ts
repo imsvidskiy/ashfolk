@@ -19,7 +19,7 @@ test("the wide layout opens the journal and grows a new world from the settings 
   await expect(journal.getByRole("tab", { name: "Tribes" })).toHaveAttribute("aria-selected", "true");
   await expect(journal.getByRole("listitem").first()).toBeVisible();
 
-  await page.getByRole("button", { exact: true, name: "More options" }).click();
+  await page.getByRole("button", { exact: true, name: "More Options" }).click();
   await page.getByRole("menuitem", { exact: true, name: "Settings" }).click();
 
   const settings = page.getByRole("dialog", { name: "Settings" });

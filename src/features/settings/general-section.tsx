@@ -85,11 +85,11 @@ function DisplayChoice() {
   });
 
   return (
-    <SettingsGroup title="Map details">
+    <SettingsGroup title="Map Details">
       <ToggleField
         description="Tribe banners and the names of peaks and lakes."
         isChecked={areLabelsShown}
-        label="Map labels"
+        label="Map Labels"
         onChange={setLabelsShown}
       />
 
@@ -110,11 +110,11 @@ export function GeneralSection() {
         action={
           <TextButton onClick={restartGuide} tone="outline">
             <Compass aria-hidden="true" size={16} />
-            Restart guide
+            Restart Guide
           </TextButton>
         }
         description="Take your first steps on this island again."
-        title="Island guide"
+        title="Island Guide"
       />
 
       <DisplayChoice />

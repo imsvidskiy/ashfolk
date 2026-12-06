@@ -21,7 +21,7 @@ export function PanelBar() {
   return (
     <Island>
       <nav aria-label="Panels" className="flex h-12 items-center gap-1 px-1.5 pointer-coarse:h-13">
-        <fieldset aria-label="World views" className="flex items-center gap-0.5">
+        <fieldset aria-label="World Views" className="flex items-center gap-0.5">
           <WithTooltip content="Tribes, relations and chronicle" side="bottom">
             <TextButton aria-pressed={isJournalOpen} className={VIEW_BUTTON} onClick={toggleJournal} tone="quiet">
               <BookOpen aria-hidden="true" size={17} />
