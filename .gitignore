@@ -16,6 +16,7 @@ test-results
 
 # Agents
 
+.claude/settings.local.json
 .claude/worktrees
 
 # System
